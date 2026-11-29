@@ -70,7 +70,12 @@ jobs:
           MATURIN_PEP517_ARGS: --locked # no lock changes beyond the recorded resolution
           CARGO_NET_GIT_FETCH_WITH_CLI: "true"
           CARGO_TERM_COLOR: never
+          # Attempt 2: vendored OpenSSL (openssl-src, used by bittensor-core and fernet)
+          # failed because Git Bash's MSYS perl lacks modules OpenSSL's Configure needs.
+          # Use the runner's native Strawberry Perl instead.
+          OPENSSL_SRC_PERL: C:/Strawberry/perl/bin/perl.exe
         run: |
+          "$OPENSSL_SRC_PERL" -v | head -2
           start=$(date +%s)
           uv build --wheel --python 3.12 \
             --build-constraints spikes/windows_wheel/build-constraints.txt \

@@ -201,6 +201,39 @@ class Chain:
             raise Unsupported(f"constant {key}")
         return self.d.constants[key]
 
+    def op_top(self) -> dict:
+        """A compact view for `lnl top`: head, and per subnet its neurons and weights."""
+        subnets = []
+        for netuid, sn in sorted(self.subnets.items()):
+            neurons = []
+            for n in sn.neurons:
+                ax = n.axon
+                endpoint = (
+                    f"{ip_to_str(ax['ip_type'], ax['ip'])}:{ax['port']}" if ax["ip"] else None
+                )
+                neurons.append(
+                    {
+                        "uid": n.uid,
+                        "hotkey": n.hotkey,
+                        "axon": endpoint,
+                        "validator_permit": n.validator_permit or n.uid == sn.owner_uid,
+                        "owner": n.uid == sn.owner_uid,
+                    }
+                )
+            subnets.append(
+                {
+                    "netuid": netuid,
+                    "symbol": sn.symbol,
+                    "owner": sn.owner_coldkey,
+                    "started": sn.first_emission is not None,
+                    "neurons": neurons,
+                    "weights": {
+                        str(u): [list(x) for x in row] for u, row in sorted(sn.weights.items())
+                    },
+                }
+            )
+        return {"head": self.head, "subnets": subnets}
+
     def op_fee(self, module: str, function: str) -> int:
         return int(self.d.fees.get(f"{module}.{function}", 0))
 

@@ -21,7 +21,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hashlib
+import os
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import bittensor as bt
@@ -149,6 +152,8 @@ class LiteSubstrate:
             return
         self._lock = asyncio.Lock()
         self._rw = await self._open()
+        # tell lnl-state who we are, so `lnl top` can show this process and its RAM
+        await self._call("hello", pid=os.getpid(), name=Path(sys.argv[0] or "python").stem)
         info = await self._call("info")
         self._spec_version = int(info["spec_version"])
 

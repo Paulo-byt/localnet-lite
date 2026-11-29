@@ -37,6 +37,8 @@ class Server:
         self.stop = asyncio.Event()
         self.writers: set[asyncio.StreamWriter] = set()
         self.started = time.time()
+        # processes connected through connect()/LiteSubstrate (they say hello), per connection
+        self.clients: dict[asyncio.StreamWriter, dict] = {}
 
     async def _notify(self) -> None:
         async with self.new_block:
@@ -81,16 +83,32 @@ class Server:
             await self._notify()
         return result
 
+    def connected(self) -> list[dict]:
+        """One entry per connected client process (several connections may share a pid)."""
+        by_pid: dict[int, dict] = {}
+        for info in self.clients.values():
+            entry = by_pid.setdefault(info["pid"], {**info, "connections": 0})
+            entry["connections"] += 1
+        return sorted(by_pid.values(), key=lambda c: c["pid"])
+
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         self.writers.add(writer)
         try:
             while line := await reader.readline():
                 req = wire.decode(line)
                 try:
-                    resp = {
-                        "ok": True,
-                        "result": await self.dispatch(req["op"], req.get("args", {})),
-                    }
+                    op, args = req["op"], req.get("args", {})
+                    if op == "hello":
+                        self.clients[writer] = {
+                            "pid": int(args["pid"]),
+                            "name": str(args.get("name") or "python"),
+                        }
+                        result = None
+                    elif op == "clients":
+                        result = self.connected()
+                    else:
+                        result = await self.dispatch(op, args)
+                    resp = {"ok": True, "result": result}
                 except LiteError as e:
                     resp = {"ok": False, "error": str(e), "chain_error": e.name}
                 except Exception as e:  # report, keep serving
@@ -102,6 +120,7 @@ class Server:
             pass
         finally:
             self.writers.discard(writer)
+            self.clients.pop(writer, None)
             writer.close()
 
 

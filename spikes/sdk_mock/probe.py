@@ -17,6 +17,7 @@ Throwaway keys live in a temp dir that is deleted on exit (CLAUDE.md rule e).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import importlib.util
 import json
 import os
@@ -92,6 +93,8 @@ def load_fake():
 async def head(client) -> int:
     """Chain head as the SDK sees it (Client.block may be a value or an awaitable)."""
     value = client.block
+    if callable(value):  # on the async Client, block is a method
+        value = value()
     if asyncio.iscoroutine(value) or hasattr(value, "__await__"):
         value = await value
     return int(value)
@@ -104,13 +107,34 @@ def storage_snapshot(fake) -> str:
 async def run_op(fake, client, wallet, intent) -> dict:
     before_block, before_n = fake.block, len(fake.submissions)
     before_storage = storage_snapshot(fake)
-    try:
-        res = await asyncio.wait_for(client.execute(intent, wallet), OP_TIMEOUT_S)
-        outcome = {"success": bool(res.success), "message": res.message}
-    except TimeoutError:
-        outcome = {"success": False, "message": f"timed out after {OP_TIMEOUT_S}s"}
-    except Exception as e:
+    task = asyncio.ensure_future(client.execute(intent, wallet))
+    done, _ = await asyncio.wait({task}, timeout=OP_TIMEOUT_S)
+    if not done:
+        # Record where it is stuck (innermost SDK frames), then cancel it.
+        # Task.get_stack() gives only the outermost frame of a suspended coroutine,
+        # so follow the cr_await / ag_await chain down to the innermost await.
+        frames, aw = [], task.get_coro()
+        while aw is not None and len(frames) < 60:
+            fr = getattr(aw, "cr_frame", None) or getattr(aw, "ag_frame", None)
+            if fr is None:
+                frames.append(type(aw).__name__)
+                break
+            frames.append(f"{Path(fr.f_code.co_filename).name}:{fr.f_lineno} {fr.f_code.co_name}")
+            aw = getattr(aw, "cr_await", None) or getattr(aw, "ag_await", None)
+        task.cancel()
+        with contextlib.suppress(BaseException):
+            await task
+        outcome = {
+            "success": False,
+            "message": f"timed out after {OP_TIMEOUT_S}s",
+            "stuck_at": frames[-6:],
+        }
+    elif task.exception() is not None:
+        e = task.exception()
         outcome = {"success": False, "message": f"{type(e).__name__}: {e}"[:300]}
+    else:
+        res = task.result()
+        outcome = {"success": bool(res.success), "message": res.message}
     new = fake.submissions[before_n:]
     outcome["submitted_calls"] = [f"{c.module}.{c.function}" for c, _, _ in new]
     outcome["block_delta"] = fake.block - before_block
@@ -144,8 +168,9 @@ async def capabilities(fake_mod, wallet) -> None:
         Row(
             "register neuron (BurnedRegister)",
             "partially" if r["submitted_calls"] else "missing",
-            f"submitted {r['submitted_calls'] or 'nothing'}; result: {r['message']!r}. "
-            "No UID is assigned: storage is whatever the test seeded (default Uids=0).",
+            f"submitted {r['submitted_calls'] or 'nothing'}; result: {r['message']!r}"
+            + (f" (stuck at {' > '.join(r['stuck_at'])})" if r.get("stuck_at") else "")
+            + ". No UID is assigned: storage is whatever the test seeded (default Uids=0).",
             r,
         )
     )

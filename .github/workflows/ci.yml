@@ -33,6 +33,10 @@ jobs:
       # One command per step: on Windows (pwsh) only the last line's exit code counts.
       - run: uv run lnl --version
       - run: uv run lnl doctor
+      - name: Spike 3 (cross-process state) RAM numbers for this OS
+        shell: bash
+        run: |
+          { echo "## Spike 3 on ${{ matrix.os }}"; uv run python spikes/state_server/run_spike.py --count 1000; } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The pinned SDK must install from wheels alone (no Rust build) wherever upstream
   # publishes them. Windows is excluded: bittensor-core ships no Windows wheel.

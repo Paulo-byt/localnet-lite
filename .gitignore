@@ -42,3 +42,6 @@ wallets/
 
 # Localnet Lite runtime state (Phase 1+)
 .lnl/
+
+# Windows SDK install (README): exported requirements
+sdk-requirements.txt

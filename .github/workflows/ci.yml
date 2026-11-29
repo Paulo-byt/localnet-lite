@@ -49,3 +49,35 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --extra sdk --no-build-package bittensor-core
       - run: uv run python -c "import bittensor, importlib.metadata as m; print('bittensor', m.version('bittensor'))"
+
+  # Spike 2 (docs/SPIKE.md): what the v11 SDK can do without a chain, and its memory cost.
+  sdk-mock-probe:
+    runs-on: ubuntu-latest
+    env:
+      # Upstream's in-memory Substrate fake (Apache-2.0), fetched at the commit whose SDK
+      # sources match the pinned release, and checked by sha256. Not vendored.
+      FAKE_URL: https://raw.githubusercontent.com/RaoFoundation/subtensor/24e1fc7b12ea7ce9d390925dac602ba961997824/sdk/python/tests/harness/fake_substrate.py
+      FAKE_SHA256: 14eeeef8854b374500f1b11a11dde69272693488ecc46b70932d6453c256ffdd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - name: Fetch and verify upstream FakeSubstrate
+        run: |
+          mkdir -p "$RUNNER_TEMP/harness"
+          curl -fsSL "$FAKE_URL" -o "$RUNNER_TEMP/harness/fake_substrate.py"
+          echo "$FAKE_SHA256  $RUNNER_TEMP/harness/fake_substrate.py" | sha256sum -c -
+      - name: Run probe
+        env:
+          LNL_FAKE_SUBSTRATE: ${{ runner.temp }}/harness/fake_substrate.py
+          LNL_PROBE_JSON: probe.json
+        run: uv run python spikes/sdk_mock/probe.py | tee probe.md
+      - run: cat probe.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-mock-probe
+          path: |
+            probe.md
+            probe.json

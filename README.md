@@ -3,11 +3,13 @@
 Test a Bittensor subnet on an ordinary laptop, including 8 GB Windows machines, without Docker
 and without building the Rust chain locally.
 
-> Status: **pre-Lite-chain.** `lnl --version`, `lnl doctor` and in-memory dev keys exist; the
-> Lite chain itself is specified ([docs/LITE_CHAIN_SPEC.md](docs/LITE_CHAIN_SPEC.md)) but not
-> built yet. Built for the 2026 Bittensor Global Hackathon, Developer Tools & Infrastructure track.
+> Status: **Lite mode works** on Windows, macOS and Linux: `lnl up` / `lnl top` / `lnl down`,
+> `localnet_lite.connect()`, and a reference subnet that runs end to end (about 168 MB for
+> chain + miner + validator). Real mode and `lnl parity` are next. A step-by-step demo:
+> [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md). Built for the 2026 Bittensor Global Hackathon,
+> Developer Tools & Infrastructure track.
 
-## Modes (planned)
+## Modes
 
 | Mode | What runs where | Goal |
 |------|-----------------|------|
@@ -27,7 +29,13 @@ git clone <this repo> && cd localnet-lite
 uv sync
 uv run lnl --version
 uv run lnl doctor
+uv run lnl up        # start the Lite chain (dev accounts funded)
+uv run lnl top       # live view: blocks, subnets, neurons, weights, RAM per process
+uv run lnl down      # stop it; nothing is left running
 ```
+
+Your code connects with one line: `client = localnet_lite.connect()` (set `LNL_MODE=lite`).
+The reference miner and validator need the SDK installed (below).
 
 `lnl doctor` reports your OS, Python version, total and available RAM, whether ports 9944 and
 9945 are free, and whether Docker is present. It then recommends Lite or Real mode. If RAM is

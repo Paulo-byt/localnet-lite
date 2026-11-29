@@ -83,3 +83,63 @@ def doctor() -> None:
             else "still not enough for Lite mode"
         )
         console.print(f"Closing these would free ~{report.freeable_bytes / GIB:.1f} GB, {verdict}.")
+
+
+def _state_dir():
+    from localnet_lite._connect import state_dir
+
+    return state_dir()
+
+
+@app.command()
+def up(
+    block_time: Annotated[
+        float | None,
+        typer.Option(help="Seconds per block (default: the captured localnet's 0.25 s)."),
+    ] = None,
+) -> None:
+    """Start the Lite chain (lnl-state) in the background. Dev accounts are pre-funded."""
+    from localnet_lite.lite import service
+    from localnet_lite.lite.state import DEV_COLDKEYS
+
+    d = _state_dir()
+    run, seconds = service.up(d, block_time)
+    console = Console()
+    if seconds == 0.0:
+        console.print(f"Lite chain already running at {run.host}:{run.port} (pid {run.pid}).")
+    else:
+        console.print(
+            f"[green]Lite chain up[/] at {run.host}:{run.port} in {seconds:.2f} s "
+            f"(pid {run.pid}, network label {run.network}, {run.block_time} s blocks)."
+        )
+    console.print(f"Dev accounts funded: {', '.join('//' + n.capitalize() for n in DEV_COLDKEYS)}")
+    console.print(
+        f"Use it with: [bold]{service.env_hint(run)}[/] and localnet_lite.connect(). "
+        "Stop it with: lnl down"
+    )
+
+
+@app.command()
+def down() -> None:
+    """Stop the Lite chain cleanly; nothing is left running."""
+    from localnet_lite.lite import service
+
+    stopped = service.down(_state_dir())
+    Console().print("Lite chain stopped." if stopped else "Lite chain was not running.")
+
+
+@app.command()
+def status() -> None:
+    """Show whether the Lite chain is running, and its block, subnets and memory."""
+    from localnet_lite.lite import service
+
+    s = service.status(_state_dir())
+    console = Console()
+    if s is None:
+        console.print("Lite chain is not running. Start it with: lnl up")
+        raise typer.Exit(1)
+    console.print(f"[green]running[/] pid {s['pid']} at {s['address']} ({s['network']})")
+    console.print(
+        f"block {s['head']}  subnets {s['subnets']}  neurons {s['neurons']}  "
+        f"uptime {s['uptime_s']} s  RSS {s['rss_mb']} MB (peak {s['peak_rss_mb']} MB)"
+    )

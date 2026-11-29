@@ -66,9 +66,7 @@ Docker and Rust are allowed **inside the Codespace** (Real mode), never on the l
 - **`lnl-state` owns semantics:** errors use the chain's names (`HotKeyNotRegisteredInSubNet`
   and so on), and `get_metagraph` is computed from real state. Parity mode measures how far
   each field is from Real mode.
-- **Injection:** either one line in user code (`bt.Client("local", substrate=lnl.substrate())`)
-  or `lnl run -- python miner.py`, which adds a `sitecustomize` that makes `Subtensor("local")`
-  default to `LiteSubstrate`. The second patches an SDK internal, so it's a decision (below).
+- **Injection:** one explicit line, `localnet_lite.connect()` (decided; LITE_CHAIN_SPEC.md §2).
 - **Why not a fake WebSocket node on :9944?** It would need SCALE encoding, real runtime
   metadata and RFC-0078 metadata digests just to reach the same decoded values the `Substrate`
   seam gives us directly. It's the higher-fidelity route, but far costlier, and Real mode
@@ -88,18 +86,19 @@ A scenario (create subnet → register → serve → set weights → advance N b
 metagraph) runs through the *same* SDK calls against `LiteSubstrate` and against
 `RpcSubstrate` (Real), and the `Metagraph`s and `ExtrinsicResult`s are diffed field by field.
 
-## Open questions for Phase 1
+## Decisions since the spikes, and what's still open
 
-1. **Python version (decision):** keep 3.12 and avoid SDK keyfile writes in Lite (in-memory
-   throwaway keys: `Keypair.create_from_uri` works on 3.12), or move the project to 3.13 so
-   Windows users can create real wallets.
-2. **Windows wheel distribution (decision):** host our CI-built `bittensor-core` wheel
-   (GitHub Releases + `--find-links`) until upstream ships one; send the upstream proposal
-   (`UPSTREAM_PROPOSAL.md`) or not.
-3. **Injection (decision):** explicit `Client(substrate=...)` versus a `sitecustomize`
-   auto-shim.
-4. **Exact read surface:** which storage items and runtime APIs a typical miner and validator
-   actually touch. Instrument a `LiteSubstrate` that logs every read against Real mode.
-5. **Emission/consensus fidelity:** simplified versus exact Yuma for Lite; Parity reports the
-   gap.
-6. **The real per-client cost** of `LiteSubstrate` plus IPC (expected close to Spike 2's 77 MB).
+Decided (DECISIONS.md D6, D7):
+1. **Python 3.13**, so Windows users can create real wallets. In-memory dev keys
+   (`localnet_lite.dev_keys`) make the quickstart file-free.
+2. **Windows wheel:** published by our CI on GitHub Releases (draft first), with the sdist
+   hash check, `SHA256SUMS` and build-provenance attestations. Upstream isn't contacted yet;
+   the drafts are `UPSTREAM_PROPOSAL.md` and `UPSTREAM_ISSUE_FCHMOD.md`.
+3. **Injection:** explicit and one line, `localnet_lite.connect()`, which never patches SDK
+   internals. With `LNL_MODE` unset it is the plain SDK client. Design in
+   `LITE_CHAIN_SPEC.md` §2.
+4. **Read surface:** measured, not guessed. The reference workload's exact `Substrate` calls
+   are traced in CI (`LITE_CHAIN_SPEC.md` §4).
+
+Still open: emission fidelity (Lite uses a labelled approximation; Parity reports the gap),
+the real per-client cost of `LiteSubstrate` + IPC, and the items in `LITE_CHAIN_SPEC.md` §9.

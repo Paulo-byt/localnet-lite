@@ -171,3 +171,31 @@ Windows with our wheel (7/7); on 3.12 they fail. The `cp310-abi3` wheel needs no
 
 **Also.** In-memory dev keys (`localnet_lite.dev_keys`) let the quickstart run with no wallet
 files at all, on any Python version.
+---
+
+## D7. Wheel publishing, plug-in and reference workload (2026-11-29)
+
+**Windows wheel publishing.** `windows-wheel.yml` with `release=true` builds from the
+hash-checked sdist, writes `SHA256SUMS`, attests the wheel with
+`actions/attest-build-provenance`, verifies it with `gh attestation verify` in the test job,
+and creates a **draft** release; a maintainer publishes it. First draft: run 46219495847, tag
+`bittensor-core-0.1.14-win_amd64-r5`, wheel sha256
+`33af82f5ef739b00d0e7e8bfb81a459ea18802247722f3ad8bf4d4add68690d9`, attestation 73601944,
+built at commit `332cd67`. The build is **not bit-for-bit reproducible**: the same source and
+toolchain produced `1b7bf9a1…` in Spike 1. Users therefore verify by attestation and
+`SHA256SUMS`, not by rebuilding.
+
+**Plug-in.** Explicit, one line: `localnet_lite.connect()` / `connect_blocking()`, using only
+public SDK constructor parameters. With `LNL_MODE` unset it is the unchanged SDK client;
+unknown modes fail closed. Design only; it gets built with the Lite chain
+(LITE_CHAIN_SPEC.md §2).
+
+**Reference workload.** No official subnet template works with `<SDK>` = 11.3.7 (the only one
+is archived and targets the removed Axon/Dendrite stack). The reference is our own
+`examples/reference_subnet/` (owner/miner/validator, plain HTTP + btauth/1). Its `Substrate`
+calls are traced in CI and define LiteSubstrate's required surface.
+
+**Housekeeping.** All commits were rewritten to the GitHub noreply address (git-filter-repo
+via `uvx`: mailmap plus a `pyproject.toml` text replacement) and force-pushed once
+(`54735d7` → `3176fff`). Dates and messages are unchanged, except that filter-repo updated one
+in-message reference to a rewritten commit hash.

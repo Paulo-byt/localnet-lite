@@ -56,11 +56,30 @@ async def score_miners(wallet, mg: bt.Metagraph, rng: random.Random) -> dict[int
     return dict(await asyncio.gather(*(one(n) for n in miners)))
 
 
+async def blocks_until_weights_allowed(client: bt.Client, subnet: int, uid: int) -> int:
+    """Blocks to wait before SetWeights passes the rate limit (0 = now).
+
+    The chain sets LastUpdate[uid] at registration, so even a new validator waits
+    WeightsSetRateLimit blocks before its first SetWeights (captured from the official
+    localnet; pallet check_rate_limit).
+    """
+    S = bt.storage.SubtensorModule
+    limit = int(await client.query(S.WeightsSetRateLimit, [subnet]) or 0)
+    last = list(await client.query(S.LastUpdate, [subnet]) or [])
+    last_update = int(last[uid]) if uid < len(last) else 0
+    if last_update == 0:
+        return 0
+    return max(0, last_update + limit - await client.block())
+
+
 async def run_round(client: bt.Client, wallet, subnet: int, rng: random.Random) -> dict:
     mg = await client.subnets.metagraph(subnet)
     scores = await score_miners(wallet, mg, rng) if mg else {}
     result = None
     if any(scores.values()):
+        me = mg.by_hotkey(wallet.hotkey.ss58_address)
+        if me is not None and (wait := await blocks_until_weights_allowed(client, subnet, me.uid)):
+            await client.wait_for_block(await client.block() + wait, timeout=wait * 30 + 60)
         uids = sorted(scores)
         result = await client.execute(
             bt.SetWeights(netuid=subnet, uids=uids, weights=[scores[u] for u in uids]), wallet

@@ -102,7 +102,7 @@ class RecordingSubstrate:
 
     def _record(self, method: str, args: tuple, kwargs: dict) -> str:
         target = target_of(method, args)
-        if method in WRITES and method != "compose" and args and hasattr(args[0], "data"):
+        if method in WRITES and args and hasattr(args[0], "data"):
             # The RPC backend's composed calls (CallBytes) carry only SCALE bytes; name them
             # by the compose() input that produced them.
             target = self._composed.get(bytes(args[0].data), target)

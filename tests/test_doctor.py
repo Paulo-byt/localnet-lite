@@ -1,0 +1,139 @@
+"""Tests for `lnl doctor`. psutil and the other environment probes are mocked."""
+
+from __future__ import annotations
+
+import socket
+from collections import namedtuple
+
+import pytest
+from typer.testing import CliRunner
+
+from localnet_lite import __version__, doctor
+from localnet_lite.cli import app
+from localnet_lite.doctor import GIB, LITE_MIN_AVAILABLE_BYTES, Mode
+
+VMem = namedtuple("VMem", "total available percent used free")
+
+runner = CliRunner()
+WIDE = {"COLUMNS": "200"}  # stop Rich wrapping the lines we assert on
+
+
+def fake_env(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    total_gib: float = 16.0,
+    available_gib: float = 8.0,
+    busy_ports: tuple[int, ...] = (),
+    docker: str | None = None,
+) -> None:
+    total, available = int(total_gib * GIB), int(available_gib * GIB)
+    monkeypatch.setattr(
+        doctor.psutil,
+        "virtual_memory",
+        lambda: VMem(total, available, 0.0, total - available, available),
+    )
+    monkeypatch.setattr(doctor, "os_info", lambda: ("TestOS", "1.0"))
+    monkeypatch.setattr(doctor, "python_version", lambda: "3.12.99")
+    monkeypatch.setattr(
+        doctor, "is_port_free", lambda port, host="127.0.0.1": port not in busy_ports
+    )
+    monkeypatch.setattr(doctor, "find_docker", lambda: docker)
+
+
+# --- recommend() --------------------------------------------------------------
+
+
+def test_recommend_lite_when_enough_memory() -> None:
+    mode, reason = doctor.recommend(int(16 * GIB), int(8 * GIB))
+    assert mode is Mode.LITE
+    assert "8.0 GB of 16.0 GB" in reason
+
+
+def test_recommend_real_when_memory_is_short() -> None:
+    mode, reason = doctor.recommend(int(7.9 * GIB), int(0.5 * GIB))
+    assert mode is Mode.REAL
+    assert "Codespaces" in reason
+    assert "\n" not in reason
+
+
+def test_recommend_threshold_is_inclusive() -> None:
+    assert doctor.recommend(int(8 * GIB), LITE_MIN_AVAILABLE_BYTES)[0] is Mode.LITE
+    assert doctor.recommend(int(8 * GIB), LITE_MIN_AVAILABLE_BYTES - 1)[0] is Mode.REAL
+
+
+# --- run_checks() -------------------------------------------------------------
+
+
+def test_run_checks_collects_mocked_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_env(
+        monkeypatch, total_gib=8, available_gib=3, busy_ports=(9945,), docker="/usr/bin/docker"
+    )
+    report = doctor.run_checks()
+    assert (report.os_name, report.os_release) == ("TestOS", "1.0")
+    assert report.python_version == "3.12.99"
+    assert report.total_ram_bytes == 8 * GIB
+    assert report.available_ram_bytes == 3 * GIB
+    assert report.ports_free == {9944: True, 9945: False}
+    assert report.busy_ports == [9945]
+    assert report.docker_path == "/usr/bin/docker"
+    assert report.mode is Mode.LITE
+
+
+# --- is_port_free() against real sockets (ephemeral ports, closed afterwards) --
+
+
+def test_is_port_free_detects_listener() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        port = s.getsockname()[1]
+        assert doctor.is_port_free(port) is False
+
+
+def test_is_port_free_true_for_unused_port() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    assert doctor.is_port_free(port) is True
+
+
+# --- CLI ----------------------------------------------------------------------
+
+
+def test_cli_version() -> None:
+    result = runner.invoke(app, ["--version"])
+    assert result.exit_code == 0
+    assert result.output.strip() == f"lnl {__version__}"
+
+
+def test_cli_doctor_recommends_lite(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_env(monkeypatch, total_gib=16, available_gib=8)
+    result = runner.invoke(app, ["doctor"], env=WIDE)
+    assert result.exit_code == 0, result.output
+    out = result.output
+    assert "TestOS 1.0" in out
+    assert "3.12.99" in out
+    assert "16.0 GB" in out
+    assert "8.0 GB" in out
+    assert "Port 9944" in out
+    assert "Port 9945" in out
+    assert "not found (not needed)" in out
+    assert "in use" not in out
+    assert "Recommendation: Lite mode." in out
+
+
+def test_cli_doctor_recommends_real_and_flags_busy_ports(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_env(
+        monkeypatch, total_gib=7.9, available_gib=0.5, busy_ports=(9944, 9945), docker="C:/d.exe"
+    )
+    result = runner.invoke(app, ["doctor"], env=WIDE)
+    assert result.exit_code == 0, result.output
+    out = result.output
+    assert "Recommendation: Real mode." in out
+    assert "port(s) 9944, 9945 are in use" in out
+    assert "found: C:/d.exe" in out
+
+
+def test_cli_without_args_shows_help() -> None:
+    result = runner.invoke(app, [])
+    assert "doctor" in result.output

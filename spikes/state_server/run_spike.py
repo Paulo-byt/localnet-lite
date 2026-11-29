@@ -46,6 +46,11 @@ def main() -> int:
     ap.add_argument("--count", type=int, default=200)
     ap.add_argument("--block-time", type=float, default=0.05)
     ap.add_argument("--json", type=Path)
+    ap.add_argument(
+        "--allow-no-interleave",
+        action="store_true",
+        help="don't fail if the validator never saw a partial miner set (timing-dependent)",
+    )
     args = ap.parse_args()
 
     t_start = time.perf_counter()
@@ -97,9 +102,11 @@ def main() -> int:
                 range(args.count + 1)
             )
             checks["every miner served an axon"] = all(n["axon"] for n in miners)
-            checks["validator read state mid-write (interleaved)"] = (
-                reports["validator"]["distinct_counts"] > 1
-            )
+            # Interleaving is a measurement, not a correctness invariant: with few ops the
+            # miner can finish before the validator's first read. Tests opt out of it.
+            interleaved = reports["validator"]["distinct_counts"] > 1
+            if not args.allow_no_interleave:
+                checks["validator read state mid-write (interleaved)"] = interleaved
             checks["latest weights cover what validator saw"] = (
                 len(row) == reports["validator"]["max_miners_seen"]
             )

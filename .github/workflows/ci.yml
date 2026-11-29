@@ -24,7 +24,7 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
-      # Python version comes from .python-version (3.12). The bittensor SDK is an
+      # Python version comes from .python-version (3.13). The bittensor SDK is an
       # optional extra and is deliberately not installed here (see docs/DECISIONS.md).
       - run: uv sync --locked
       - run: uv run ruff check .

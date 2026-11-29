@@ -8,7 +8,7 @@ license-files = ["LICENSE"]
 authors = [
     { name = "Juwonlo", email = "141815043+Paulo-byt@users.noreply.github.com" }
 ]
-requires-python = "==3.12.*"
+requires-python = "==3.13.*"
 dependencies = [
     "psutil>=6.0",
     "rich>=13.7",
@@ -35,7 +35,7 @@ build-backend = "uv_build"
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]

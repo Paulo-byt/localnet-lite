@@ -157,3 +157,17 @@ installs from binaries only and passes the offline smoke test on **Windows + Pyt
 - D1 (Python 3.12 only) is now an open question: see ARCHITECTURE.md, open question 1.
 - The wheel isn't distributed yet; how to distribute it is ARCHITECTURE.md open question 2.
 - The upstream proposal is drafted (`UPSTREAM_PROPOSAL.md`) and **not sent**.
+---
+
+## D6. Move to Python 3.13 (2026-11-29; supersedes D1)
+
+**Decision.** `.python-version` is `3.13` and `requires-python = "==3.13.*"`. CI follows
+`.python-version`. On the dev machine, 3.13 is a uv-managed interpreter
+(`uv python install 3.13`, CPython 3.13.18); the system Python is unchanged.
+
+**Why.** Spike 1 (D5): on Windows, the SDK's `keyfiles.py` calls `os.fchmod`, which CPython
+has on Windows only from 3.13. On 3.13, wallet creation, reload and sign/verify pass on
+Windows with our wheel (7/7); on 3.12 they fail. The `cp310-abi3` wheel needs no rebuild.
+
+**Also.** In-memory dev keys (`localnet_lite.dev_keys`) let the quickstart run with no wallet
+files at all, on any Python version.

@@ -52,7 +52,7 @@ def fake_env(
         lambda: VMem(total, available, 0.0, total - available, available),
     )
     monkeypatch.setattr(doctor, "os_info", lambda: ("TestOS", "1.0"))
-    monkeypatch.setattr(doctor, "python_version", lambda: "3.12.99")
+    monkeypatch.setattr(doctor, "python_version", lambda: "3.13.99")
     monkeypatch.setattr(
         doctor, "is_port_free", lambda port, host="127.0.0.1": port not in busy_ports
     )
@@ -89,7 +89,7 @@ def test_run_checks_collects_mocked_environment(monkeypatch: pytest.MonkeyPatch)
     )
     report = doctor.run_checks()
     assert (report.os_name, report.os_release) == ("TestOS", "1.0")
-    assert report.python_version == "3.12.99"
+    assert report.python_version == "3.13.99"
     assert report.total_ram_bytes == 8 * GIB
     assert report.available_ram_bytes == 3 * GIB
     assert report.ports_free == {9944: True, 9945: False}
@@ -131,7 +131,7 @@ def test_cli_doctor_recommends_lite(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.exit_code == 0, result.output
     out = result.output
     assert "TestOS 1.0" in out
-    assert "3.12.99" in out
+    assert "3.13.99" in out
     assert "16.0 GB" in out
     assert "8.0 GB" in out
     assert "Port 9944" in out

@@ -19,7 +19,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design draft and
 
 ## Quick start
 
-Requires [uv](https://docs.astral.sh/uv/). uv installs Python 3.12 for you if you don't have it.
+Requires [uv](https://docs.astral.sh/uv/). uv installs Python 3.13 for you if you don't have it.
 
 ```sh
 git clone <this repo> && cd localnet-lite

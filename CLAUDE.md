@@ -35,9 +35,9 @@ e) **Never commit wallets, keys, mnemonics or `.env` files.** This includes test
 
 ## Working conventions
 
-- Python 3.12 only (`.python-version` and `requires-python`). Use uv for everything:
-  `uv sync`, `uv run lnl ...`, `uv run pytest`, `uv run ruff check .`,
-  `uv run ruff format .`.
+- Python 3.13 only (`.python-version` and `requires-python`; DECISIONS.md D6).
+  Use uv for everything: `uv sync`, `uv run lnl ...`, `uv run pytest`,
+  `uv run ruff check .`, `uv run ruff format .`.
 - Make small, focused commits with conventional prefixes (`feat:`, `fix:`, `docs:`,
   `test:`, `ci:`, `build:`, `chore:`). Only work built during the hackathon is
   judged, so keep the history clean and honest.

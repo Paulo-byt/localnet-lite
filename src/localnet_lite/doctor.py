@@ -34,13 +34,34 @@ TOP_APPS = 3
 _UNCLOSEABLE = frozenset(
     {
         # Windows
-        "system", "registry", "memory compression", "secure system", "idle", "smss",
-        "csrss", "wininit", "winlogon", "services", "lsass", "svchost", "dwm",
-        "fontdrvhost", "msmpeng", "searchindexer", "spoolsv", "audiodg", "ctfmon",
+        "system",
+        "registry",
+        "memory compression",
+        "secure system",
+        "idle",
+        "smss",
+        "csrss",
+        "wininit",
+        "winlogon",
+        "services",
+        "lsass",
+        "svchost",
+        "dwm",
+        "fontdrvhost",
+        "msmpeng",
+        "searchindexer",
+        "spoolsv",
+        "audiodg",
+        "ctfmon",
         # Linux / macOS
-        "systemd", "init", "kthreadd", "launchd", "kernel_task", "windowserver",
+        "systemd",
+        "init",
+        "kthreadd",
+        "launchd",
+        "kernel_task",
+        "windowserver",
     }
-)  # fmt: skip
+)
 
 
 class Mode(StrEnum):

@@ -45,8 +45,14 @@ def env(monkeypatch, tmp_path):
     alice, bob, charlie = dev_wallet("alice"), dev_wallet("bob"), dev_wallet("charlie")
     server = miner.MinerServer(bob.hotkey.ss58_address).start()
     server.trust({alice.hotkey.ss58_address})
-    yield {"bt": bt, "validator": validator, "server": server, "alice": alice,
-           "bob": bob, "charlie": charlie}  # fmt: skip
+    yield {
+        "bt": bt,
+        "validator": validator,
+        "server": server,
+        "alice": alice,
+        "bob": bob,
+        "charlie": charlie,
+    }
     server.stop()
 
 

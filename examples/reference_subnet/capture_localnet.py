@@ -38,6 +38,8 @@ import bittensor as bt
 
 from localnet_lite.dev_keys import dev_wallet
 
+from . import validator as validator_mod
+from .chain import ensure_registered
 from .recording import RecordingSubstrate, jsonable
 from .workload import completed, run_workload
 
@@ -210,7 +212,7 @@ async def capture(endpoint: str, cap: Capture) -> dict:
     rec = RecordingSubstrate(rpc, keep_results=True)
     client = bt.Client(endpoint, substrate=rec)
     alice, bob, charlie = dev_wallet("alice"), dev_wallet("bob"), dev_wallet("charlie")
-    owner, miner_w, validator_w = charlie, bob, alice
+    owner, miner_w, validator_w = charlie, bob, charlie  # the owner validates (permit, capture 9)
     d = cap.data
     d["captured_at"] = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
     d["sdk"] = {
@@ -252,8 +254,9 @@ async def capture(endpoint: str, cap: Capture) -> dict:
         # localnet sudo key) shrinks the window just before the owner activates the subnet.
         # It runs after the registrations: in captures 3, 5 and 6 (root call first) every
         # shielded registration failed; in capture 1 (no root call) they landed.
-        d["setup"] = {"admin_freeze_window_before": jsonable(
-            await client.query(S.AdminFreezeWindow))}  # fmt: skip
+        d["setup"] = {
+            "admin_freeze_window_before": jsonable(await client.query(S.AdminFreezeWindow))
+        }
 
         async def open_admin_window(_netuid: int) -> None:
             was = rec.recording
@@ -272,9 +275,15 @@ async def capture(endpoint: str, cap: Capture) -> dict:
         rec.recording = True
         outcome = await cap.step(
             "reference workload",
-            run_workload(client, owner=owner, miner_w=miner_w, validator_w=validator_w,
-                         recorder=rec, before_activate=open_admin_window),
-        )  # fmt: skip
+            run_workload(
+                client,
+                owner=owner,
+                miner_w=miner_w,
+                validator_w=validator_w,
+                recorder=rec,
+                before_activate=open_admin_window,
+            ),
+        )
         rec.recording = False
         w = d["workload"] = {"outcome": outcome, "completed": completed(outcome or {})}
         w["trace"] = [
@@ -302,7 +311,7 @@ async def capture(endpoint: str, cap: Capture) -> dict:
         d["constants"] = await cap.step("constants", read_constants(client))
         q["q2_start_call"] = await cap.step("Q2 start call", _probe_start_call(client, dave, d))
         q["q1_weights_and_stake"] = await cap.step(
-            "Q1 weights and stake", _probe_weights(client, validator_w, netuid, outcome or {})
+            "Q1 weights and stake", _probe_weights(client, alice, netuid, outcome or {})
         )
 
     d["golden_reads"] = _dedupe(rec.samples)
@@ -316,8 +325,18 @@ async def _network_cost(client) -> Any:
     )
 
 
+INTENT_CALLS = {
+    "Transfer": "Balances.transfer_keep_alive",
+    "AddStake": "SubtensorModule.add_stake",
+    "StartCall": "SubtensorModule.start_call",
+    "SetWeights": "SubtensorModule.set_mechanism_weights",
+    "RegisterSubnet": "SubtensorModule.register_network",
+}
+
+
 async def _execute(client, intent, wallet) -> dict:
     r = result_summary(await client.execute(intent, wallet))
+    r["call"] = INTENT_CALLS.get(type(intent).__name__, type(intent).__name__)
     r["block"] = await client.block()
     return r
 
@@ -344,7 +363,7 @@ async def _probe_start_call(client, owner2, d: dict) -> dict:
     out: dict[str, Any] = {}
     before = await netuids(client)
     r = await client.execute(bt.RegisterSubnet(), owner2)
-    out["register"] = result_summary(r)
+    out["register"] = {**result_summary(r), "call": "SubtensorModule.register_network"}
     sub2 = int((r.data or {}).get("netuid") or max((await netuids(client)) - before))
     out["netuid"] = sub2
     d["costs"]["network_registration_cost_2nd"] = jsonable(await _network_cost(client))
@@ -366,30 +385,48 @@ async def _probe_start_call(client, owner2, d: dict) -> dict:
     return out
 
 
-async def _probe_weights(client, validator_w, netuid: int, outcome: dict) -> dict:
-    """Q1 on the workload subnet (commit-reveal off): do no-stake weights count?"""
-    out: dict[str, Any] = {}
-    hot = validator_w.hotkey.ss58_address
-    vuid, muid = outcome.get("validator_uid"), outcome.get("miner_uid")
+async def _probe_weights(client, outsider, netuid: int, outcome: dict) -> dict:
+    """Q1 with a NON-owner validator (commit-reveal off): what does it take to set weights?
+
+    1. register, wait out the rate limit, try SetWeights with no stake;
+    2. AddStake 100 TAO with slippage protection off (on, it hit SlippageTooHigh: capture 9);
+    3. wait two epochs (permits are assigned at epochs), try again; see if the miner earns.
+    """
+    out: dict[str, Any] = {
+        "owner_workload_set_weights": (outcome.get("round") or {}).get("set_weights")
+    }
+    muid = outcome.get("miner_uid")
     tempo = int(await client.query(S.Tempo, [netuid]) or 10)
-    limit = int(await client.query(S.WeightsSetRateLimit, [netuid]) or 0)
-    out["weights_set_rate_limit"] = limit
-    out["workload_set_weights"] = (outcome.get("round") or {}).get("set_weights")
-    out["stored_row_no_stake"] = await _weights_row(client, netuid, vuid)
-    await wait_blocks(client, 2 * tempo + 2)
-    out["metagraph_no_stake"] = await compact_metagraph(client, netuid)
-    out["add_stake_100_tao"] = await _execute(
-        client, bt.AddStake(hotkey_ss58=hot, netuid=netuid, amount_tao=100), validator_w
-    )
-    await wait_blocks(client, max(limit + 1, 2 * tempo + 2))
-    out["metagraph_after_stake"] = await compact_metagraph(client, netuid)
-    if muid is not None:
-        out["set_weights_after_stake"] = await _execute(
-            client, bt.SetWeights(netuid=netuid, uids=[muid], weights=[1.0]), validator_w
+    out["weights_set_rate_limit"] = int(await client.query(S.WeightsSetRateLimit, [netuid]) or 0)
+    out["stake_threshold"] = jsonable(await client.query(S.StakeThreshold))
+    uid = await ensure_registered(client, outsider, netuid)
+    out["outsider_uid"] = uid
+
+    async def weights() -> dict:
+        wait = await validator_mod.blocks_until_weights_allowed(client, netuid, uid)
+        if wait:
+            await wait_blocks(client, wait)
+        return await _execute(
+            client, bt.SetWeights(netuid=netuid, uids=[muid], weights=[1.0]), outsider
         )
-    out["stored_row_after_stake"] = await _weights_row(client, netuid, vuid)
+
+    out["no_stake"] = await weights()
+    out["add_stake_100_tao_no_slippage_protection"] = await _execute(
+        client,
+        bt.AddStake(
+            hotkey_ss58=outsider.hotkey.ss58_address,
+            netuid=netuid,
+            amount_tao=100,
+            slippage_protection=False,
+        ),
+        outsider,
+    )
     await wait_blocks(client, 2 * tempo + 2)
-    out["metagraph_after_weights_with_stake"] = await compact_metagraph(client, netuid)
+    out["metagraph_after_stake"] = await compact_metagraph(client, netuid)
+    out["after_stake"] = await weights()
+    out["stored_row_after_stake"] = await _weights_row(client, netuid, uid)
+    await wait_blocks(client, 2 * tempo + 2)
+    out["metagraph_after_weights"] = await compact_metagraph(client, netuid)
     return out
 
 

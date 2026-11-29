@@ -119,7 +119,8 @@ async def trace() -> tuple[Counter, dict]:
     fake.finalized = 10**9  # instant finality (the shielded path waits for it)
     fake.mev_key = encapsulation_key()  # registration requires MEV Shield (D8: no library)
 
-    owner, miner_w, validator_w = dev_wallet("charlie"), dev_wallet("bob"), dev_wallet("alice")
+    owner, miner_w = dev_wallet("charlie"), dev_wallet("bob")
+    validator_w = owner  # the owner validates: it holds a permit (capture 9)
     observed = Observed(owner.hotkey.ss58_address, owner.coldkey.ss58_address)
     fake.seed_runtime(
         "SubnetInfoRuntimeApi", "get_metagraph", lambda params: observed.metagraph(fake.block)
@@ -129,9 +130,13 @@ async def trace() -> tuple[Counter, dict]:
 
     async with client:
         outcome = await run_workload(
-            client, owner=owner, miner_w=miner_w, validator_w=validator_w,
-            recorder=rec, netuid_if_unknown=NETUID,
-        )  # fmt: skip
+            client,
+            owner=owner,
+            miner_w=miner_w,
+            validator_w=validator_w,
+            recorder=rec,
+            netuid_if_unknown=NETUID,
+        )
     outcome["endpoint_published"] = str(ipaddress.IPv4Address(observed.neurons[0]["axon"]["ip"]))
     return rec.log, outcome
 

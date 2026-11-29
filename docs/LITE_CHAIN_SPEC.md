@@ -1,7 +1,11 @@
 # Lite chain specification (draft, 2026-11-29)
 
-Status: **specification only.** Nothing here is implemented yet except where marked
-*(exists)*. Versions are written `<SDK>` / `<CORE>`; their values are in DECISIONS.md D5
+Status: **implemented in Phase 3** (`src/localnet_lite/lite/`, `localnet_lite.connect()`,
+`lnl up/down/status`). The real-chain capture changed some numbers below. The workload now
+sends **7** transactions, reads **15** storage items and calls **19** `Substrate` methods
+(adding `start_call`, the commit-reveal toggle, `SubnetLocked` and `decode_scale`). Several
+error names were corrected from the pallet source. See **DECISIONS.md D8** for every
+deviation and its evidence. Sections below are kept as the original design. Versions are written `<SDK>` / `<CORE>`; their values are in DECISIONS.md D5
 (CLAUDE.md rule c). Background: ARCHITECTURE.md, SPIKE.md.
 
 **Evidence.** The SDK surface below is not guessed. `examples/reference_subnet/trace_surface.py`

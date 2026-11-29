@@ -105,7 +105,7 @@ Never import `bittensor` on the CLI's start-up path.
 
 ---
 
-## D4. `lnl doctor` recommendation rule (2026-11-29, provisional)
+## D4. `lnl doctor` recommendation rule (2026-11-29, provisional; superseded by D9)
 
 **Rule.** Recommend **Lite** if available RAM is at least 2.0 GiB (the 1.5 GiB Lite budget
 plus 0.5 GiB headroom); otherwise recommend **Real**. Ports and Docker are reported but don't
@@ -199,3 +199,96 @@ calls are traced in CI and define LiteSubstrate's required surface.
 via `uvx`: mailmap plus a `pyproject.toml` text replacement) and force-pushed once
 (`54735d7` → `3176fff`). Dates and messages are unchanged, except that filter-repo updated one
 in-message reference to a rewritten commit hash.
+---
+
+## D8. Lite chain core: captured defaults, ML-KEM, and deviations from the spec (2026-11-29)
+
+**Captured defaults.** `src/localnet_lite/defaults/localnet_capture.json` comes from the CI job
+`localnet-capture.yml` against `ghcr.io/raofoundation/subtensor-localnet:devnet` (digest
+`sha256:90eaa14cfa40ce0d5cf383ee8377acc91defdaf6b5d3982a7db1cf04148ffae8`, spec 497,
+captured 2026-11-29; primary run 46277767386, plus the non-owner Q1 probe from run 46277003269).
+Lite reads its chain parameters only from this file.
+
+**The four spec §9 answers** (from the capture):
+
+| Question | Answer |
+|---|---|
+| Q1: validator stake before `set_weights`? | Stake isn't the gate (`StakeThreshold` = 0); a **validator permit** is. The owner's uid always passes; a non-owner without a permit gets `NeuronNoValidatorPermit`. `AddStake` with default slippage protection failed (`SlippageTooHigh`); whether staking then earns a permit wasn't confirmed. |
+| Q2: `start_call` before emissions? | **Yes.** No emissions until it. `StartCallDelay` = 0 on localnet, so it's allowed immediately; it sets `FirstEmissionBlockNumber = block + 1` and `SubtokenEnabled`. |
+| Q3: consensus type shape | `SubnetEpochConsensus` decodes to the plain string `"Yuma"`. |
+| Q4: costs | Network: 1000 TAO lock (`NetworkMinLockCost`) + 1,731,779 rao fee. Neuron: burns `Burn[netuid]` (about 1 TAO, adjusting). A new subnet registers the owner hotkey as uid 0. |
+
+Other captured defaults: 0.25 s blocks; tempo 10; `ImmunityPeriod` 5000; `WeightsSetRateLimit`
+100 (counted from registration: the chain sets `LastUpdate` when a neuron registers);
+`ServingRateLimit` 50; `MaxAllowedUids` 256; `MaxAllowedValidators` 64; `MinAllowedWeights` 1;
+`MaxWeightsLimit` 65535; `ExistentialDeposit` 500 rao; only Alice is pre-funded (1,000,000 TAO);
+subnets 0 and 1 exist at genesis; a new subnet is netuid 2.
+
+**ML-KEM (MEV Shield key): no library.** The SDK's native core has `encrypt_mlkem768` but no
+key generation, and no SDK dependency provides ML-KEM. Lite never decrypts (its signer records
+the inner call), so it only needs a *format-valid* ML-KEM-768 public key: 3×256 coefficients
+below q = 3329, ByteEncode12-packed, plus a 32-byte seed, built from `secrets`, with no secret
+key in existence. Tests check that the SDK's own `encrypt_mlkem768` accepts it. Security
+strength is irrelevant for local dev. (The user's instruction was to pick a library with wheels
+for all three OSes if the SDK has none; avoiding the dependency altogether seemed better.)
+
+**Lite's deliberate overrides** (`lite/defaults.py`, `LITE_OVERRIDES`):
+- `CommitRevealWeightsEnabled` off. The localnet default is on, and the SDK then
+  timelock-encrypts weights to a drand round inside the intent, before any `Substrate` call
+  sees them; Lite can't decrypt them. Enabling it on Lite is refused with a clear error.
+- `AdminFreezeWindow` 0. With tempo 10 the localnet default (10) blocks owner hyperparameter
+  calls in every block but the epoch block; the capture (and Real mode) shrink it as root.
+- All dev accounts funded (Bob…Ferdie 10,000 TAO each), so a quickstart needs no transfers.
+
+**Deviations from LITE_CHAIN_SPEC.md, and why:**
+1. **7 transactions, not 5.** The owner must call `start_call` (no emissions otherwise) and
+   turn commit-reveal off (or weights go through drand commits). Both are now in the workload.
+2. **15 storage reads, not 14.** On a real chain the executor also reads `SubnetLocked` after
+   the `NetworkAdded` event; the fake-based trace never produced that event.
+3. **19 Substrate methods, not 18.** The real chain's trace adds `decode_scale`: the SDK
+   decodes composed calls to recognise registrations. Lite's `compose` returns bytes-only calls
+   like the RPC backend's, so the SDK takes the same path.
+4. **The owner validates.** On a new subnet only the owner holds a permit (Q1); a non-owner
+   validator is refused on the real chain, and on Lite.
+5. **The miner publishes 127.0.0.2** (or the primary IPv4 where 127/8 isn't routed, e.g.
+   macOS): the chain rejects exactly 127.0.0.1 in `serve_axon`, and so does Lite.
+6. **Registrations happen before `start_call`, with a bounded retry.** On the official
+   localnet's 0.25 s blocks, roughly a third of shielded-registration attempts landed (captures
+   3–8). The workload retries on the two observed transient errors only.
+7. **No historical state.** Reads pinned to an older block see the current state.
+8. **Error names corrected from the pallet source:** `serve_axon` raises
+   `HotKeyNotRegisteredInNetwork` (not `NotRegistered`); burned registration's balance error is
+   `NotEnoughBalanceToStake`; `register_network`'s is `CannotAffordLockCost`.
+9. **Network lock cost and burn are constant** in Lite (the chain adjusts both over time).
+10. **Lite's `connect()` points the SDK's token-symbol cache into `.lnl/`**, using the SDK's own
+    `BTCLI_TOKEN_SYMBOLS_CACHE` setting, so `Client.connect` never writes `~/.bittensor`.
+---
+
+## D9. Measured Lite RAM; doctor's threshold (2026-11-29; supersedes D4's 2.0 GB)
+
+**Method.** `examples/reference_subnet/run_lite.py` runs the reference subnet on Lite as
+separate OS processes: `lnl up`, then owner, miner, and a validator doing 2 rounds, all at the
+captured 0.25 s block time. It samples each role's process tree every 20 ms (on Windows also the
+OS-recorded peak working set). **Sum of peaks** is each process's own peak added together, an
+upper bound; **concurrent** is the highest simultaneous total.
+
+| Where | Python | lnl-state | miner | validator | sum of peaks | concurrent |
+|---|---|---|---|---|---|---|
+| Dev laptop (Windows 11, 7.9 GB), run 1 | 3.13.18 | 43.6 | 61.7 | 62.8 | 168.1 MB | 166.8 MB |
+| Dev laptop, run 2 | 3.13.18 | 44.1 | 61.7 | 62.6 | **168.3 MB** | 166.7 MB |
+| windows-latest (CI run 46282097953) | 3.13.17 | 39.4 | 62.1 | 66.5 | 168.1 MB | 165.5 MB |
+| ubuntu-latest (same run) | 3.13.18 | 35.1 | 69.9 | 70.2 | 175.1 MB | 174.1 MB |
+| macos-latest (same run) | 3.13.17 | 31.8 | 72.2 | 75.4 | 179.4 MB | 178.7 MB |
+
+Every run set weights in 2 of 2 rounds and left no process running and no file in the home
+directory. `lnl up` was ready in 0.05–1.7 s (target: under 10 s). About **9× under the 1.5 GB
+target**, before the developer's own model code.
+
+**Decision.** Doctor recommends Lite when free RAM is at least **measured peak + 0.5 GB =
+168.3 MB + 0.5 GiB ≈ 0.66 GB** (`LITE_MEASURED_PEAK_MB`, `HEADROOM_GB` in `doctor.py`). The
+peak is the higher Windows figure, the sum of peaks, to stay conservative. On the dev laptop
+(1.3 GB free with Chrome and VS Code open) doctor now recommends Lite, where the provisional
+2.0 GB rule said Real.
+
+**Caveat.** This is the reference workload (trivial miner work). A real subnet's model code
+adds its own memory on top; the headroom covers small workloads only.

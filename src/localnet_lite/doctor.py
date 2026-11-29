@@ -21,11 +21,12 @@ GIB = 1024**3
 # Ports used by the official local chain (subtensor localnet): node RPC/WebSocket.
 CHAIN_PORTS: tuple[int, ...] = (9944, 9945)
 
-# PROVISIONAL (docs/DECISIONS.md D4): free RAM needed to recommend Lite mode.
-# 2.0 GB = the 1.5 GB Lite target (chain + 1 miner + 1 validator) + 0.5 GB headroom.
-# Replace with measured Lite-mode usage once the Lite chain exists.
-LITE_MIN_AVAILABLE_GB_PROVISIONAL = 2.0
-LITE_MIN_AVAILABLE_BYTES = int(LITE_MIN_AVAILABLE_GB_PROVISIONAL * GIB)
+# Free RAM needed to recommend Lite mode (docs/DECISIONS.md D9): the measured peak of
+# lnl-state + 1 miner + 1 validator running the reference subnet (sum of each process's
+# own peak, the higher of this repo's dev laptop and windows-latest CI), plus headroom.
+LITE_MEASURED_PEAK_MB = 168.3
+HEADROOM_GB = 0.5
+LITE_MIN_AVAILABLE_BYTES = int(LITE_MEASURED_PEAK_MB * 1024**2 + HEADROOM_GB * GIB)
 
 # How many apps to list when RAM is short.
 TOP_APPS = 3
@@ -201,7 +202,7 @@ def recommend(total_bytes: int, available_bytes: int) -> tuple[Mode, str]:
     if available_bytes >= LITE_MIN_AVAILABLE_BYTES:
         return Mode.LITE, (
             f"{avail:.1f} GB of {total:.1f} GB RAM is free, enough for Lite mode "
-            f"(about 1.5 GB for chain + miner + validator)."
+            f"(measured ~{LITE_MEASURED_PEAK_MB:.0f} MB for chain + miner + validator)."
         )
     return Mode.REAL, (
         f"Only {avail:.1f} GB of {total:.1f} GB RAM is free and Lite mode needs about "

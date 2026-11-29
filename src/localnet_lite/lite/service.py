@@ -35,7 +35,9 @@ class Running:
 def read_state(state_dir: Path) -> Running | None:
     try:
         info = json.loads((state_dir / "state.json").read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError):
+        # missing, half-written, or (Windows) momentarily locked while lnl-state replaces
+        # it atomically: not readable *yet*; callers poll
         return None
     return Running(
         int(info["pid"]),

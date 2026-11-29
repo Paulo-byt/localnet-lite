@@ -129,7 +129,14 @@ def _write_ready(state_dir: Path, info: dict) -> Path:
     path = state_dir / "state.json"
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(info, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    for attempt in range(50):
+        try:
+            os.replace(tmp, path)
+            break
+        except PermissionError:  # Windows: a reader (lnl up's poll) has it open right now
+            if attempt == 49:
+                raise
+            time.sleep(0.02)
     return path
 
 

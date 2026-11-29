@@ -45,6 +45,17 @@ def test_up_is_fast_and_writes_state(lite) -> None:
     assert service.up(home)[1] == 0.0  # already running: reused, not started twice
 
 
+def test_read_state_tolerates_a_momentarily_locked_file(tmp_path, monkeypatch) -> None:
+    """Windows CI: lnl up polled state.json while lnl-state replaced it (PermissionError)."""
+    (tmp_path / "state.json").write_text("{}", encoding="utf-8")
+
+    def locked(*_a, **_k):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(type(tmp_path), "read_text", locked)
+    assert service.read_state(tmp_path) is None  # "not yet", so the caller keeps polling
+
+
 def test_down_cleans_up(tmp_path) -> None:
     run, _ = service.up(tmp_path, block_time=0.02)
     assert service.down(tmp_path) is True

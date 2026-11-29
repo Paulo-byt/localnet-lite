@@ -53,9 +53,61 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --extra sdk --no-build-package bittensor-core
       - run: uv run python -c "import bittensor, importlib.metadata as m; print('bittensor', m.version('bittensor'))"
-      # The full suite with the SDK installed: tests that skip without it (dev keys) run here.
-      # Windows runs them in the Windows wheel workflow, against our wheel.
+      # The full suite with the SDK installed: tests that skip without it (dev keys, Lite
+      # client, end to end, trace parity) run here. Windows: the sdk-windows job.
       - run: uv run pytest -rs
+      - name: RAM of lnl-state + miner + validator (captured 0.25 s blocks)
+        run: |
+          uv run python -m examples.reference_subnet.run_lite --rounds 2 --block-time 0.25 --json ram.json
+          { echo "## Lite RAM on ${{ matrix.os }}"; echo '```json'; cat ram.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # The SDK on Windows, installed exactly as the README says: our published, attested
+  # bittensor-core wheel (verified), binaries only. Then the whole suite, Lite end to end
+  # and trace parity included, and a RAM measurement of lnl-state + miner + validator.
+  sdk-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      attestations: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Download the published wheel for the locked bittensor-core
+        run: |
+          CORE=$(uv run --no-project --python 3.13 python spikes/windows_wheel/pins.py --print core_version)
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --json tagName -q '.[].tagName' \
+                | grep "^bittensor-core-${CORE}-win_amd64-" | head -1)
+          test -n "$TAG" || { echo "no published release for bittensor-core $CORE"; exit 1; }
+          echo "release: $TAG"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir wheels
+      - name: Verify SHA256SUMS and the build-provenance attestation
+        run: |
+          (cd wheels && sha256sum -c SHA256SUMS)
+          gh attestation verify wheels/*.whl --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/windows-wheel.yml"
+      - name: Install as the README says
+        run: |
+          uv sync --locked
+          uv export --extra sdk --no-hashes --no-emit-project --quiet -o sdk-requirements.txt
+          uv pip install --only-binary :all: --find-links wheels -r sdk-requirements.txt
+      - run: uv run pytest -rs
+      - name: RAM of lnl-state + miner + validator (captured 0.25 s blocks)
+        run: |
+          uv run python -m examples.reference_subnet.run_lite --rounds 2 --block-time 0.25 --json ram.json
+          { echo "## Lite RAM on windows-latest"; echo '```json'; cat ram.json | python -c "import json,sys; d=json.load(sys.stdin); print(json.dumps({k: d[k] for k in ('python','lnl_up_seconds','rounds_with_weights_set','peak_rss_mb','peak_sum_mb','peak_concurrent_mb','leftover_processes','home_writes')}, indent=2))"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lite-ram-windows
+          path: ram.json
+          if-no-files-found: warn
 
   # Spike 2 (docs/SPIKE.md): what the v11 SDK can do without a chain, and its memory cost.
   sdk-mock-probe:

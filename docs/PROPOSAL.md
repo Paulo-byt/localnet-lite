@@ -45,7 +45,7 @@ The `LNL_MODE` environment variable selects Lite, Real, or the normal SDK client
 
 Everything below is in the repository, with CI green on Ubuntu, Windows and macOS.
 
-- **The first Windows build of `bittensor-core`.** It is built in GitHub Actions from the official PyPI sdist, with the hash checked against both the lockfile and PyPI. The build took 682 s to compile and produced a 5.9 MiB wheel covering Python 3.12 and 3.13. Its offline smoke test passes 7/7 on Python 3.13: the native module, the known `//Alice` address, wallet create and reload, and sign/verify. Each release ships with `SHA256SUMS` and a GitHub build-provenance attestation, so users can confirm the wheel came from our workflow (`gh attestation verify`). A tampered copy is rejected.
+- **The first public Windows build of `bittensor-core` we could find** (official docs say Windows is unsupported natively and point users to WSL). It is built in GitHub Actions from the official PyPI sdist, with the hash checked against both the lockfile and PyPI. The build took 682 s to compile and produced a 5.9 MiB wheel covering Python 3.12 and 3.13. Its offline smoke test passes 7/7 on Python 3.13: the native module, the known `//Alice` address, wallet create and reload, and sign/verify. Each release ships with `SHA256SUMS` and a GitHub build-provenance attestation, so users can confirm the wheel came from our workflow (`gh attestation verify`). A tampered copy is rejected.
 - **A supply-chain record of the build.** Every git dependency is listed with its commit. Two findings are documented for upstream: a third-party `zstd-sys` fork that is pinned only in the lockfile, not in `Cargo.toml`; and a slightly stale `Cargo.lock` inside the sdist. We also found an upstream bug: `keyfiles.py` calls `os.fchmod`, which doesn't exist on Windows before Python 3.13, so wallet files can't be written on 3.12.
 - **A recorded SDK trace instead of guesswork.** Our reference subnet (`examples/reference_subnet/`: an owner, a miner serving signed HTTP, and a validator that scores and sets weights) runs against the SDK while every chain call is traced. Lite needs to answer exactly **18 methods: 14 storage reads, 1 runtime API and 5 transactions.** The trace is identical on Windows and Linux, and CI re-runs it on every push, so a new SDK release that changes the calls is caught automatically.
 - **Measured memory.**
@@ -85,7 +85,7 @@ The SDK passes plain decoded values through `Client(substrate=...)`, so Lite nev
 - **Developer experience and ease of adoption (15%):** one install, one line of integration, a doctor that explains itself.
 - **Interoperability and extensibility (15%):** public SDK interfaces only; the official localnet in Real mode; plain scenario files.
 - **Problem relevance and significance (10%):** new subnets need new builders, and most of the world's developers use ordinary laptops.
-- **Originality and differentiation (10%):** v11 has no offline mode, and nothing else targets low-spec or Windows machines. Parity reporting is new.
+- **Originality and differentiation (10%):** v11 has no offline mode, and we found no existing tool that targets low-spec or Windows machines; older SDKs had an in-process MockSubtensor for unit tests, but v11 removed it. Parity reporting is new.
 
 ## 7. Go-to-market
 

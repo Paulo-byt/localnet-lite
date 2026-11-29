@@ -1,0 +1,88 @@
+name: Capture defaults from the official localnet
+
+# CI only (never Docker on a dev laptop). Starts the official subtensor localnet image, runs
+# the reference subnet and the spec §9 probes against it through the SDK's RpcSubstrate, and
+# uploads localnet_capture.json. That file is committed to
+# src/localnet_lite/defaults/localnet_capture.json and Lite takes its defaults from it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag (official docs: devnet | testnet | main | sha-<commit> | v<spec>)"
+        default: devnet
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      IMAGE: ghcr.io/raofoundation/subtensor-localnet:${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+
+      - name: Pull the official image and record its digest
+        id: image
+        run: |
+          docker pull "$IMAGE"
+          DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "### Image" >> "$GITHUB_STEP_SUMMARY"; echo "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Start the localnet (default fast blocks)
+        run: |
+          docker run -d --name local_chain -p 9944:9944 -p 9945:9945 "$IMAGE"
+          for i in $(seq 1 90); do
+            if curl -fsS -H 'Content-Type: application/json' \
+                 -d '{"id":1,"jsonrpc":"2.0","method":"chain_getHeader","params":[]}' \
+                 http://127.0.0.1:9944 | grep -q '"number"'; then
+              echo "RPC up after ${i}x2 s"; exit 0
+            fi
+            sleep 2
+          done
+          docker logs --tail 80 local_chain; exit 1
+
+      - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+
+      - name: Capture
+        env:
+          LNL_CAPTURE_ENDPOINT: ws://127.0.0.1:9944
+          LNL_CAPTURE_OUT: localnet_capture.json
+          LNL_CAPTURE_IMAGE: ${{ env.IMAGE }}
+          LNL_CAPTURE_DIGEST: ${{ steps.image.outputs.digest }}
+        run: uv run python -m examples.reference_subnet.capture_localnet
+
+      - name: Summary
+        if: always()
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json, pathlib
+          p = pathlib.Path("localnet_capture.json")
+          if not p.exists():
+              print("no capture file"); raise SystemExit
+          d = json.loads(p.read_text())
+          print("| step | ok | s | error |\n|---|---|---|---|")
+          for s in d["steps"]:
+              print(f"| {s['step']} | {s['ok']} | {s['seconds']} | {(s.get('error') or '')[:150]} |")
+          EOF
+
+      - name: Node logs on failure
+        if: failure()
+        run: docker logs --tail 200 local_chain || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: localnet-capture
+          path: localnet_capture.json
+          if-no-files-found: warn
+
+      - name: Stop the localnet
+        if: always()
+        run: docker rm -f local_chain || true

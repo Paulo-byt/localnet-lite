@@ -126,7 +126,7 @@ async def run_op(fake, client, wallet, intent, timeout: float = OP_TIMEOUT_S, **
             await task
         outcome = {
             "success": False,
-            "message": f"timed out after {OP_TIMEOUT_S}s",
+            "message": f"timed out after {timeout:.0f}s",
             "stuck_at": frames[-6:],
         }
     elif task.exception() is not None:
@@ -178,6 +178,9 @@ async def capabilities(fake_mod, wallet) -> None:
     except ImportError:
         key_source = "random 1184 bytes (kyber-py not installed)"
         fake.mev_key = os.urandom(1184)
+    # The shielded path then waits for the inner extrinsic's block to be *finalized*;
+    # FakeSubstrate's finalized head stays at 100, so let it keep pace with the chain.
+    fake.finalized = 10**9
     r = await run_op(fake, client, wallet, bt.BurnedRegister(netuid=netuid), timeout=40)
     ROWS.append(
         Row(
@@ -185,7 +188,7 @@ async def capabilities(fake_mod, wallet) -> None:
             "partially" if r["submitted_calls"] and r["success"] else "missing",
             "Requires MEV Shield (mev_shield_required=True). With no NextKey: "
             f"{r_default['message']!r}. shielded=False is ignored: {r_unshielded['message']!r}. "
-            f"With a Shield key seeded ({key_source}): submitted "
+            f"With a Shield key seeded ({key_source}) and the finalized head advanced: submitted "
             f"{r['submitted_calls'] or 'nothing'}; result: {r['message']!r}; chain state "
             f"changed: {r['state_changed']}. No UID is assigned.",
             {"no_key": r_default, "unshielded": r_unshielded, "with_key": r},

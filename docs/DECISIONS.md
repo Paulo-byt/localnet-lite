@@ -115,6 +115,14 @@ change the recommendation. Busy ports print a note.
 doctor recommends Real. Needs a decision (see the Phase 0 report): either keep the headroom,
 or treat the OS's "available" figure as already including headroom and use 1.5 GiB.
 
+**Update (2026-11-29, decided).** Keep 2.0 GB, as the named constant
+`LITE_MIN_AVAILABLE_GB_PROVISIONAL` in `doctor.py`. It's provisional: replace it with measured
+Lite-mode usage once the Lite chain exists (Spike 3 measured the bare process model at about
+60–75 MB; see SPIKE.md). When doctor recommends Real for low RAM, it now lists the top 3 apps by
+reclaimable memory (all processes of an app grouped) and whether closing them would be enough.
+"Reclaimable" counts resident private memory only (Windows `min(rss, private)`, Linux
+`rss - shared`, macOS `rss`), so shared pages across many Chrome processes aren't counted twice.
+
 **Port check.** Bind-only probe on 127.0.0.1. On Windows it uses `SO_EXCLUSIVEADDRUSE` so a
 wildcard listener elsewhere is detected. It never calls `listen()`, so there's no firewall
 prompt. IPv6-only listeners aren't detected yet.
@@ -122,3 +130,30 @@ prompt. IPv6-only listeners aren't detected yet.
 **Docker.** Detected with `shutil.which("docker")` only, without running Docker. On the dev
 machine, a Docker Desktop install from March 2024 is present with its service stopped; doctor
 reports the CLI path for information only.
+
+---
+
+## D5. Windows SDK route: CI-built `bittensor-core` wheel, time-boxed (2026-11-29)
+
+**Decision (from the Phase 0 review).** Build `bittensor-core` for Windows in CI only, never on
+the dev laptop. Time-box: about 6 hours of CI attempts.
+
+**Outcome (Spike 1, SPIKE.md).** It worked on the 3rd build attempt, using 19 minutes of runner
+time. The `cp310-abi3-win_amd64` wheel (5.9 MiB, 682 s cold build) plus `bittensor==11.3.7`
+installs from binaries only and passes the offline smoke test on **Windows + Python 3.13
+(7/7)**. On **Python 3.12** the native code works, but the SDK can't write wallet keyfiles:
+`keyfiles.py` calls `os.fchmod`, which Windows only has from 3.13.
+
+**Versions and artifacts.** Other docs write these as `<SDK>` / `<CORE>` (rule c).
+
+| | Value |
+|---|---|
+| `<SDK>` (pin in the `sdk` extra) | `11.3.7` |
+| `<CORE>` (`bittensor-core`, locked in `uv.lock`; 11.3.7 requires `>=0.1.10,<0.2.0`) | `0.1.14` |
+| sdist built | `bittensor_core-0.1.14.tar.gz`, sha256 `a7b85e2ffc2818bd624c7c3938ea61de2d844bfd9be2f08c983b5499ce895c07` |
+| wheel produced | `bittensor_core-0.1.14-cp310-abi3-win_amd64.whl`, sha256 `1b7bf9a13c785c2812e66dc29b734f8a1bb9f862b30ccf9c90107afd039b3352` (artifact of run 46213600969; GitHub keeps artifacts for 90 days by default) |
+
+**Consequences.**
+- D1 (Python 3.12 only) is now an open question: see ARCHITECTURE.md, open question 1.
+- The wheel isn't distributed yet; how to distribute it is ARCHITECTURE.md open question 2.
+- The upstream proposal is drafted (`UPSTREAM_PROPOSAL.md`) and **not sent**.

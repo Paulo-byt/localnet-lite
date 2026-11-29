@@ -7,16 +7,21 @@ name: Spike - Windows wheel for bittensor-core
 
 on:
   workflow_dispatch:
+    inputs:
+      wheel_run_id:
+        description: "Reuse the wheel from this earlier run of this workflow (skips the ~13 min build)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
+  actions: read # download-artifact from an earlier run
 
 jobs:
   build:
+    if: inputs.wheel_run_id == ''
     runs-on: windows-latest
     timeout-minutes: 150
-    outputs:
-      core_version: ${{ steps.pins.outputs.core_version }}
     defaults:
       run:
         shell: bash
@@ -112,6 +117,14 @@ jobs:
 
   test:
     needs: build
+    # Run after a fresh build, or alone when reusing an earlier run's wheel.
+    if: always() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.wheel_run_id != ''))
+    strategy:
+      fail-fast: false
+      matrix:
+        # Attempt 3: on 3.12 the SDK's keyfiles.py calls os.fchmod, which Windows only
+        # has from Python 3.13. The abi3 wheel covers both, so test both.
+        python: ["3.12", "3.13"]
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -124,15 +137,18 @@ jobs:
         with:
           name: bittensor-core-win-amd64
           path: artifact
+          run-id: ${{ inputs.wheel_run_id || github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Install our wheel + the pinned SDK, binaries only (no Rust, no sdist builds)
         run: |
           REQ=$(uv run --no-project --python 3.12 python spikes/windows_wheel/pins.py --print bittensor_req)
-          uv venv --python 3.12 .spike-venv
+          CORE=$(uv run --no-project --python 3.12 python spikes/windows_wheel/pins.py --print core_version)
+          uv venv --python ${{ matrix.python }} .spike-venv
           uv pip install --python .spike-venv/Scripts/python.exe --only-binary :all: \
-            --find-links artifact/wheelhouse \
-            "$REQ" "bittensor-core==${{ needs.build.outputs.core_version }}"
+            --find-links artifact/wheelhouse "$REQ" "bittensor-core==$CORE"
           uv pip list --python .spike-venv/Scripts/python.exe | grep -i bittensor
+          sha256sum artifact/wheelhouse/*.whl
 
       - name: import bittensor + offline smoke test
         run: .spike-venv/Scripts/python.exe spikes/windows_wheel/offline_smoke.py | tee smoke.txt
@@ -140,4 +156,4 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          { echo "## Offline smoke test (windows-latest, cp312)"; echo '```'; cat smoke.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Offline smoke test (windows-latest, Python ${{ matrix.python }})"; echo '```'; cat smoke.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

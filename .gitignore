@@ -1,0 +1,43 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# --- Secrets: never commit (see CLAUDE.md rule e) ---
+.env
+.env.*
+!.env.example
+# Bittensor wallets (coldkeys, hotkeys) and any key material
+wallets/
+.bittensor/
+*.mnemonic
+*mnemonic*.txt
+*.key
+*.pem
+**/coldkey
+**/coldkeypub.txt
+**/hotkeys/
+
+# Localnet Lite runtime state (Phase 1+)
+.lnl/

@@ -1,0 +1,40 @@
+[project]
+name = "localnet-lite"
+version = "0.1.0"
+description = "Test Bittensor subnets on a laptop: a lightweight simulated chain, a remote real chain, and a parity check between them."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Juwonlo", email = "141815043+Paulo-byt@users.noreply.github.com" }
+]
+requires-python = "==3.12.*"
+dependencies = [
+    "psutil>=6.0",
+    "rich>=13.7",
+    "typer>=0.12",
+]
+
+[project.scripts]
+lnl = "localnet_lite.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

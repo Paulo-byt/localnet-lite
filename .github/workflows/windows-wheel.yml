@@ -41,20 +41,44 @@ jobs:
           uv run --no-project --python 3.12 python spikes/windows_wheel/git_deps.py "$SRC" | tee git-deps.md
           { echo "## Git dependencies (from the sdist's Cargo.lock / Cargo.toml)"; cat git-deps.md; } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Build wheel from the verified sdist
+      # Attempt 1 showed the sdist's Cargo.lock is stale: cargo must rewrite it, so a
+      # --locked build fails. Run the exact resolution maturin runs, record the diff,
+      # then build with --locked against that resolved lock (no further drift).
+      - name: Resolve Cargo.lock and record what cargo changes
+        env:
+          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+          CARGO_TERM_COLOR: never
+        run: |
+          SRC="sdist/bittensor_core-${{ steps.pins.outputs.core_version }}"
+          cp "$SRC/Cargo.lock" Cargo.lock.sdist
+          start=$(date +%s)
+          cargo metadata --format-version 1 --manifest-path "$SRC/sdk/bittensor-core-py/Cargo.toml" \
+            --features pyo3/extension-module > /dev/null
+          echo "resolve took $(( $(date +%s) - start )) s"
+          diff -u Cargo.lock.sdist "$SRC/Cargo.lock" > cargo-lock.diff && echo "lock unchanged" || true
+          {
+            echo "## Cargo.lock changes cargo made to the published sdist"
+            echo "- lines changed: $(grep -cE '^[+-][^+-]' cargo-lock.diff || true)"
+            echo '```diff'; head -c 60000 cargo-lock.diff; echo '```'
+            echo "## Git dependencies after resolution"
+            uv run --no-project --python 3.12 python spikes/windows_wheel/git_deps.py "$SRC"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build wheel from the verified, resolved source tree
         id: build
         env:
-          MATURIN_PEP517_ARGS: --locked # cargo must not change Cargo.lock
+          MATURIN_PEP517_ARGS: --locked # no lock changes beyond the recorded resolution
           CARGO_NET_GIT_FETCH_WITH_CLI: "true"
           CARGO_TERM_COLOR: never
         run: |
           start=$(date +%s)
           uv build --wheel --python 3.12 \
             --build-constraints spikes/windows_wheel/build-constraints.txt \
-            --out-dir wheelhouse "sdist/${{ steps.pins.outputs.core_sdist_name }}"
+            --out-dir wheelhouse "sdist/bittensor_core-${{ steps.pins.outputs.core_version }}"
           echo "build_seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
 
       - name: Record what cargo actually fetched, and the wheel
+        if: always()
         run: |
           {
             echo "## Build"
@@ -71,13 +95,15 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY" build-record.md
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() # keep the lock diff and records even when the build fails
         with:
           name: bittensor-core-win-amd64
           path: |
             wheelhouse/*.whl
             git-deps.md
             build-record.md
-          if-no-files-found: error
+            cargo-lock.diff
+          if-no-files-found: warn
 
   test:
     needs: build

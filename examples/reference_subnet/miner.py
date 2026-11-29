@@ -1,6 +1,6 @@
 """Reference miner: registers, publishes ip:port (ServeAxon), serves POST /sort over plain HTTP.
 
-    LNL_MODE=lite LNL_NETUID=1 python -m examples.reference_subnet.miner --port 8091
+    LNL_MODE=lite LNL_NETUID=2 python -m examples.reference_subnet.miner --port 8091
 
 Only btauth/1-signed requests from hotkeys registered on the subnet are served
 (401 for a bad or missing signature, 403 for a valid signature from an outsider).
@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import bittensor as bt
 
 from . import protocol
-from .chain import connect_client, ensure_registered, netuid, wallet_for
+from .chain import connect_client, ensure_registered, netuid, publishable_host, wallet_for
 
 
 class MinerServer:
@@ -100,17 +100,18 @@ async def refresh(client: bt.Client, server: MinerServer, subnet: int) -> int:
 
 async def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ip", default="127.0.0.1")
+    ap.add_argument("--ip", default=None, help="default: a publishable local address")
     ap.add_argument("--port", type=int, default=8091)
     args = ap.parse_args()
 
     wallet = wallet_for("bob")
     subnet = netuid()
-    server = MinerServer(wallet.hotkey.ss58_address, args.ip, args.port).start()
+    ip = args.ip or publishable_host()  # the chain rejects 127.0.0.1
+    server = MinerServer(wallet.hotkey.ss58_address, ip, args.port).start()
     try:
         async with connect_client() as client:
-            uid = await setup(client, wallet, subnet, args.ip, server.port)
-            print(f"miner uid {uid} serving http://{args.ip}:{server.port}{protocol.PATH}")
+            uid = await setup(client, wallet, subnet, ip, server.port)
+            print(f"miner uid {uid} serving http://{ip}:{server.port}{protocol.PATH}")
             while True:
                 await refresh(client, server, subnet)
                 await client.wait_for_block()

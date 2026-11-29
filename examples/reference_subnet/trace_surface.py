@@ -25,7 +25,6 @@ import importlib.util
 import ipaddress
 import json
 import os
-import random
 import sys
 import tempfile
 from collections import Counter
@@ -36,11 +35,8 @@ import bittensor as bt
 from localnet_lite.dev_keys import dev_wallet
 from localnet_lite.lite.mlkem import encapsulation_key
 
-from . import miner as miner_mod
-from . import owner as owner_mod
-from . import validator as validator_mod
-from .chain import ensure_registered
 from .recording import RecordingSubstrate, call_params, call_target
+from .workload import completed, run_workload
 
 NETUID = 1
 
@@ -130,33 +126,13 @@ async def trace() -> tuple[Counter, dict]:
     )
     rec = RecordingSubstrate(fake, on_write=observer(observed, fake))
     client = bt.Client("local", substrate=rec)
-    outcome: dict = {}
 
     async with client:
-        rec.role = "owner"
-        await owner_mod.create_subnet(client, owner)
-
-        rec.role = "miner"
-        server = miner_mod.MinerServer(miner_w.hotkey.ss58_address).start()
-        try:
-            outcome["miner_uid"] = await miner_mod.setup(
-                client, miner_w, NETUID, "127.0.0.1", server.port
-            )
-            rec.role = "validator"
-            outcome["validator_uid"] = await ensure_registered(client, validator_w, NETUID)
-            rec.role = "miner"
-            outcome["miner_trusts"] = await miner_mod.refresh(client, server, NETUID)
-            rec.role = "validator"
-            outcome["round"] = await validator_mod.run_round(
-                client, validator_w, NETUID, random.Random(0)
-            )
-            outcome["miner_served"] = server.served
-            rec.role = "validator"
-            target = await client.block() + 1
-            await asyncio.wait_for(client.wait_for_block(target), timeout=10)
-        finally:
-            server.stop()
-    outcome["endpoint"] = str(ipaddress.IPv4Address(observed.neurons[0]["axon"]["ip"]))
+        outcome = await run_workload(
+            client, owner=owner, miner_w=miner_w, validator_w=validator_w,
+            recorder=rec, netuid_if_unknown=NETUID,
+        )  # fmt: skip
+    outcome["endpoint_published"] = str(ipaddress.IPv4Address(observed.neurons[0]["axon"]["ip"]))
     return rec.log, outcome
 
 
@@ -184,8 +160,7 @@ def main() -> int:
             ),
             encoding="utf-8",
         )
-    ok = outcome.get("miner_served", 0) >= 1 and outcome["round"]["set_weights"] is True
-    return 0 if ok else 1
+    return 0 if completed(outcome) else 1
 
 
 if __name__ == "__main__":

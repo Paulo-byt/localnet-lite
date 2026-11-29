@@ -10,7 +10,9 @@ an ordinary keyfile wallet named by BT_WALLET / BT_WALLET_HOTKEY.
 
 from __future__ import annotations
 
+import contextlib
 import os
+import socket
 
 import bittensor as bt
 
@@ -31,7 +33,23 @@ def wallet_for(dev_name: str):
 
 
 def netuid() -> int:
-    return int(os.environ.get("LNL_NETUID", "1"))
+    return int(os.environ.get("LNL_NETUID", "2"))  # a fresh localnet already has 0 and 1
+
+
+def publishable_host() -> str:
+    """A local address a miner may publish with ServeAxon.
+
+    The chain rejects exactly 127.0.0.1 (pallets/subtensor/src/subnets/serving.rs
+    `is_valid_ip_address`), and so does Lite. 127.0.0.2 is valid and routes to loopback
+    on Linux and Windows. macOS configures only 127.0.0.1, so there we use the machine's
+    primary IPv4 address (found without sending any packet).
+    """
+    with contextlib.suppress(OSError), socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.2", 0))
+        return "127.0.0.2"
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("192.0.2.1", 9))  # TEST-NET-1: UDP connect only picks a route
+        return s.getsockname()[0]
 
 
 async def ensure_registered(client: bt.Client, wallet, uid_netuid: int) -> int:

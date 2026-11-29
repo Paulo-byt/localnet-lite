@@ -28,7 +28,6 @@ import datetime as dt
 import importlib.metadata as md
 import json
 import os
-import random
 import tempfile
 import time
 import traceback
@@ -39,11 +38,8 @@ import bittensor as bt
 
 from localnet_lite.dev_keys import dev_wallet
 
-from . import miner as miner_mod
-from . import owner as owner_mod
-from . import validator as validator_mod
-from .chain import ensure_registered
 from .recording import RecordingSubstrate, jsonable
+from .workload import completed, run_workload
 
 S = bt.storage.SubtensorModule
 SUBNET_ITEMS = [
@@ -164,17 +160,6 @@ async def read_constants(client: bt.Client) -> dict:
     return out
 
 
-def find_netuid(result: bt.ExtrinsicResult | None, before: set[int], after: set[int]) -> int:
-    data = (result.data if result is not None else None) or {}
-    for key in ("netuid", "net_uid"):
-        if key in data:
-            return int(data[key])
-    new = sorted(after - before)
-    if not new:
-        raise RuntimeError(f"no new netuid (before={sorted(before)}, after={sorted(after)})")
-    return new[0]
-
-
 async def netuids(client: bt.Client) -> set[int]:
     rows = await client.query_map(S.NetworksAdded)
     return {int(k) for k, v in rows if v}
@@ -249,163 +234,135 @@ async def capture(endpoint: str, cap: Capture) -> dict:
                 "alice balance", free_rao(client, alice.coldkey.ss58_address)
             )
         }
-        for who, amount in ((charlie, 5000), (bob, 200)):
+        dave = dev_wallet("dave")
+        for who, amount in ((charlie, 5000), (dave, 5000), (bob, 200)):
             d["accounts"][f"fund_{who.name}"] = await cap.step(
                 f"fund {who.name}",
                 _transfer(client, alice, who.coldkey.ss58_address, amount),
             )
         d["costs"] = {
-            "network_registration_cost": await cap.step(
-                "network registration cost",
-                client.runtime(
-                    bt.runtime_api.SubnetRegistrationRuntimeApi.get_network_registration_cost, []
-                ),
+            "network_registration_cost_1st": await cap.step(
+                "network registration cost (1st)", _network_cost(client)
             ),
         }
-        before = await netuids(client)
         owner_before = await free_rao(client, owner.coldkey.ss58_address)
+        miner_before = await free_rao(client, miner_w.coldkey.ss58_address)
 
-        # --- 2. the reference workload, in trace_surface.py's order ---------------------
+        # --- 2. the reference workload (workload.py, the same function every run uses) ---
         rec.recording = True
-        w = d["workload"] = {}
-        rec.role = "owner"
-        created: dict[str, bt.ExtrinsicResult] = {}
-
-        async def create() -> dict:
-            created["r"] = await owner_mod.create_subnet(client, owner)
-            return result_summary(created["r"])
-
-        w["create_subnet"] = await cap.step("owner: create subnet", create())
+        outcome = await cap.step(
+            "reference workload",
+            run_workload(client, owner=owner, miner_w=miner_w, validator_w=validator_w,
+                         recorder=rec),
+        )  # fmt: skip
         rec.recording = False
-        after = await netuids(client)
-        netuid = find_netuid(created.get("r"), before, after)
-        w["netuid"] = netuid
-        d["costs"]["register_network_charged_rao"] = owner_before - await free_rao(
+        w = d["workload"] = {"outcome": outcome, "completed": completed(outcome or {})}
+        w["trace"] = [
+            {"method": m, "target": t, "role": r, "count": n}
+            for (m, t, r), n in sorted(rec.log.items())
+        ]
+        w["sequence"] = [list(x) for x in rec.sequence]
+        netuid = int((outcome or {}).get("netuid") or max(await netuids(client)))
+        d["costs"]["owner_charged_rao_create_start_crv"] = owner_before - await free_rao(
             client, owner.coldkey.ss58_address
         )
-        burn = await client.query(S.Burn, [netuid])
-        miner_before = await free_rao(client, miner_w.coldkey.ss58_address)
-        rec.recording = True
+        d["costs"]["miner_charged_rao_register_serve"] = miner_before - await free_rao(
+            client, miner_w.coldkey.ss58_address
+        )
 
-        rec.role = "miner"
-        server = miner_mod.MinerServer(miner_w.hotkey.ss58_address).start()
-        try:
-            w["miner_uid"] = await cap.step(
-                "miner: register + serve",
-                miner_mod.setup(client, miner_w, netuid, "127.0.0.1", server.port),
-            )
-            rec.recording = False
-            d["costs"]["burn_rao"] = jsonable(burn)
-            d["costs"]["burned_register_charged_rao"] = miner_before - await free_rao(
-                client, miner_w.coldkey.ss58_address
-            )
-            rec.recording = True
-            rec.role = "validator"
-            w["validator_uid"] = await cap.step(
-                "validator: register", ensure_registered(client, validator_w, netuid)
-            )
-            rec.role = "miner"
-            w["miner_trusts"] = await cap.step(
-                "miner: refresh", miner_mod.refresh(client, server, netuid)
-            )
-            rec.role = "validator"
-            w["round"] = await cap.step(
-                "validator: round",
-                validator_mod.run_round(client, validator_w, netuid, random.Random(0)),
-            )
-            w["miner_served"] = server.served
-            await cap.step("validator: wait_for_block", wait_blocks(client, 1, timeout=60))
-            rec.recording = False
-            w["trace"] = [
-                {"method": m, "target": t, "role": r, "count": n}
-                for (m, t, r), n in sorted(rec.log.items())
-            ]
-            w["sequence"] = [list(x) for x in rec.sequence]
-
-            # --- 3. probes -----------------------------------------------------------------
-            q = d["questions"] = {}
-            q["q3_epoch_consensus"] = await cap.step(
-                "Q3 SubnetEpochConsensus", client.query(S.SubnetEpochConsensus, [netuid])
-            )
-            d["subnet_params"] = await cap.step(
-                "subnet params", read_items(client, SUBNET_ITEMS, [netuid])
-            )
-            d["global_params"] = await cap.step(
-                "global params", read_items(client, GLOBAL_ITEMS, None)
-            )
-            d["constants"] = await cap.step("constants", read_constants(client))
-            q["q1_set_weights"] = await cap.step(
-                "Q1 set weights",
-                _probe_weights(client, validator_w, netuid, w.get("miner_uid")),
-            )
-            q["q2_start_call"] = await cap.step(
-                "Q2 start call", _probe_start_call(client, owner, netuid)
-            )
-            d["metagraph_after_emissions"] = await cap.step(
-                "metagraph after start call + 2 tempos", compact_metagraph(client, netuid)
-            )
-        finally:
-            server.stop()
+        # --- 3. probes and parameters ----------------------------------------------------
+        q = d["questions"] = {}
+        q["q3_epoch_consensus"] = await cap.step(
+            "Q3 SubnetEpochConsensus", client.query(S.SubnetEpochConsensus, [netuid])
+        )
+        d["subnet_params"] = await cap.step(
+            "subnet params", read_items(client, SUBNET_ITEMS, [netuid])
+        )
+        d["global_params"] = await cap.step("global params", read_items(client, GLOBAL_ITEMS, None))
+        d["constants"] = await cap.step("constants", read_constants(client))
+        q["q2_start_call"] = await cap.step("Q2 start call", _probe_start_call(client, dave, d))
+        q["q1_weights_and_stake"] = await cap.step(
+            "Q1 weights and stake", _probe_weights(client, validator_w, netuid, outcome or {})
+        )
 
     d["golden_reads"] = _dedupe(rec.samples)
     d["total_seconds"] = round(time.monotonic() - cap.t0, 1)
     return d
 
 
+async def _network_cost(client) -> Any:
+    return await client.runtime(
+        bt.runtime_api.SubnetRegistrationRuntimeApi.get_network_registration_cost, []
+    )
+
+
 async def _execute(client, intent, wallet) -> dict:
-    return result_summary(await client.execute(intent, wallet))
+    r = result_summary(await client.execute(intent, wallet))
+    r["block"] = await client.block()
+    return r
 
 
 async def _transfer(client, src, dest_ss58: str, amount_tao: float) -> dict:
     return await _execute(client, bt.Transfer(dest_ss58=dest_ss58, amount_tao=amount_tao), src)
 
 
-async def _probe_weights(client, validator_w, netuid: int, miner_uid) -> dict:
-    """Q1: weights with no stake, then after AddStake (waiting out the rate limit)."""
+async def _weights_row(client, netuid: int, uid) -> Any:
+    if uid is None:
+        return None
+    return jsonable(await client.query(S.Weights, [netuid, uid]))
+
+
+async def _probe_start_call(client, owner2, d: dict) -> dict:
+    """Q2 on a second subnet: emissions before start_call, then after; plus the cost rise."""
     out: dict[str, Any] = {}
-    hot = validator_w.hotkey.ss58_address
-    uids = [miner_uid] if miner_uid is not None else [0]
-    limit = int(await client.query(S.WeightsSetRateLimit, [netuid]) or 0)
-    out["weights_set_rate_limit"] = limit
-    await wait_blocks(client, limit + 1)
-    out["no_stake"] = await _execute(
-        client, bt.SetWeights(netuid=netuid, uids=uids, weights=[1.0]), validator_w
+    before = await netuids(client)
+    r = await client.execute(bt.RegisterSubnet(), owner2)
+    out["register"] = result_summary(r)
+    sub2 = int((r.data or {}).get("netuid") or max((await netuids(client)) - before))
+    out["netuid"] = sub2
+    d["costs"]["network_registration_cost_2nd"] = jsonable(await _network_cost(client))
+    out["registered_at"] = jsonable(await client.query(S.NetworkRegisteredAt, [sub2]))
+    tempo = int(await client.query(S.Tempo, [sub2]) or 10)
+    out["first_emission_block_before"] = jsonable(
+        await client.query(S.FirstEmissionBlockNumber, [sub2])
     )
-    out["add_stake_10_tao"] = await _execute(
-        client, bt.AddStake(hotkey_ss58=hot, netuid=netuid, amount_tao=10), validator_w
+    await wait_blocks(client, 2 * tempo + 2)
+    out["metagraph_without_start_call"] = await compact_metagraph(client, sub2)
+    out["subtoken_enabled_before"] = jsonable(await client.query(S.SubtokenEnabled, [sub2]))
+    out["start_call"] = await _execute(client, bt.StartCall(netuid=sub2), owner2)
+    out["first_emission_block_after"] = jsonable(
+        await client.query(S.FirstEmissionBlockNumber, [sub2])
     )
-    await wait_blocks(client, limit + 1)
-    out["after_stake"] = await _execute(
-        client, bt.SetWeights(netuid=netuid, uids=uids, weights=[1.0]), validator_w
-    )
-    out["metagraph"] = await compact_metagraph(client, netuid)
+    out["subtoken_enabled_after"] = jsonable(await client.query(S.SubtokenEnabled, [sub2]))
+    await wait_blocks(client, 2 * tempo + 2)
+    out["metagraph_after_start_call"] = await compact_metagraph(client, sub2)
     return out
 
 
-async def _probe_start_call(client, owner, netuid: int) -> dict:
-    """Q2: emissions before start_call; when start_call is allowed; emissions after."""
+async def _probe_weights(client, validator_w, netuid: int, outcome: dict) -> dict:
+    """Q1 on the workload subnet (commit-reveal off): do no-stake weights count?"""
     out: dict[str, Any] = {}
-    tempo = int(await client.query(S.Tempo, [netuid]) or 0)
-    out["tempo"] = tempo
-    out["first_emission_block_before"] = jsonable(
-        await client.query(S.FirstEmissionBlockNumber, [netuid])
+    hot = validator_w.hotkey.ss58_address
+    vuid, muid = outcome.get("validator_uid"), outcome.get("miner_uid")
+    tempo = int(await client.query(S.Tempo, [netuid]) or 10)
+    limit = int(await client.query(S.WeightsSetRateLimit, [netuid]) or 0)
+    out["weights_set_rate_limit"] = limit
+    out["workload_set_weights"] = (outcome.get("round") or {}).get("set_weights")
+    out["stored_row_no_stake"] = await _weights_row(client, netuid, vuid)
+    await wait_blocks(client, 2 * tempo + 2)
+    out["metagraph_no_stake"] = await compact_metagraph(client, netuid)
+    out["add_stake_100_tao"] = await _execute(
+        client, bt.AddStake(hotkey_ss58=hot, netuid=netuid, amount_tao=100), validator_w
     )
-    await wait_blocks(client, tempo + 2, timeout=900)
-    out["metagraph_before_start_call"] = await compact_metagraph(client, netuid)
-    attempts = []
-    for _ in range(40):
-        r = await _execute(client, bt.StartCall(netuid=netuid), owner)
-        r["block"] = await client.block()
-        attempts.append(r)
-        if r["success"]:
-            break
-        await wait_blocks(client, 10)
-    out["start_call_attempts"] = attempts
-    out["registered_at"] = jsonable(await client.query(S.NetworkRegisteredAt, [netuid]))
-    out["first_emission_block_after"] = jsonable(
-        await client.query(S.FirstEmissionBlockNumber, [netuid])
-    )
-    await wait_blocks(client, 2 * tempo + 2, timeout=1200)
+    await wait_blocks(client, max(limit + 1, 2 * tempo + 2))
+    out["metagraph_after_stake"] = await compact_metagraph(client, netuid)
+    if muid is not None:
+        out["set_weights_after_stake"] = await _execute(
+            client, bt.SetWeights(netuid=netuid, uids=[muid], weights=[1.0]), validator_w
+        )
+    out["stored_row_after_stake"] = await _weights_row(client, netuid, vuid)
+    await wait_blocks(client, 2 * tempo + 2)
+    out["metagraph_after_weights_with_stake"] = await compact_metagraph(client, netuid)
     return out
 
 

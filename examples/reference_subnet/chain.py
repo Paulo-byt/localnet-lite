@@ -18,6 +18,8 @@ import bittensor as bt
 
 from localnet_lite.dev_keys import DEV_MODES, dev_wallet
 
+REGISTER_ATTEMPTS = 3
+
 
 def connect_client() -> bt.Client:
     return bt.Client(os.environ.get("LNL_NETWORK", "local"))  # -> localnet_lite.connect()
@@ -59,11 +61,18 @@ async def ensure_registered(client: bt.Client, wallet, uid_netuid: int) -> int:
     if mg is None:
         raise SystemExit(f"subnet {uid_netuid} does not exist (run owner.py first)")
     neuron = mg.by_hotkey(hotkey)
-    if neuron is None:
-        result = await client.execute(bt.BurnedRegister(netuid=uid_netuid), wallet)
-        result.raise_for_failure()
+    for attempt in range(1, REGISTER_ATTEMPTS + 1):
+        if neuron is not None:
+            return neuron.uid
+        try:
+            result = await client.execute(bt.BurnedRegister(netuid=uid_netuid), wallet)
+            result.raise_for_failure()
+        except bt.ChainError as e:
+            # Shielded registration on the official localnet's 0.25 s blocks occasionally
+            # never lands ("shielded inner expiration is not yet finalized", capture 3).
+            # Re-read and retry: the metagraph check above makes this idempotent.
+            if "shielded inner" not in str(e) or attempt == REGISTER_ATTEMPTS:
+                raise
         mg = await client.subnets.metagraph(uid_netuid)
         neuron = mg.by_hotkey(hotkey) if mg else None
-        if neuron is None:
-            raise SystemExit(f"registered {hotkey} but it is not in the metagraph")
-    return neuron.uid
+    raise SystemExit(f"registered {hotkey} but it is not in the metagraph")

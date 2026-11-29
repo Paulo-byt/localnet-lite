@@ -1,8 +1,8 @@
-# Architecture (draft, Phase 0, 2026-11-29)
+# Architecture (draft, updated after the Phase 1 spikes, 2026-11-29)
 
 Goal: let a subnet developer on an 8 GB laptop (Windows included) run chain + miner + validator
-locally, without Docker and without building Rust. Hard rules are in `CLAUDE.md`; evidence is in
-`DECISIONS.md`.
+locally, without Docker and without building Rust. Hard rules are in `CLAUDE.md`, decisions in
+`DECISIONS.md`, and spike evidence in `SPIKE.md`.
 
 ## The three modes
 
@@ -10,73 +10,96 @@ locally, without Docker and without building Rust. Hard rules are in `CLAUDE.md`
 |---|---|---|---|
 | Chain | Simulated by `lnl-state`, a small Python process | Official subtensor localnet in a GitHub Codespace | Both, one after the other |
 | Where | Laptop | Codespace; ports tunnelled to `127.0.0.1:9944/9945` | Laptop drives both |
-| Needs | Python 3.12 + uv | GitHub account, Codespaces quota, `gh` CLI | Both |
+| SDK backend | `LiteSubstrate`, injected via `Client(substrate=...)` | the SDK's own `RpcSubstrate` (WebSocket) | both |
 | Target | ≤ 1.5 GB for chain + 1 miner + 1 validator; up in < 10 s | Behaves exactly like the real chain | A diff report of observable differences |
 
 Docker and Rust are allowed **inside the Codespace** (Real mode), never on the laptop for Lite.
 
-## Lite mode process model
+## What the spikes established (details in SPIKE.md)
+
+1. **The v11 SDK has a supported chain seam.** `bittensor.Client(network, substrate=...)`
+   accepts any implementation of the `Substrate` protocol (`bittensor/_substrate.py`). Reads
+   return *plain decoded values* keyed by pallet/storage name; writes take a composed call and
+   return an `ExtrinsicResult`. **Lite never has to deal with SCALE, runtime metadata or
+   WebSockets.**
+2. **There's no mock to build on.** `MockSubtensor` was removed in v11. Upstream's
+   `FakeSubstrate` (a test harness) accepts every write but applies none, and the metagraph
+   comes back empty. Lite mode has to *own* the state model.
+3. **v11 has no axon/dendrite.** Miners publish ip:port with `ServeAxon`, and miner↔validator
+   traffic is the developer's own HTTP (`bittensor.http_auth` signs it). Lite only has to
+   simulate the chain.
+4. **Registration requires MEV Shield** (`BurnedRegister.mev_shield_required = True`). A backend
+   must give out a Shield key (`mev_next_key`) and keep its finalized head up with the chain;
+   with both, the SDK's encrypted registration path completes against a fake.
+5. **The process model is cheap and correct.** One asyncio state server (~25–29 MB) serving two
+   separate client processes (~19–23 MB each) stays consistent under real interleaving, starts
+   in under 0.1 s on CI, and leaves nothing running, on Windows, Linux and macOS.
+6. **The SDK is cheap too.** `import bittensor` adds about 44 MB; a client process is about
+   77 MB. Estimated **chain + miner + validator ≈ 185 MB** before user code, against a 1.5 GB
+   budget.
+7. **Windows can be served without local Rust,** by a `bittensor-core` wheel built in our CI.
+   But the SDK's wallet *file* writes need **Python 3.13 on Windows** (`os.fchmod`).
+
+## Recommended Lite chain architecture
 
 ```
- lnl up ─────────────► lnl-state            (only long-lived process; pidfile in .lnl/)
-                       ├ chain state: subnets, neurons, stake, weights, commitments
-                       ├ block clock (real-time ~12 s, or fast-forward)
-                       └ API on 127.0.0.1 (protocol TBD: Q3)
-                                ▲                         ▲
-                     subtensor calls                subtensor calls
-                                │                         │
- lnl run -- python miner.py ─► miner ◄─── axon/dendrite ───► validator ◄─ lnl run -- python validator.py
-                              (shim)    (real SDK HTTP,      (shim)
-                                         untouched)
- lnl down ───────────► stops lnl-state, removes pidfile; nothing else is left running
+ lnl up ───────────► lnl-state  (one process, asyncio, stdlib; pidfile in .lnl/)
+                     ├ state: block/finalized head, subnets, neurons (uid, hotkey, coldkey),
+                     │        axons, weights / commitments, stake & balances (simplified)
+                     ├ block clock (12 s, or fast mode) + tempo/epoch step (simplified Yuma)
+                     ├ "calls":  register_network, burned_register, serve_axon,
+                     │           set_mechanism_weights, commit/reveal, MevShield.submit_encrypted
+                     └ "reads":  storage items + runtime APIs the SDK uses
+                                 (get_metagraph, …), constants, events
+                               ▲  newline-JSON over 127.0.0.1 (Spike 3 protocol)
+             ┌─────────────────┴─────────────────┐
+ miner process (user code)              validator process (user code)
+   bittensor SDK                          bittensor SDK
+   └ Client(substrate=LiteSubstrate())    └ Client(substrate=LiteSubstrate())
+        decoded reads / composed calls  →  lnl-state;  miner↔validator HTTP is the user's own
 ```
 
-- **One shared state server, several client processes.** Miners and validators are ordinary
-  user processes. Only their *chain* calls are redirected; miner↔validator networking stays
-  the real SDK code path.
-- **Shim injection** (candidate): `lnl run` sets an env var plus a `sitecustomize` on
-  `PYTHONPATH`, which points the SDK's subtensor client at `lnl-state`. User code is unchanged.
-- **Lifecycle:** `lnl run` children die with their parent. `lnl up` is the only command
-  allowed to leave a process behind (CLAUDE.md rule b).
-- **Budget split (to validate):** `lnl-state` ≤ 150 MB; each SDK process ≤ ~600 MB.
+- **`LiteSubstrate`** (in-process, about 2 MB): implements the `Substrate` protocol by
+  forwarding decoded reads and composed calls to `lnl-state`. Its `sign_extrinsic`/`submit`
+  are ours, so a Shield "carrier" can be resolved without decrypting anything: the inner call
+  is recorded before encryption and applied when the carrier lands. Finality is instant.
+- **`lnl-state` owns semantics:** errors use the chain's names (`HotKeyNotRegisteredInSubNet`
+  and so on), and `get_metagraph` is computed from real state. Parity mode measures how far
+  each field is from Real mode.
+- **Injection:** either one line in user code (`bt.Client("local", substrate=lnl.substrate())`)
+  or `lnl run -- python miner.py`, which adds a `sitecustomize` that makes `Subtensor("local")`
+  default to `LiteSubstrate`. The second patches an SDK internal, so it's a decision (below).
+- **Why not a fake WebSocket node on :9944?** It would need SCALE encoding, real runtime
+  metadata and RFC-0078 metadata digests just to reach the same decoded values the `Substrate`
+  seam gives us directly. It's the higher-fidelity route, but far costlier, and Real mode
+  already covers fidelity.
+- **Lifecycle:** `lnl up` / `lnl down` own the only long-lived process (rule b).
 
 ## Real mode (outline)
 
-A devcontainer config starts the official localnet image in a Codespace. `lnl real up` runs
-`gh codespace ports forward 9944:9944 9945:9945` in the foreground. The SDK points at
-`ws://127.0.0.1:9944` exactly as it would for a local node.
+A devcontainer starts a **prebuilt** official localnet image in a Codespace. `lnl real up`
+runs `gh codespace ports forward 9944:9944 9945:9945` in the foreground, and the SDK uses its
+normal `RpcSubstrate` on `ws://127.0.0.1:9944`. The real localnet must have MEV Shield
+active, or `BurnedRegister` fails exactly as it did in Spike 2.
 
 ## Parity check (outline)
 
-A scenario file (register → serve → set weights → advance N blocks → read metagraph) runs
-against Lite, then Real. Both runs record normalised snapshots (metagraph, balances, extrinsic
-results), and `lnl parity` diffs them with per-field tolerances.
+A scenario (create subnet → register → serve → set weights → advance N blocks → read
+metagraph) runs through the *same* SDK calls against `LiteSubstrate` and against
+`RpcSubstrate` (Real), and the `Metagraph`s and `ExtrinsicResult`s are diffed field by field.
 
-## Open questions for the Phase 1 spike
+## Open questions for Phase 1
 
-1. **Q1. The SDK on native Windows (blocking).** `bittensor` 11.x requires `bittensor-core`,
-   which has no Windows wheel (D2). Without one, a Windows user's miner and validator can't
-   `import bittensor`. Options: (a) build Windows wheels of `bittensor-core` in our own CI and
-   distribute them (a trust and maintenance burden for a crypto/key library); (b) send upstream
-   a PR adding a Windows target to `build-core-wheels.yml`; (c) run the SDK processes under
-   WSL2 (present on the dev machine, but the VM's memory counts against the budget);
-   (d) accept a one-off Rust plus MSVC build for the SDK, which contradicts the pitch.
-2. **Q2. What does v11 offer for mocking?** The v11 package has no `mock` module. Its tests use
-   `sdk/python/tests/harness/fake_node.py` and `fake_substrate.py`. What layer do they fake,
-   and can we reuse them?
-3. **Q3. Where should the shim cut in?** (a) At the Python `Subtensor` (sync and async) method
-   level, which is a small surface but couples us to SDK internals; or (b) at the WebSocket
-   JSON-RPC level, a fake node on :9944, which means zero user-side shim but needs SCALE
-   encoding, runtime metadata and runtime-API calls. Does the SDK verify the metadata digest
-   (RFC-0078, in `bittensor-core`), which would force us to serve real metadata?
-4. **Q4. Can calls be shimmed across processes reliably?** Check sync vs async clients, call
-   ordering, block-time semantics and concurrency between miner and validator writes.
-5. **Q5. The real memory cost of `import bittensor` in 11.3.7,** measured on Linux/macOS since
-   it can't be installed here. This decides whether 1.5 GB is achievable at all.
-6. **Q6. Minimum chain features for a useful Lite mode:** registration, serve axon, set or
-   commit-reveal weights, metagraph, emissions. Should Yuma consensus be exact or simplified?
-7. **Q7. Wallets:** generate throwaway keys at runtime, outside the repo, and never persist
-   them in the project tree (rule e).
-8. **Q8. Real mode logistics:** `gh` isn't installed on the dev machine; we also need a
-   prebuilt localnet image (no Rust build in the Codespace either, for start-up time), plus the
-   Codespace machine size, cost and idle timeout.
+1. **Python version (decision):** keep 3.12 and avoid SDK keyfile writes in Lite (in-memory
+   throwaway keys: `Keypair.create_from_uri` works on 3.12), or move the project to 3.13 so
+   Windows users can create real wallets.
+2. **Windows wheel distribution (decision):** host our CI-built `bittensor-core` wheel
+   (GitHub Releases + `--find-links`) until upstream ships one; send the upstream proposal
+   (`UPSTREAM_PROPOSAL.md`) or not.
+3. **Injection (decision):** explicit `Client(substrate=...)` versus a `sitecustomize`
+   auto-shim.
+4. **Exact read surface:** which storage items and runtime APIs a typical miner and validator
+   actually touch. Instrument a `LiteSubstrate` that logs every read against Real mode.
+5. **Emission/consensus fidelity:** simplified versus exact Yuma for Lite; Parity reports the
+   gap.
+6. **The real per-client cost** of `LiteSubstrate` plus IPC (expected close to Spike 2's 77 MB).

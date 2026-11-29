@@ -1,0 +1,154 @@
+"""Lite's defaults, read from the capture of the official localnet.
+
+Source: src/localnet_lite/defaults/localnet_capture.json, written by the CI job
+`.github/workflows/localnet-capture.yml` (image digest and date inside). Lite takes its
+chain parameters from there; the few deliberate departures are listed in LITE_OVERRIDES
+with their reasons (DECISIONS.md D8).
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from functools import lru_cache
+from importlib import resources
+from typing import Any
+
+RAO = 10**9
+
+# Where Lite deliberately differs from the captured localnet, and why.
+LITE_OVERRIDES: dict[str, tuple[Any, str]] = {
+    "CommitRevealWeightsEnabled": (
+        False,
+        "the SDK timelock-encrypts commit-reveal weights to a drand round inside the intent; "
+        "Lite can't decrypt them, so it supports plain weights only",
+    ),
+    "AdminFreezeWindow": (
+        0,
+        "with tempo 10 the localnet default (10) blocks every owner hyperparameter call; the "
+        "capture and Real mode set it to 0 as root first, so Lite starts there",
+    ),
+    "dev_account_free_rao": (
+        10_000 * RAO,
+        "localnet pre-funds only Alice; Lite also funds Bob..Ferdie so a quickstart needs no "
+        "transfers",
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Defaults:
+    source: dict[str, Any]
+    block_time: float
+    spec_version: int
+    netuids_at_genesis: tuple[int, ...]
+    alice_free_rao: int
+    dev_free_rao: int
+    network_lock_cost_rao: int
+    existential_deposit_rao: int
+    subnet: dict[str, Any]  # per-subnet storage defaults, by item name
+    globals: dict[str, Any]  # global storage defaults, by item name
+    constants: dict[str, Any]  # "Pallet.Name" -> value
+    fees: dict[str, int] = field(default_factory=dict)  # "Module.function" -> rao
+    alpha_emission_per_block_rao: int = RAO
+    token_symbols: dict[int, str] = field(default_factory=dict)
+    metagraph_keys: tuple[str, ...] = ()
+    metagraph_sample: dict[str, Any] = field(default_factory=dict)  # a real get_metagraph
+
+
+def _capture() -> dict[str, Any]:
+    path = resources.files("localnet_lite") / "defaults" / "localnet_capture.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _steps(cap: dict) -> dict[str, Any]:
+    return {s["step"]: s for s in cap.get("steps", [])}
+
+
+def _fee_table(cap: dict) -> dict[str, int]:
+    """Fees seen on the real chain, by call (from results the capture recorded)."""
+    fees: dict[str, int] = {}
+
+    def visit(obj: Any) -> None:
+        if isinstance(obj, dict):
+            if "fee_rao" in obj and "call" in obj and obj["fee_rao"] is not None:
+                fees.setdefault(obj["call"], int(obj["fee_rao"]))
+            for v in obj.values():
+                visit(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                visit(v)
+
+    visit(cap)
+    return fees
+
+
+def _emission_per_block(cap: dict, tempo: int) -> int:
+    """Approximate: alpha emitted per block, from the Q2 subnet after start_call."""
+    q2 = (cap.get("questions") or {}).get("q2_start_call") or {}
+    mg = q2.get("metagraph_after_start_call") or {}
+    total = sum(int(n.get("emission_rao") or 0) for n in mg.get("neurons", []))
+    return int(total / tempo) if total and tempo else RAO
+
+
+# Captured values that are state, not defaults: Lite computes these.
+DYNAMIC = {
+    "TotalNetworks",
+    "SubnetworkN",
+    "LastUpdate",
+    "FirstEmissionBlockNumber",
+    "SubtokenEnabled",
+    "NetworkRegisteredAt",
+    "SubnetOwner",
+    "SubnetOwnerHotkey",
+    "ValidatorPermit",
+    "TokenSymbol",
+    "NetworkLastLockCost",
+}
+
+
+@lru_cache(maxsize=1)
+def load_defaults() -> Defaults:
+    cap = _capture()
+    subnet = {k: v for k, v in (cap.get("subnet_params") or {}).items() if k not in DYNAMIC}
+    globals_ = {k: v for k, v in (cap.get("global_params") or {}).items() if k not in DYNAMIC}
+    for name in ("CommitRevealWeightsEnabled",):
+        subnet[name] = LITE_OVERRIDES[name][0]
+    globals_["AdminFreezeWindow"] = LITE_OVERRIDES["AdminFreezeWindow"][0]
+    consts = dict(cap.get("constants") or {})
+    tempo = int(subnet.get("Tempo") or 10)
+    symbols = {}
+    for read in cap.get("golden_reads", []):
+        if read["target"] == "SubtensorModule.TokenSymbol" and read["method"] == "query_map":
+            for k, v in read["result"] or []:
+                symbols[int(k)] = v if isinstance(v, str) else bytes(v).decode()
+    mg_keys: tuple[str, ...] = ()
+    mg_sample: dict[str, Any] = {}
+    for read in cap.get("golden_reads", []):
+        if read["target"] == "SubnetInfoRuntimeApi.get_metagraph" and isinstance(
+            read["result"], dict
+        ):
+            mg_keys, mg_sample = tuple(read["result"].keys()), dict(read["result"])
+            break
+    return Defaults(
+        source={
+            "image": cap.get("image"),
+            "captured_at": cap.get("captured_at"),
+            "sdk": cap.get("sdk"),
+        },
+        block_time=float(cap["chain"]["block_time_s"]),
+        spec_version=int(cap["chain"]["spec_version"]),
+        netuids_at_genesis=tuple(cap["chain"]["netuids_at_start"]),
+        alice_free_rao=int(cap["accounts"]["alice_free_rao_at_start"]),
+        dev_free_rao=int(LITE_OVERRIDES["dev_account_free_rao"][0]),
+        network_lock_cost_rao=int(globals_.get("NetworkMinLockCost") or 1000 * RAO),
+        existential_deposit_rao=int(consts.get("Balances.ExistentialDeposit") or 500),
+        subnet=subnet,
+        globals=globals_,
+        constants=consts,
+        fees=_fee_table(cap),
+        alpha_emission_per_block_rao=_emission_per_block(cap, tempo),
+        token_symbols=symbols,
+        metagraph_keys=mg_keys,
+        metagraph_sample=mg_sample,
+    )

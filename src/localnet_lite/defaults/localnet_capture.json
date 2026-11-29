@@ -1,0 +1,3962 @@
+{
+ "steps": [
+  {
+   "step": "head",
+   "value": 9,
+   "ok": true,
+   "seconds": 0.0
+  },
+  {
+   "step": "spec_version",
+   "value": 497,
+   "ok": true,
+   "seconds": 0.0
+  },
+  {
+   "step": "block_time",
+   "value": 0.25,
+   "ok": true,
+   "seconds": 0.0
+  },
+  {
+   "step": "genesis",
+   "value": "0x6360e55bbdf239fea52488538a5f9403a7f9dd44105d1ab146fea1863fd5d515",
+   "ok": true,
+   "seconds": 0.0
+  },
+  {
+   "step": "netuids",
+   "value": [
+    0,
+    1
+   ],
+   "ok": true,
+   "seconds": 0.0
+  },
+  {
+   "step": "alice balance",
+   "value": 1000000000000000,
+   "ok": true,
+   "seconds": 0.0
+  },
+  {
+   "step": "fund charlie",
+   "value": {
+    "success": true,
+    "message": "Success",
+    "error_name": null,
+    "error_code": null,
+    "fee_rao": 101876,
+    "events": [
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0508",
+       "module_id": "Balances",
+       "event_id": "Withdraw",
+       "attributes": {
+        "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "amount": 101876
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Withdraw",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 101876
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0502",
+       "module_id": "Balances",
+       "event_id": "Transfer",
+       "attributes": {
+        "from": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "to": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+        "amount": 5000000000000
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Transfer",
+      "attributes": {
+       "from": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "to": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+       "amount": 5000000000000
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0507",
+       "module_id": "Balances",
+       "event_id": "Deposit",
+       "attributes": {
+        "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "amount": 0
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Deposit",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 0
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0600",
+       "module_id": "TransactionPayment",
+       "event_id": "TransactionFeePaid",
+       "attributes": {
+        "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "actual_fee": 101876,
+        "tip": 0
+       }
+      },
+      "event_index": 6,
+      "module_id": "TransactionPayment",
+      "event_id": "TransactionFeePaid",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "actual_fee": 101876,
+       "tip": 0
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0000",
+       "module_id": "System",
+       "event_id": "ExtrinsicSuccess",
+       "attributes": {
+        "dispatch_info": {
+         "weight": {
+          "ref_time": 407208000,
+          "proof_size": 7791
+         },
+         "class": "Normal",
+         "pays_fee": "Yes"
+        }
+       }
+      },
+      "event_index": 0,
+      "module_id": "System",
+      "event_id": "ExtrinsicSuccess",
+      "attributes": {
+       "dispatch_info": {
+        "weight": {
+         "ref_time": 407208000,
+         "proof_size": 7791
+        },
+        "class": "Normal",
+        "pays_fee": "Yes"
+       }
+      },
+      "topics": []
+     }
+    ],
+    "data": {},
+    "call": "Balances.transfer_keep_alive",
+    "block": 18
+   },
+   "ok": true,
+   "seconds": 2.51
+  },
+  {
+   "step": "fund dave",
+   "value": {
+    "success": true,
+    "message": "Success",
+    "error_name": null,
+    "error_code": null,
+    "fee_rao": 101876,
+    "events": [
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0508",
+       "module_id": "Balances",
+       "event_id": "Withdraw",
+       "attributes": {
+        "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "amount": 101876
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Withdraw",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 101876
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0502",
+       "module_id": "Balances",
+       "event_id": "Transfer",
+       "attributes": {
+        "from": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "to": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "amount": 5000000000000
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Transfer",
+      "attributes": {
+       "from": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "to": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+       "amount": 5000000000000
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0507",
+       "module_id": "Balances",
+       "event_id": "Deposit",
+       "attributes": {
+        "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "amount": 0
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Deposit",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 0
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0600",
+       "module_id": "TransactionPayment",
+       "event_id": "TransactionFeePaid",
+       "attributes": {
+        "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "actual_fee": 101876,
+        "tip": 0
+       }
+      },
+      "event_index": 6,
+      "module_id": "TransactionPayment",
+      "event_id": "TransactionFeePaid",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "actual_fee": 101876,
+       "tip": 0
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0000",
+       "module_id": "System",
+       "event_id": "ExtrinsicSuccess",
+       "attributes": {
+        "dispatch_info": {
+         "weight": {
+          "ref_time": 407208000,
+          "proof_size": 7791
+         },
+         "class": "Normal",
+         "pays_fee": "Yes"
+        }
+       }
+      },
+      "event_index": 0,
+      "module_id": "System",
+      "event_id": "ExtrinsicSuccess",
+      "attributes": {
+       "dispatch_info": {
+        "weight": {
+         "ref_time": 407208000,
+         "proof_size": 7791
+        },
+        "class": "Normal",
+        "pays_fee": "Yes"
+       }
+      },
+      "topics": []
+     }
+    ],
+    "data": {},
+    "call": "Balances.transfer_keep_alive",
+    "block": 26
+   },
+   "ok": true,
+   "seconds": 2.67
+  },
+  {
+   "step": "fund bob",
+   "value": {
+    "success": true,
+    "message": "Success",
+    "error_name": null,
+    "error_code": null,
+    "fee_rao": 101875,
+    "events": [
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0508",
+       "module_id": "Balances",
+       "event_id": "Withdraw",
+       "attributes": {
+        "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "amount": 101875
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Withdraw",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 101875
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0502",
+       "module_id": "Balances",
+       "event_id": "Transfer",
+       "attributes": {
+        "from": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "to": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+        "amount": 200000000000
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Transfer",
+      "attributes": {
+       "from": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "to": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+       "amount": 200000000000
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0507",
+       "module_id": "Balances",
+       "event_id": "Deposit",
+       "attributes": {
+        "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "amount": 0
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Deposit",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 0
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0600",
+       "module_id": "TransactionPayment",
+       "event_id": "TransactionFeePaid",
+       "attributes": {
+        "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "actual_fee": 101875,
+        "tip": 0
+       }
+      },
+      "event_index": 6,
+      "module_id": "TransactionPayment",
+      "event_id": "TransactionFeePaid",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "actual_fee": 101875,
+       "tip": 0
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0000",
+       "module_id": "System",
+       "event_id": "ExtrinsicSuccess",
+       "attributes": {
+        "dispatch_info": {
+         "weight": {
+          "ref_time": 407208000,
+          "proof_size": 7791
+         },
+         "class": "Normal",
+         "pays_fee": "Yes"
+        }
+       }
+      },
+      "event_index": 0,
+      "module_id": "System",
+      "event_id": "ExtrinsicSuccess",
+      "attributes": {
+       "dispatch_info": {
+        "weight": {
+         "ref_time": 407208000,
+         "proof_size": 7791
+        },
+        "class": "Normal",
+        "pays_fee": "Yes"
+       }
+      },
+      "topics": []
+     }
+    ],
+    "data": {},
+    "call": "Balances.transfer_keep_alive",
+    "block": 31
+   },
+   "ok": true,
+   "seconds": 1.34
+  },
+  {
+   "step": "network registration cost (1st)",
+   "value": 1000000000000,
+   "ok": true,
+   "seconds": 0.0
+  },
+  {
+   "step": "reference workload",
+   "value": {
+    "netuid": 2,
+    "miner_uid": 1,
+    "validator_uid": 0,
+    "miner_trusts": 1,
+    "round": {
+     "scores": {
+      "1": 0.9982503340000051
+     },
+     "set_weights": true
+    },
+    "miner_served": 1,
+    "endpoint": "127.0.0.2"
+   },
+   "ok": true,
+   "seconds": 33.97
+  },
+  {
+   "step": "Q3 SubnetEpochConsensus",
+   "value": "Yuma",
+   "ok": true,
+   "seconds": 0.0
+  },
+  {
+   "step": "subnet params",
+   "value": {
+    "Burn": 1019504476,
+    "CollateralLockShare": 0,
+    "CommitRevealWeightsEnabled": false,
+    "LastUpdate": [
+     133,
+     42
+    ],
+    "MaxWeightsLimit": 65535,
+    "MechanismCountCurrent": 1,
+    "MinAllowedWeights": 1,
+    "SubnetEpochConsensus": "Yuma",
+    "SubnetworkN": 2,
+    "WeightsSetRateLimit": 100,
+    "TokenSymbol": "β",
+    "Tempo": 10,
+    "ImmunityPeriod": 5000,
+    "ActivityCutoff": 5000,
+    "ServingRateLimit": 50,
+    "MaxAllowedUids": 256,
+    "MaxAllowedValidators": 64,
+    "NetworkRegistrationAllowed": true,
+    "MinBurn": 500000,
+    "MaxBurn": 100000000000,
+    "Kappa": 32767,
+    "Rho": 10,
+    "BondsMovingAverage": 900000,
+    "AdjustmentInterval": 100,
+    "TargetRegistrationsPerInterval": 2,
+    "FirstEmissionBlockNumber": 54,
+    "SubtokenEnabled": true,
+    "NetworkRegisteredAt": 32,
+    "SubnetOwner": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+    "SubnetOwnerHotkey": "5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR",
+    "WeightsVersionKey": 0,
+    "Difficulty": 10000000,
+    "ValidatorPermit": [
+     true,
+     false
+    ]
+   },
+   "ok": true,
+   "seconds": 0.01
+  },
+  {
+   "step": "global params",
+   "value": {
+    "AdminFreezeWindow": 0,
+    "TxRateLimit": 1000,
+    "NetworkRateLimit": 0,
+    "StakeThreshold": 0,
+    "NetworkMinLockCost": 1000000000000,
+    "NetworkLastLockCost": 1000000000000,
+    "TotalNetworks": 3
+   },
+   "ok": true,
+   "seconds": 0.0
+  },
+  {
+   "step": "constants",
+   "value": {
+    "SubtensorModule.InitialIssuance": 0,
+    "SubtensorModule.InitialMinAllowedWeights": 1024,
+    "SubtensorModule.InitialEmissionValue": 0,
+    "SubtensorModule.InitialTempo": 10,
+    "SubtensorModule.InitialDifficulty": 10000000,
+    "SubtensorModule.InitialMaxDifficulty": 4611686018427387903,
+    "SubtensorModule.InitialMinDifficulty": 10000000,
+    "SubtensorModule.InitialRAORecycledForRegistration": 0,
+    "SubtensorModule.InitialBurn": 100000000,
+    "SubtensorModule.InitialMaxBurn": 100000000000,
+    "SubtensorModule.InitialMinBurn": 500000,
+    "SubtensorModule.InitialMinStake": 2000000,
+    "SubtensorModule.InitialMinTransfer": 100000,
+    "SubtensorModule.MinBurnUpperBound": 1000000000,
+    "SubtensorModule.MaxBurnLowerBound": 100000000,
+    "SubtensorModule.MinTempo": 360,
+    "SubtensorModule.MaxTempo": 50400,
+    "SubtensorModule.MinActivityCutoffFactorMilli": 1000,
+    "SubtensorModule.MaxActivityCutoffFactorMilli": 50000,
+    "SubtensorModule.InitialAdjustmentInterval": 100,
+    "SubtensorModule.InitialBondsMovingAverage": 900000,
+    "SubtensorModule.InitialBondsPenalty": 65535,
+    "SubtensorModule.InitialBondsResetOn": false,
+    "SubtensorModule.InitialTargetRegistrationsPerInterval": 2,
+    "SubtensorModule.InitialRho": 10,
+    "SubtensorModule.InitialAlphaSigmoidSteepness": 1000,
+    "SubtensorModule.InitialKappa": 32767,
+    "SubtensorModule.InitialMinAllowedUids": 64,
+    "SubtensorModule.InitialMaxAllowedUids": 256,
+    "SubtensorModule.InitialValidatorPruneLen": 1,
+    "SubtensorModule.InitialScalingLawPower": 50,
+    "SubtensorModule.InitialImmunityPeriod": 4096,
+    "SubtensorModule.InitialActivityCutoff": 5000,
+    "SubtensorModule.InitialMaxRegistrationsPerBlock": 1,
+    "SubtensorModule.InitialPruningScore": 65535,
+    "SubtensorModule.InitialMaxAllowedValidators": 128,
+    "SubtensorModule.InitialDefaultDelegateTake": 11796,
+    "SubtensorModule.InitialMinDelegateTake": 0,
+    "SubtensorModule.InitialDefaultChildKeyTake": 0,
+    "SubtensorModule.InitialMinChildKeyTake": 0,
+    "SubtensorModule.InitialMaxChildKeyTake": 11796,
+    "SubtensorModule.InitialWeightsVersionKey": 0,
+    "SubtensorModule.InitialServingRateLimit": 50,
+    "SubtensorModule.InitialTxRateLimit": 1000,
+    "SubtensorModule.InitialTxDelegateTakeRateLimit": 216000,
+    "SubtensorModule.InitialTxChildKeyTakeRateLimit": 5,
+    "SubtensorModule.InitialAdjustmentAlpha": 0,
+    "SubtensorModule.InitialNetworkImmunityPeriod": 1296000,
+    "SubtensorModule.InitialNetworkMinLockCost": 1000000000000,
+    "SubtensorModule.InitialSubnetOwnerCut": 11796,
+    "SubtensorModule.InitialNetworkLockReductionInterval": 100800,
+    "SubtensorModule.InitialNetworkRateLimit": 7200,
+    "SubtensorModule.KeySwapCost": 100000000,
+    "SubtensorModule.AlphaHigh": 58982,
+    "SubtensorModule.AlphaLow": 45875,
+    "SubtensorModule.LiquidAlphaOn": false,
+    "SubtensorModule.Yuma3On": false,
+    "SubtensorModule.InitialColdkeySwapAnnouncementDelay": 50,
+    "SubtensorModule.InitialColdkeySwapReannouncementDelay": 10,
+    "SubtensorModule.InitialDissolveNetworkScheduleDuration": 36000,
+    "SubtensorModule.InitialTaoWeight": 971718665099567868,
+    "SubtensorModule.InitialEmaPriceHalvingPeriod": 201600,
+    "SubtensorModule.InitialStartCallDelay": 0,
+    "SubtensorModule.KeySwapOnSubnetCost": 1000000,
+    "SubtensorModule.HotkeySwapOnSubnetInterval": 1,
+    "SubtensorModule.LeaseDividendsDistributionInterval": 100,
+    "SubtensorModule.MaxImmuneUidsPercentage": 80,
+    "SubtensorModule.SubtensorPalletId": "0x73756274656e7372",
+    "SubtensorModule.BurnAccountId": "0x6275726e746e7372",
+    "SubtensorModule.InitialMaxEpochsPerBlock": 32,
+    "Balances.ExistentialDeposit": 500,
+    "Balances.MaxLocks": 50,
+    "Balances.MaxReserves": 50,
+    "Balances.MaxFreezes": 50,
+    "Aura.SlotDuration": 250,
+    "Commitments.MaxFields": 3,
+    "Commitments.InitialDeposit": 0,
+    "Commitments.FieldDeposit": 0
+   },
+   "ok": true,
+   "seconds": 0.0
+  },
+  {
+   "step": "Q2 start call",
+   "value": {
+    "register": {
+     "success": true,
+     "message": "Subnet 3 registered.",
+     "error_name": null,
+     "error_code": null,
+     "fee_rao": 1731779,
+     "events": [
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0508",
+        "module_id": "Balances",
+        "event_id": "Withdraw",
+        "attributes": {
+         "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+         "amount": 1731779
+        }
+       },
+       "event_index": 5,
+       "module_id": "Balances",
+       "event_id": "Withdraw",
+       "attributes": {
+        "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "amount": 1731779
+       },
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0733",
+        "module_id": "SubtensorModule",
+        "event_id": "RegistrationAllowed",
+        "attributes": [
+         3,
+         true
+        ]
+       },
+       "event_index": 7,
+       "module_id": "SubtensorModule",
+       "event_id": "RegistrationAllowed",
+       "attributes": [
+        3,
+        true
+       ],
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "070a",
+        "module_id": "SubtensorModule",
+        "event_id": "MaxAllowedUidsSet",
+        "attributes": [
+         3,
+         256
+        ]
+       },
+       "event_index": 7,
+       "module_id": "SubtensorModule",
+       "event_id": "MaxAllowedUidsSet",
+       "attributes": [
+        3,
+        256
+       ],
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "071c",
+        "module_id": "SubtensorModule",
+        "event_id": "MaxAllowedValidatorsSet",
+        "attributes": [
+         3,
+         64
+        ]
+       },
+       "event_index": 7,
+       "module_id": "SubtensorModule",
+       "event_id": "MaxAllowedValidatorsSet",
+       "attributes": [
+        3,
+        64
+       ],
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0714",
+        "module_id": "SubtensorModule",
+        "event_id": "MinAllowedWeightSet",
+        "attributes": [
+         3,
+         1
+        ]
+       },
+       "event_index": 7,
+       "module_id": "SubtensorModule",
+       "event_id": "MinAllowedWeightSet",
+       "attributes": [
+        3,
+        1
+       ],
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0718",
+        "module_id": "SubtensorModule",
+        "event_id": "ImmunityPeriodSet",
+        "attributes": [
+         3,
+         5000
+        ]
+       },
+       "event_index": 7,
+       "module_id": "SubtensorModule",
+       "event_id": "ImmunityPeriodSet",
+       "attributes": [
+        3,
+        5000
+       ],
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0003",
+        "module_id": "System",
+        "event_id": "NewAccount",
+        "attributes": {
+         "account": "5EYCAe5jLQhn6ofDSvr4KoAqP8t7kRFLBEq6r4kS6UzZgCb5"
+        }
+       },
+       "event_index": 0,
+       "module_id": "System",
+       "event_id": "NewAccount",
+       "attributes": {
+        "account": "5EYCAe5jLQhn6ofDSvr4KoAqP8t7kRFLBEq6r4kS6UzZgCb5"
+       },
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0500",
+        "module_id": "Balances",
+        "event_id": "Endowed",
+        "attributes": {
+         "account": "5EYCAe5jLQhn6ofDSvr4KoAqP8t7kRFLBEq6r4kS6UzZgCb5",
+         "free_balance": 1998898809626
+        }
+       },
+       "event_index": 5,
+       "module_id": "Balances",
+       "event_id": "Endowed",
+       "attributes": {
+        "account": "5EYCAe5jLQhn6ofDSvr4KoAqP8t7kRFLBEq6r4kS6UzZgCb5",
+        "free_balance": 1998898809626
+       },
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0502",
+        "module_id": "Balances",
+        "event_id": "Transfer",
+        "attributes": {
+         "from": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+         "to": "5EYCAe5jLQhn6ofDSvr4KoAqP8t7kRFLBEq6r4kS6UzZgCb5",
+         "amount": 1998898809626
+        }
+       },
+       "event_index": 5,
+       "module_id": "Balances",
+       "event_id": "Transfer",
+       "attributes": {
+        "from": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "to": "5EYCAe5jLQhn6ofDSvr4KoAqP8t7kRFLBEq6r4kS6UzZgCb5",
+        "amount": 1998898809626
+       },
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "075f",
+        "module_id": "SubtensorModule",
+        "event_id": "SubnetOwnerHotkeySet",
+        "attributes": [
+         3,
+         "5DCVUyYAHfyYb9fs8S9qbXj4qPpTc7i19XM7F6kW8QbTTVRc"
+        ]
+       },
+       "event_index": 7,
+       "module_id": "SubtensorModule",
+       "event_id": "SubnetOwnerHotkeySet",
+       "attributes": [
+        3,
+        "5DCVUyYAHfyYb9fs8S9qbXj4qPpTc7i19XM7F6kW8QbTTVRc"
+       ],
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0700",
+        "module_id": "SubtensorModule",
+        "event_id": "NetworkAdded",
+        "attributes": [
+         3,
+         1
+        ]
+       },
+       "event_index": 7,
+       "module_id": "SubtensorModule",
+       "event_id": "NetworkAdded",
+       "attributes": [
+        3,
+        1
+       ],
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0507",
+        "module_id": "Balances",
+        "event_id": "Deposit",
+        "attributes": {
+         "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+         "amount": 0
+        }
+       },
+       "event_index": 5,
+       "module_id": "Balances",
+       "event_id": "Deposit",
+       "attributes": {
+        "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "amount": 0
+       },
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0600",
+        "module_id": "TransactionPayment",
+        "event_id": "TransactionFeePaid",
+        "attributes": {
+         "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+         "actual_fee": 1731779,
+         "tip": 0
+        }
+       },
+       "event_index": 6,
+       "module_id": "TransactionPayment",
+       "event_id": "TransactionFeePaid",
+       "attributes": {
+        "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "actual_fee": 1731779,
+        "tip": 0
+       },
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0000",
+        "module_id": "System",
+        "event_id": "ExtrinsicSuccess",
+        "attributes": {
+         "dispatch_info": {
+          "weight": {
+           "ref_time": 7026839000,
+           "proof_size": 18677
+          },
+          "class": "Normal",
+          "pays_fee": "Yes"
+         }
+        }
+       },
+       "event_index": 0,
+       "module_id": "System",
+       "event_id": "ExtrinsicSuccess",
+       "attributes": {
+        "dispatch_info": {
+         "weight": {
+          "ref_time": 7026839000,
+          "proof_size": 18677
+         },
+         "class": "Normal",
+         "pays_fee": "Yes"
+        }
+       },
+       "topics": []
+      }
+     ],
+     "data": {
+      "netuid": 3,
+      "registration_mode": "immediate",
+      "registered_at_block": 143,
+      "registration_price_rao": 1998898809626
+     },
+     "call": "SubtensorModule.register_network"
+    },
+    "netuid": 3,
+    "registered_at": 143,
+    "first_emission_block_before": null,
+    "metagraph_without_start_call": {
+     "block": 170,
+     "tempo": 10,
+     "last_step": 170,
+     "blocks_since_last_step": 0,
+     "num_uids": 1,
+     "max_uids": 256,
+     "price": 1.0777914690162662,
+     "neurons": [
+      {
+       "uid": 0,
+       "hotkey": "5DCVUyYAHfyYb9fs8S9qbXj4qPpTc7i19XM7F6kW8QbTTVRc",
+       "active": true,
+       "validator_permit": true,
+       "axon": null,
+       "incentive": 0.0,
+       "dividends": 0.0,
+       "rank": 0.0,
+       "trust": 0.0,
+       "consensus": 0.0,
+       "emission_rao": 0,
+       "alpha_stake_rao": 0,
+       "tao_stake_rao": 0,
+       "last_update": 143,
+       "block_at_registration": 143
+      }
+     ]
+    },
+    "subtoken_enabled_before": false,
+    "start_call": {
+     "success": true,
+     "message": "Success",
+     "error_name": null,
+     "error_code": null,
+     "fee_rao": 172344,
+     "events": [
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0508",
+        "module_id": "Balances",
+        "event_id": "Withdraw",
+        "attributes": {
+         "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+         "amount": 172344
+        }
+       },
+       "event_index": 5,
+       "module_id": "Balances",
+       "event_id": "Withdraw",
+       "attributes": {
+        "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "amount": 172344
+       },
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0760",
+        "module_id": "SubtensorModule",
+        "event_id": "FirstEmissionBlockNumberSet",
+        "attributes": [
+         3,
+         172
+        ]
+       },
+       "event_index": 7,
+       "module_id": "SubtensorModule",
+       "event_id": "FirstEmissionBlockNumberSet",
+       "attributes": [
+        3,
+        172
+       ],
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0507",
+        "module_id": "Balances",
+        "event_id": "Deposit",
+        "attributes": {
+         "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+         "amount": 0
+        }
+       },
+       "event_index": 5,
+       "module_id": "Balances",
+       "event_id": "Deposit",
+       "attributes": {
+        "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "amount": 0
+       },
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0600",
+        "module_id": "TransactionPayment",
+        "event_id": "TransactionFeePaid",
+        "attributes": {
+         "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+         "actual_fee": 172344,
+         "tip": 0
+        }
+       },
+       "event_index": 6,
+       "module_id": "TransactionPayment",
+       "event_id": "TransactionFeePaid",
+       "attributes": {
+        "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "actual_fee": 172344,
+        "tip": 0
+       },
+       "topics": []
+      },
+      {
+       "phase": "ApplyExtrinsic",
+       "extrinsic_idx": 2,
+       "event": {
+        "event_index": "0000",
+        "module_id": "System",
+        "event_id": "ExtrinsicSuccess",
+        "attributes": {
+         "dispatch_info": {
+          "weight": {
+           "ref_time": 689157000,
+           "proof_size": 8781
+          },
+          "class": "Normal",
+          "pays_fee": "Yes"
+         }
+        }
+       },
+       "event_index": 0,
+       "module_id": "System",
+       "event_id": "ExtrinsicSuccess",
+       "attributes": {
+        "dispatch_info": {
+         "weight": {
+          "ref_time": 689157000,
+          "proof_size": 8781
+         },
+         "class": "Normal",
+         "pays_fee": "Yes"
+        }
+       },
+       "topics": []
+      }
+     ],
+     "data": {},
+     "call": "SubtensorModule.start_call",
+     "block": 178
+    },
+    "first_emission_block_after": 172,
+    "subtoken_enabled_after": true,
+    "metagraph_after_start_call": {
+     "block": 200,
+     "tempo": 10,
+     "last_step": 200,
+     "blocks_since_last_step": 0,
+     "num_uids": 1,
+     "max_uids": 256,
+     "price": 1.0777914704766967,
+     "neurons": [
+      {
+       "uid": 0,
+       "hotkey": "5DCVUyYAHfyYb9fs8S9qbXj4qPpTc7i19XM7F6kW8QbTTVRc",
+       "active": true,
+       "validator_permit": true,
+       "axon": null,
+       "incentive": 0.0,
+       "dividends": 0.0,
+       "rank": 0.0,
+       "trust": 0.0,
+       "consensus": 0.0,
+       "emission_rao": 8200045760,
+       "alpha_stake_rao": 21619958756,
+       "tao_stake_rao": 0,
+       "last_update": 143,
+       "block_at_registration": 143
+      }
+     ]
+    }
+   },
+   "ok": true,
+   "seconds": 17.79
+  },
+  {
+   "step": "Q1 weights and stake",
+   "ok": false,
+   "error": "ChainError: The signature does not match the extrinsic payload. Resign the call; with `--signer extension`, retry — if it keeps failing, use a local wallet.",
+   "trace": "Traceback (most recent call last):\n  File \"/home/runner/work/localnet-lite/localnet-lite/examples/reference_subnet/capture_localnet.py\", line 105, in step\n    entry[\"value\"] = jsonable(await coro)\n                              ^^^^^^^^^^\n  File \"/home/runner/work/localnet-lite/localnet-lite/examples/reference_subnet/capture_localnet.py\", line 402, in _probe_weights\n    uid = await ensure_registered(client, outsider, netuid)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/localnet-lite/localnet-lite/examples/reference_subnet/chain.py\", line 76, in ensure_registered\n    result.raise_for_failure()\n    ~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/home/runner/work/localnet-lite/localnet-lite/.venv/lib/python3.13/site-packages/bittensor/result.py\", line 751, in raise_for_failure\n    raise self.error or ChainError(self.message or \"Extrinsic failed.\")\nbittensor.result.ChainError: The signature does not match the extrinsic payload. Resign the call; with `--signer extension`, retry — if it keeps failing, use a local wallet.\n",
+   "seconds": 0.09
+  }
+ ],
+ "captured_at": "2026-11-29T15:20:16+00:00",
+ "sdk": {
+  "bittensor": "11.3.7",
+  "bittensor_core": "0.1.14"
+ },
+ "image": {
+  "name": "ghcr.io/raofoundation/subtensor-localnet:devnet",
+  "digest": "ghcr.io/raofoundation/subtensor-localnet@sha256:90eaa14cfa40ce0d5cf383ee8377acc91defdaf6b5d3982a7db1cf04148ffae8"
+ },
+ "chain": {
+  "head_at_start": 9,
+  "spec_version": 497,
+  "block_time_s": 0.25,
+  "genesis_hash": "0x6360e55bbdf239fea52488538a5f9403a7f9dd44105d1ab146fea1863fd5d515",
+  "netuids_at_start": [
+   0,
+   1
+  ]
+ },
+ "accounts": {
+  "alice_free_rao_at_start": 1000000000000000,
+  "fund_charlie": {
+   "success": true,
+   "message": "Success",
+   "error_name": null,
+   "error_code": null,
+   "fee_rao": 101876,
+   "events": [
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0508",
+      "module_id": "Balances",
+      "event_id": "Withdraw",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 101876
+      }
+     },
+     "event_index": 5,
+     "module_id": "Balances",
+     "event_id": "Withdraw",
+     "attributes": {
+      "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "amount": 101876
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0502",
+      "module_id": "Balances",
+      "event_id": "Transfer",
+      "attributes": {
+       "from": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "to": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+       "amount": 5000000000000
+      }
+     },
+     "event_index": 5,
+     "module_id": "Balances",
+     "event_id": "Transfer",
+     "attributes": {
+      "from": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "to": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+      "amount": 5000000000000
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0507",
+      "module_id": "Balances",
+      "event_id": "Deposit",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 0
+      }
+     },
+     "event_index": 5,
+     "module_id": "Balances",
+     "event_id": "Deposit",
+     "attributes": {
+      "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "amount": 0
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0600",
+      "module_id": "TransactionPayment",
+      "event_id": "TransactionFeePaid",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "actual_fee": 101876,
+       "tip": 0
+      }
+     },
+     "event_index": 6,
+     "module_id": "TransactionPayment",
+     "event_id": "TransactionFeePaid",
+     "attributes": {
+      "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "actual_fee": 101876,
+      "tip": 0
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0000",
+      "module_id": "System",
+      "event_id": "ExtrinsicSuccess",
+      "attributes": {
+       "dispatch_info": {
+        "weight": {
+         "ref_time": 407208000,
+         "proof_size": 7791
+        },
+        "class": "Normal",
+        "pays_fee": "Yes"
+       }
+      }
+     },
+     "event_index": 0,
+     "module_id": "System",
+     "event_id": "ExtrinsicSuccess",
+     "attributes": {
+      "dispatch_info": {
+       "weight": {
+        "ref_time": 407208000,
+        "proof_size": 7791
+       },
+       "class": "Normal",
+       "pays_fee": "Yes"
+      }
+     },
+     "topics": []
+    }
+   ],
+   "data": {},
+   "call": "Balances.transfer_keep_alive",
+   "block": 18
+  },
+  "fund_dave": {
+   "success": true,
+   "message": "Success",
+   "error_name": null,
+   "error_code": null,
+   "fee_rao": 101876,
+   "events": [
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0508",
+      "module_id": "Balances",
+      "event_id": "Withdraw",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 101876
+      }
+     },
+     "event_index": 5,
+     "module_id": "Balances",
+     "event_id": "Withdraw",
+     "attributes": {
+      "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "amount": 101876
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0502",
+      "module_id": "Balances",
+      "event_id": "Transfer",
+      "attributes": {
+       "from": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "to": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+       "amount": 5000000000000
+      }
+     },
+     "event_index": 5,
+     "module_id": "Balances",
+     "event_id": "Transfer",
+     "attributes": {
+      "from": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "to": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+      "amount": 5000000000000
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0507",
+      "module_id": "Balances",
+      "event_id": "Deposit",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 0
+      }
+     },
+     "event_index": 5,
+     "module_id": "Balances",
+     "event_id": "Deposit",
+     "attributes": {
+      "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "amount": 0
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0600",
+      "module_id": "TransactionPayment",
+      "event_id": "TransactionFeePaid",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "actual_fee": 101876,
+       "tip": 0
+      }
+     },
+     "event_index": 6,
+     "module_id": "TransactionPayment",
+     "event_id": "TransactionFeePaid",
+     "attributes": {
+      "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "actual_fee": 101876,
+      "tip": 0
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0000",
+      "module_id": "System",
+      "event_id": "ExtrinsicSuccess",
+      "attributes": {
+       "dispatch_info": {
+        "weight": {
+         "ref_time": 407208000,
+         "proof_size": 7791
+        },
+        "class": "Normal",
+        "pays_fee": "Yes"
+       }
+      }
+     },
+     "event_index": 0,
+     "module_id": "System",
+     "event_id": "ExtrinsicSuccess",
+     "attributes": {
+      "dispatch_info": {
+       "weight": {
+        "ref_time": 407208000,
+        "proof_size": 7791
+       },
+       "class": "Normal",
+       "pays_fee": "Yes"
+      }
+     },
+     "topics": []
+    }
+   ],
+   "data": {},
+   "call": "Balances.transfer_keep_alive",
+   "block": 26
+  },
+  "fund_bob": {
+   "success": true,
+   "message": "Success",
+   "error_name": null,
+   "error_code": null,
+   "fee_rao": 101875,
+   "events": [
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0508",
+      "module_id": "Balances",
+      "event_id": "Withdraw",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 101875
+      }
+     },
+     "event_index": 5,
+     "module_id": "Balances",
+     "event_id": "Withdraw",
+     "attributes": {
+      "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "amount": 101875
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0502",
+      "module_id": "Balances",
+      "event_id": "Transfer",
+      "attributes": {
+       "from": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "to": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+       "amount": 200000000000
+      }
+     },
+     "event_index": 5,
+     "module_id": "Balances",
+     "event_id": "Transfer",
+     "attributes": {
+      "from": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "to": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+      "amount": 200000000000
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0507",
+      "module_id": "Balances",
+      "event_id": "Deposit",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 0
+      }
+     },
+     "event_index": 5,
+     "module_id": "Balances",
+     "event_id": "Deposit",
+     "attributes": {
+      "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "amount": 0
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0600",
+      "module_id": "TransactionPayment",
+      "event_id": "TransactionFeePaid",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "actual_fee": 101875,
+       "tip": 0
+      }
+     },
+     "event_index": 6,
+     "module_id": "TransactionPayment",
+     "event_id": "TransactionFeePaid",
+     "attributes": {
+      "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "actual_fee": 101875,
+      "tip": 0
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0000",
+      "module_id": "System",
+      "event_id": "ExtrinsicSuccess",
+      "attributes": {
+       "dispatch_info": {
+        "weight": {
+         "ref_time": 407208000,
+         "proof_size": 7791
+        },
+        "class": "Normal",
+        "pays_fee": "Yes"
+       }
+      }
+     },
+     "event_index": 0,
+     "module_id": "System",
+     "event_id": "ExtrinsicSuccess",
+     "attributes": {
+      "dispatch_info": {
+       "weight": {
+        "ref_time": 407208000,
+        "proof_size": 7791
+       },
+       "class": "Normal",
+       "pays_fee": "Yes"
+      }
+     },
+     "topics": []
+    }
+   ],
+   "data": {},
+   "call": "Balances.transfer_keep_alive",
+   "block": 31
+  }
+ },
+ "costs": {
+  "network_registration_cost_1st": 1000000000000,
+  "owner_charged_rao_create_start_crv": 1000002029695,
+  "miner_charged_rao_register_serve": 982133018,
+  "network_registration_cost_2nd": 3997698467527
+ },
+ "setup": {
+  "admin_freeze_window_before": 10,
+  "set_admin_freeze_window_0": {
+   "success": true,
+   "message": "Success",
+   "error_name": null,
+   "error_code": null,
+   "fee_rao": 0,
+   "events": [
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0508",
+      "module_id": "Balances",
+      "event_id": "Withdraw",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 110512
+      }
+     },
+     "event_index": 5,
+     "module_id": "Balances",
+     "event_id": "Withdraw",
+     "attributes": {
+      "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "amount": 110512
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "072c",
+      "module_id": "SubtensorModule",
+      "event_id": "AdminFreezeWindowSet",
+      "attributes": 0
+     },
+     "event_index": 7,
+     "module_id": "SubtensorModule",
+     "event_id": "AdminFreezeWindowSet",
+     "attributes": 0,
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0c00",
+      "module_id": "Sudo",
+      "event_id": "Sudid",
+      "attributes": {
+       "sudo_result": {
+        "Ok": []
+       }
+      }
+     },
+     "event_index": 12,
+     "module_id": "Sudo",
+     "event_id": "Sudid",
+     "attributes": {
+      "sudo_result": {
+       "Ok": []
+      }
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0507",
+      "module_id": "Balances",
+      "event_id": "Deposit",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 110512
+      }
+     },
+     "event_index": 5,
+     "module_id": "Balances",
+     "event_id": "Deposit",
+     "attributes": {
+      "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "amount": 110512
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0600",
+      "module_id": "TransactionPayment",
+      "event_id": "TransactionFeePaid",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "actual_fee": 0,
+       "tip": 0
+      }
+     },
+     "event_index": 6,
+     "module_id": "TransactionPayment",
+     "event_id": "TransactionFeePaid",
+     "attributes": {
+      "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "actual_fee": 0,
+      "tip": 0
+     },
+     "topics": []
+    },
+    {
+     "phase": "ApplyExtrinsic",
+     "extrinsic_idx": 2,
+     "event": {
+      "event_index": "0000",
+      "module_id": "System",
+      "event_id": "ExtrinsicSuccess",
+      "attributes": {
+       "dispatch_info": {
+        "weight": {
+         "ref_time": 441827000,
+         "proof_size": 9913
+        },
+        "class": "Normal",
+        "pays_fee": "No"
+       }
+      }
+     },
+     "event_index": 0,
+     "module_id": "System",
+     "event_id": "ExtrinsicSuccess",
+     "attributes": {
+      "dispatch_info": {
+       "weight": {
+        "ref_time": 441827000,
+        "proof_size": 9913
+       },
+       "class": "Normal",
+       "pays_fee": "No"
+      }
+     },
+     "topics": []
+    }
+   ],
+   "data": {},
+   "block": 52
+  }
+ },
+ "workload": {
+  "outcome": {
+   "netuid": 2,
+   "miner_uid": 1,
+   "validator_uid": 0,
+   "miner_trusts": 1,
+   "round": {
+    "scores": {
+     "1": 0.9982503340000051
+    },
+    "set_weights": true
+   },
+   "miner_served": 1,
+   "endpoint": "127.0.0.2"
+  },
+  "completed": true,
+  "trace": [
+   {
+    "method": "account_next_index",
+    "target": "",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "block_hash",
+    "target": "",
+    "role": "miner",
+    "count": 14
+   },
+   {
+    "method": "block_hash",
+    "target": "",
+    "role": "validator",
+    "count": 7
+   },
+   {
+    "method": "block_number",
+    "target": "",
+    "role": "miner",
+    "count": 4
+   },
+   {
+    "method": "block_number",
+    "target": "",
+    "role": "validator",
+    "count": 6
+   },
+   {
+    "method": "block_time",
+    "target": "",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "blocks",
+    "target": "",
+    "role": "validator",
+    "count": 2
+   },
+   {
+    "method": "compose",
+    "target": "AdminUtils.sudo_set_commit_reveal_weights_enabled",
+    "role": "owner",
+    "count": 1
+   },
+   {
+    "method": "compose",
+    "target": "MevShield.submit_encrypted",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "compose",
+    "target": "SubtensorModule.burned_register",
+    "role": "miner",
+    "count": 2
+   },
+   {
+    "method": "compose",
+    "target": "SubtensorModule.register_network",
+    "role": "owner",
+    "count": 1
+   },
+   {
+    "method": "compose",
+    "target": "SubtensorModule.serve_axon",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "compose",
+    "target": "SubtensorModule.set_mechanism_weights",
+    "role": "validator",
+    "count": 1
+   },
+   {
+    "method": "compose",
+    "target": "SubtensorModule.start_call",
+    "role": "owner",
+    "count": 1
+   },
+   {
+    "method": "connect",
+    "target": "",
+    "role": "?",
+    "count": 1
+   },
+   {
+    "method": "decode_scale",
+    "target": "",
+    "role": "miner",
+    "count": 3
+   },
+   {
+    "method": "decode_scale",
+    "target": "",
+    "role": "owner",
+    "count": 6
+   },
+   {
+    "method": "decode_scale",
+    "target": "",
+    "role": "validator",
+    "count": 2
+   },
+   {
+    "method": "estimate_fee",
+    "target": "AdminUtils.sudo_set_commit_reveal_weights_enabled",
+    "role": "owner",
+    "count": 1
+   },
+   {
+    "method": "estimate_fee",
+    "target": "SubtensorModule.burned_register",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "estimate_fee",
+    "target": "SubtensorModule.register_network",
+    "role": "owner",
+    "count": 1
+   },
+   {
+    "method": "estimate_fee",
+    "target": "SubtensorModule.serve_axon",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "estimate_fee",
+    "target": "SubtensorModule.set_mechanism_weights",
+    "role": "validator",
+    "count": 1
+   },
+   {
+    "method": "estimate_fee",
+    "target": "SubtensorModule.start_call",
+    "role": "owner",
+    "count": 1
+   },
+   {
+    "method": "estimate_shielded_carrier_fee",
+    "target": "",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "finalized_block_number",
+    "target": "",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "find_extrinsic",
+    "target": "",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "mev_next_key",
+    "target": "",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "query",
+    "target": "SubtensorModule.Burn",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "query",
+    "target": "SubtensorModule.CollateralLockShare",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "query",
+    "target": "SubtensorModule.CommitRevealWeightsEnabled",
+    "role": "validator",
+    "count": 2
+   },
+   {
+    "method": "query",
+    "target": "SubtensorModule.LastUpdate",
+    "role": "validator",
+    "count": 2
+   },
+   {
+    "method": "query",
+    "target": "SubtensorModule.MaxWeightsLimit",
+    "role": "validator",
+    "count": 2
+   },
+   {
+    "method": "query",
+    "target": "SubtensorModule.MechanismCountCurrent",
+    "role": "validator",
+    "count": 1
+   },
+   {
+    "method": "query",
+    "target": "SubtensorModule.MinAllowedWeights",
+    "role": "validator",
+    "count": 1
+   },
+   {
+    "method": "query",
+    "target": "SubtensorModule.SubnetEpochConsensus",
+    "role": "validator",
+    "count": 1
+   },
+   {
+    "method": "query",
+    "target": "SubtensorModule.SubnetLocked",
+    "role": "owner",
+    "count": 1
+   },
+   {
+    "method": "query",
+    "target": "SubtensorModule.SubnetworkN",
+    "role": "validator",
+    "count": 1
+   },
+   {
+    "method": "query",
+    "target": "SubtensorModule.Uids",
+    "role": "validator",
+    "count": 1
+   },
+   {
+    "method": "query",
+    "target": "SubtensorModule.WeightsSetRateLimit",
+    "role": "validator",
+    "count": 2
+   },
+   {
+    "method": "query_map",
+    "target": "Commitments.CommitmentOf",
+    "role": "miner",
+    "count": 4
+   },
+   {
+    "method": "query_map",
+    "target": "Commitments.CommitmentOf",
+    "role": "validator",
+    "count": 2
+   },
+   {
+    "method": "query_map",
+    "target": "Commitments.RevealedCommitments",
+    "role": "miner",
+    "count": 4
+   },
+   {
+    "method": "query_map",
+    "target": "Commitments.RevealedCommitments",
+    "role": "validator",
+    "count": 2
+   },
+   {
+    "method": "query_map",
+    "target": "SubtensorModule.TokenSymbol",
+    "role": "?",
+    "count": 1
+   },
+   {
+    "method": "runtime_call",
+    "target": "SubnetInfoRuntimeApi.get_metagraph",
+    "role": "miner",
+    "count": 4
+   },
+   {
+    "method": "runtime_call",
+    "target": "SubnetInfoRuntimeApi.get_metagraph",
+    "role": "validator",
+    "count": 2
+   },
+   {
+    "method": "sign_extrinsic",
+    "target": "SubtensorModule.burned_register",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "submit",
+    "target": "AdminUtils.sudo_set_commit_reveal_weights_enabled",
+    "role": "owner",
+    "count": 1
+   },
+   {
+    "method": "submit",
+    "target": "MevShield.submit_encrypted",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "submit",
+    "target": "SubtensorModule.register_network",
+    "role": "owner",
+    "count": 1
+   },
+   {
+    "method": "submit",
+    "target": "SubtensorModule.serve_axon",
+    "role": "miner",
+    "count": 1
+   },
+   {
+    "method": "submit",
+    "target": "SubtensorModule.set_mechanism_weights",
+    "role": "validator",
+    "count": 1
+   },
+   {
+    "method": "submit",
+    "target": "SubtensorModule.start_call",
+    "role": "owner",
+    "count": 1
+   }
+  ],
+  "sequence": [
+   [
+    "connect",
+    "",
+    "?"
+   ],
+   [
+    "query_map",
+    "SubtensorModule.TokenSymbol",
+    "?"
+   ],
+   [
+    "compose",
+    "SubtensorModule.register_network",
+    "owner"
+   ],
+   [
+    "decode_scale",
+    "",
+    "owner"
+   ],
+   [
+    "decode_scale",
+    "",
+    "owner"
+   ],
+   [
+    "estimate_fee",
+    "SubtensorModule.register_network",
+    "owner"
+   ],
+   [
+    "submit",
+    "SubtensorModule.register_network",
+    "owner"
+   ],
+   [
+    "query",
+    "SubtensorModule.SubnetLocked",
+    "owner"
+   ],
+   [
+    "block_number",
+    "",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "runtime_call",
+    "SubnetInfoRuntimeApi.get_metagraph",
+    "miner"
+   ],
+   [
+    "query_map",
+    "Commitments.CommitmentOf",
+    "miner"
+   ],
+   [
+    "query_map",
+    "Commitments.RevealedCommitments",
+    "miner"
+   ],
+   [
+    "compose",
+    "SubtensorModule.burned_register",
+    "miner"
+   ],
+   [
+    "query",
+    "SubtensorModule.Burn",
+    "miner"
+   ],
+   [
+    "query",
+    "SubtensorModule.CollateralLockShare",
+    "miner"
+   ],
+   [
+    "decode_scale",
+    "",
+    "miner"
+   ],
+   [
+    "estimate_fee",
+    "SubtensorModule.burned_register",
+    "miner"
+   ],
+   [
+    "compose",
+    "SubtensorModule.burned_register",
+    "miner"
+   ],
+   [
+    "estimate_shielded_carrier_fee",
+    "",
+    "miner"
+   ],
+   [
+    "mev_next_key",
+    "",
+    "miner"
+   ],
+   [
+    "account_next_index",
+    "",
+    "miner"
+   ],
+   [
+    "sign_extrinsic",
+    "SubtensorModule.burned_register",
+    "miner"
+   ],
+   [
+    "compose",
+    "MevShield.submit_encrypted",
+    "miner"
+   ],
+   [
+    "submit",
+    "MevShield.submit_encrypted",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "find_extrinsic",
+    "",
+    "miner"
+   ],
+   [
+    "block_time",
+    "",
+    "miner"
+   ],
+   [
+    "finalized_block_number",
+    "",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "block_number",
+    "",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "runtime_call",
+    "SubnetInfoRuntimeApi.get_metagraph",
+    "miner"
+   ],
+   [
+    "query_map",
+    "Commitments.CommitmentOf",
+    "miner"
+   ],
+   [
+    "query_map",
+    "Commitments.RevealedCommitments",
+    "miner"
+   ],
+   [
+    "block_number",
+    "",
+    "validator"
+   ],
+   [
+    "block_hash",
+    "",
+    "validator"
+   ],
+   [
+    "block_hash",
+    "",
+    "validator"
+   ],
+   [
+    "block_hash",
+    "",
+    "validator"
+   ],
+   [
+    "runtime_call",
+    "SubnetInfoRuntimeApi.get_metagraph",
+    "validator"
+   ],
+   [
+    "query_map",
+    "Commitments.CommitmentOf",
+    "validator"
+   ],
+   [
+    "query_map",
+    "Commitments.RevealedCommitments",
+    "validator"
+   ],
+   [
+    "compose",
+    "SubtensorModule.start_call",
+    "owner"
+   ],
+   [
+    "decode_scale",
+    "",
+    "owner"
+   ],
+   [
+    "decode_scale",
+    "",
+    "owner"
+   ],
+   [
+    "estimate_fee",
+    "SubtensorModule.start_call",
+    "owner"
+   ],
+   [
+    "submit",
+    "SubtensorModule.start_call",
+    "owner"
+   ],
+   [
+    "compose",
+    "AdminUtils.sudo_set_commit_reveal_weights_enabled",
+    "owner"
+   ],
+   [
+    "decode_scale",
+    "",
+    "owner"
+   ],
+   [
+    "decode_scale",
+    "",
+    "owner"
+   ],
+   [
+    "estimate_fee",
+    "AdminUtils.sudo_set_commit_reveal_weights_enabled",
+    "owner"
+   ],
+   [
+    "submit",
+    "AdminUtils.sudo_set_commit_reveal_weights_enabled",
+    "owner"
+   ],
+   [
+    "block_number",
+    "",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "runtime_call",
+    "SubnetInfoRuntimeApi.get_metagraph",
+    "miner"
+   ],
+   [
+    "query_map",
+    "Commitments.CommitmentOf",
+    "miner"
+   ],
+   [
+    "query_map",
+    "Commitments.RevealedCommitments",
+    "miner"
+   ],
+   [
+    "compose",
+    "SubtensorModule.serve_axon",
+    "miner"
+   ],
+   [
+    "decode_scale",
+    "",
+    "miner"
+   ],
+   [
+    "decode_scale",
+    "",
+    "miner"
+   ],
+   [
+    "estimate_fee",
+    "SubtensorModule.serve_axon",
+    "miner"
+   ],
+   [
+    "submit",
+    "SubtensorModule.serve_axon",
+    "miner"
+   ],
+   [
+    "block_number",
+    "",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "block_hash",
+    "",
+    "miner"
+   ],
+   [
+    "runtime_call",
+    "SubnetInfoRuntimeApi.get_metagraph",
+    "miner"
+   ],
+   [
+    "query_map",
+    "Commitments.CommitmentOf",
+    "miner"
+   ],
+   [
+    "query_map",
+    "Commitments.RevealedCommitments",
+    "miner"
+   ],
+   [
+    "block_number",
+    "",
+    "validator"
+   ],
+   [
+    "block_hash",
+    "",
+    "validator"
+   ],
+   [
+    "block_hash",
+    "",
+    "validator"
+   ],
+   [
+    "block_hash",
+    "",
+    "validator"
+   ],
+   [
+    "runtime_call",
+    "SubnetInfoRuntimeApi.get_metagraph",
+    "validator"
+   ],
+   [
+    "query_map",
+    "Commitments.CommitmentOf",
+    "validator"
+   ],
+   [
+    "query_map",
+    "Commitments.RevealedCommitments",
+    "validator"
+   ],
+   [
+    "query",
+    "SubtensorModule.WeightsSetRateLimit",
+    "validator"
+   ],
+   [
+    "query",
+    "SubtensorModule.LastUpdate",
+    "validator"
+   ],
+   [
+    "block_number",
+    "",
+    "validator"
+   ],
+   [
+    "block_number",
+    "",
+    "validator"
+   ],
+   [
+    "blocks",
+    "",
+    "validator"
+   ],
+   [
+    "block_number",
+    "",
+    "validator"
+   ],
+   [
+    "block_hash",
+    "",
+    "validator"
+   ],
+   [
+    "query",
+    "SubtensorModule.Uids",
+    "validator"
+   ],
+   [
+    "query",
+    "SubtensorModule.CommitRevealWeightsEnabled",
+    "validator"
+   ],
+   [
+    "query",
+    "SubtensorModule.WeightsSetRateLimit",
+    "validator"
+   ],
+   [
+    "query",
+    "SubtensorModule.LastUpdate",
+    "validator"
+   ],
+   [
+    "query",
+    "SubtensorModule.MinAllowedWeights",
+    "validator"
+   ],
+   [
+    "query",
+    "SubtensorModule.MaxWeightsLimit",
+    "validator"
+   ],
+   [
+    "query",
+    "SubtensorModule.SubnetEpochConsensus",
+    "validator"
+   ],
+   [
+    "query",
+    "SubtensorModule.MechanismCountCurrent",
+    "validator"
+   ],
+   [
+    "query",
+    "SubtensorModule.SubnetworkN",
+    "validator"
+   ],
+   [
+    "compose",
+    "SubtensorModule.set_mechanism_weights",
+    "validator"
+   ],
+   [
+    "decode_scale",
+    "",
+    "validator"
+   ],
+   [
+    "query",
+    "SubtensorModule.CommitRevealWeightsEnabled",
+    "validator"
+   ],
+   [
+    "query",
+    "SubtensorModule.MaxWeightsLimit",
+    "validator"
+   ],
+   [
+    "decode_scale",
+    "",
+    "validator"
+   ],
+   [
+    "estimate_fee",
+    "SubtensorModule.set_mechanism_weights",
+    "validator"
+   ],
+   [
+    "submit",
+    "SubtensorModule.set_mechanism_weights",
+    "validator"
+   ],
+   [
+    "block_number",
+    "",
+    "validator"
+   ],
+   [
+    "blocks",
+    "",
+    "validator"
+   ]
+  ]
+ },
+ "questions": {
+  "q3_epoch_consensus": "Yuma",
+  "q2_start_call": {
+   "register": {
+    "success": true,
+    "message": "Subnet 3 registered.",
+    "error_name": null,
+    "error_code": null,
+    "fee_rao": 1731779,
+    "events": [
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0508",
+       "module_id": "Balances",
+       "event_id": "Withdraw",
+       "attributes": {
+        "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "amount": 1731779
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Withdraw",
+      "attributes": {
+       "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+       "amount": 1731779
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0733",
+       "module_id": "SubtensorModule",
+       "event_id": "RegistrationAllowed",
+       "attributes": [
+        3,
+        true
+       ]
+      },
+      "event_index": 7,
+      "module_id": "SubtensorModule",
+      "event_id": "RegistrationAllowed",
+      "attributes": [
+       3,
+       true
+      ],
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "070a",
+       "module_id": "SubtensorModule",
+       "event_id": "MaxAllowedUidsSet",
+       "attributes": [
+        3,
+        256
+       ]
+      },
+      "event_index": 7,
+      "module_id": "SubtensorModule",
+      "event_id": "MaxAllowedUidsSet",
+      "attributes": [
+       3,
+       256
+      ],
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "071c",
+       "module_id": "SubtensorModule",
+       "event_id": "MaxAllowedValidatorsSet",
+       "attributes": [
+        3,
+        64
+       ]
+      },
+      "event_index": 7,
+      "module_id": "SubtensorModule",
+      "event_id": "MaxAllowedValidatorsSet",
+      "attributes": [
+       3,
+       64
+      ],
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0714",
+       "module_id": "SubtensorModule",
+       "event_id": "MinAllowedWeightSet",
+       "attributes": [
+        3,
+        1
+       ]
+      },
+      "event_index": 7,
+      "module_id": "SubtensorModule",
+      "event_id": "MinAllowedWeightSet",
+      "attributes": [
+       3,
+       1
+      ],
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0718",
+       "module_id": "SubtensorModule",
+       "event_id": "ImmunityPeriodSet",
+       "attributes": [
+        3,
+        5000
+       ]
+      },
+      "event_index": 7,
+      "module_id": "SubtensorModule",
+      "event_id": "ImmunityPeriodSet",
+      "attributes": [
+       3,
+       5000
+      ],
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0003",
+       "module_id": "System",
+       "event_id": "NewAccount",
+       "attributes": {
+        "account": "5EYCAe5jLQhn6ofDSvr4KoAqP8t7kRFLBEq6r4kS6UzZgCb5"
+       }
+      },
+      "event_index": 0,
+      "module_id": "System",
+      "event_id": "NewAccount",
+      "attributes": {
+       "account": "5EYCAe5jLQhn6ofDSvr4KoAqP8t7kRFLBEq6r4kS6UzZgCb5"
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0500",
+       "module_id": "Balances",
+       "event_id": "Endowed",
+       "attributes": {
+        "account": "5EYCAe5jLQhn6ofDSvr4KoAqP8t7kRFLBEq6r4kS6UzZgCb5",
+        "free_balance": 1998898809626
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Endowed",
+      "attributes": {
+       "account": "5EYCAe5jLQhn6ofDSvr4KoAqP8t7kRFLBEq6r4kS6UzZgCb5",
+       "free_balance": 1998898809626
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0502",
+       "module_id": "Balances",
+       "event_id": "Transfer",
+       "attributes": {
+        "from": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "to": "5EYCAe5jLQhn6ofDSvr4KoAqP8t7kRFLBEq6r4kS6UzZgCb5",
+        "amount": 1998898809626
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Transfer",
+      "attributes": {
+       "from": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+       "to": "5EYCAe5jLQhn6ofDSvr4KoAqP8t7kRFLBEq6r4kS6UzZgCb5",
+       "amount": 1998898809626
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "075f",
+       "module_id": "SubtensorModule",
+       "event_id": "SubnetOwnerHotkeySet",
+       "attributes": [
+        3,
+        "5DCVUyYAHfyYb9fs8S9qbXj4qPpTc7i19XM7F6kW8QbTTVRc"
+       ]
+      },
+      "event_index": 7,
+      "module_id": "SubtensorModule",
+      "event_id": "SubnetOwnerHotkeySet",
+      "attributes": [
+       3,
+       "5DCVUyYAHfyYb9fs8S9qbXj4qPpTc7i19XM7F6kW8QbTTVRc"
+      ],
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0700",
+       "module_id": "SubtensorModule",
+       "event_id": "NetworkAdded",
+       "attributes": [
+        3,
+        1
+       ]
+      },
+      "event_index": 7,
+      "module_id": "SubtensorModule",
+      "event_id": "NetworkAdded",
+      "attributes": [
+       3,
+       1
+      ],
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0507",
+       "module_id": "Balances",
+       "event_id": "Deposit",
+       "attributes": {
+        "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "amount": 0
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Deposit",
+      "attributes": {
+       "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+       "amount": 0
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0600",
+       "module_id": "TransactionPayment",
+       "event_id": "TransactionFeePaid",
+       "attributes": {
+        "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "actual_fee": 1731779,
+        "tip": 0
+       }
+      },
+      "event_index": 6,
+      "module_id": "TransactionPayment",
+      "event_id": "TransactionFeePaid",
+      "attributes": {
+       "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+       "actual_fee": 1731779,
+       "tip": 0
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0000",
+       "module_id": "System",
+       "event_id": "ExtrinsicSuccess",
+       "attributes": {
+        "dispatch_info": {
+         "weight": {
+          "ref_time": 7026839000,
+          "proof_size": 18677
+         },
+         "class": "Normal",
+         "pays_fee": "Yes"
+        }
+       }
+      },
+      "event_index": 0,
+      "module_id": "System",
+      "event_id": "ExtrinsicSuccess",
+      "attributes": {
+       "dispatch_info": {
+        "weight": {
+         "ref_time": 7026839000,
+         "proof_size": 18677
+        },
+        "class": "Normal",
+        "pays_fee": "Yes"
+       }
+      },
+      "topics": []
+     }
+    ],
+    "data": {
+     "netuid": 3,
+     "registration_mode": "immediate",
+     "registered_at_block": 143,
+     "registration_price_rao": 1998898809626
+    },
+    "call": "SubtensorModule.register_network"
+   },
+   "netuid": 3,
+   "registered_at": 143,
+   "first_emission_block_before": null,
+   "metagraph_without_start_call": {
+    "block": 170,
+    "tempo": 10,
+    "last_step": 170,
+    "blocks_since_last_step": 0,
+    "num_uids": 1,
+    "max_uids": 256,
+    "price": 1.0777914690162662,
+    "neurons": [
+     {
+      "uid": 0,
+      "hotkey": "5DCVUyYAHfyYb9fs8S9qbXj4qPpTc7i19XM7F6kW8QbTTVRc",
+      "active": true,
+      "validator_permit": true,
+      "axon": null,
+      "incentive": 0.0,
+      "dividends": 0.0,
+      "rank": 0.0,
+      "trust": 0.0,
+      "consensus": 0.0,
+      "emission_rao": 0,
+      "alpha_stake_rao": 0,
+      "tao_stake_rao": 0,
+      "last_update": 143,
+      "block_at_registration": 143
+     }
+    ]
+   },
+   "subtoken_enabled_before": false,
+   "start_call": {
+    "success": true,
+    "message": "Success",
+    "error_name": null,
+    "error_code": null,
+    "fee_rao": 172344,
+    "events": [
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0508",
+       "module_id": "Balances",
+       "event_id": "Withdraw",
+       "attributes": {
+        "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "amount": 172344
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Withdraw",
+      "attributes": {
+       "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+       "amount": 172344
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0760",
+       "module_id": "SubtensorModule",
+       "event_id": "FirstEmissionBlockNumberSet",
+       "attributes": [
+        3,
+        172
+       ]
+      },
+      "event_index": 7,
+      "module_id": "SubtensorModule",
+      "event_id": "FirstEmissionBlockNumberSet",
+      "attributes": [
+       3,
+       172
+      ],
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0507",
+       "module_id": "Balances",
+       "event_id": "Deposit",
+       "attributes": {
+        "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "amount": 0
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Deposit",
+      "attributes": {
+       "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+       "amount": 0
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0600",
+       "module_id": "TransactionPayment",
+       "event_id": "TransactionFeePaid",
+       "attributes": {
+        "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+        "actual_fee": 172344,
+        "tip": 0
+       }
+      },
+      "event_index": 6,
+      "module_id": "TransactionPayment",
+      "event_id": "TransactionFeePaid",
+      "attributes": {
+       "who": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+       "actual_fee": 172344,
+       "tip": 0
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0000",
+       "module_id": "System",
+       "event_id": "ExtrinsicSuccess",
+       "attributes": {
+        "dispatch_info": {
+         "weight": {
+          "ref_time": 689157000,
+          "proof_size": 8781
+         },
+         "class": "Normal",
+         "pays_fee": "Yes"
+        }
+       }
+      },
+      "event_index": 0,
+      "module_id": "System",
+      "event_id": "ExtrinsicSuccess",
+      "attributes": {
+       "dispatch_info": {
+        "weight": {
+         "ref_time": 689157000,
+         "proof_size": 8781
+        },
+        "class": "Normal",
+        "pays_fee": "Yes"
+       }
+      },
+      "topics": []
+     }
+    ],
+    "data": {},
+    "call": "SubtensorModule.start_call",
+    "block": 178
+   },
+   "first_emission_block_after": 172,
+   "subtoken_enabled_after": true,
+   "metagraph_after_start_call": {
+    "block": 200,
+    "tempo": 10,
+    "last_step": 200,
+    "blocks_since_last_step": 0,
+    "num_uids": 1,
+    "max_uids": 256,
+    "price": 1.0777914704766967,
+    "neurons": [
+     {
+      "uid": 0,
+      "hotkey": "5DCVUyYAHfyYb9fs8S9qbXj4qPpTc7i19XM7F6kW8QbTTVRc",
+      "active": true,
+      "validator_permit": true,
+      "axon": null,
+      "incentive": 0.0,
+      "dividends": 0.0,
+      "rank": 0.0,
+      "trust": 0.0,
+      "consensus": 0.0,
+      "emission_rao": 8200045760,
+      "alpha_stake_rao": 21619958756,
+      "tao_stake_rao": 0,
+      "last_update": 143,
+      "block_at_registration": 143
+     }
+    ]
+   }
+  },
+  "q1_weights_and_stake": null,
+  "q1_non_owner_validator": {
+   "run": "https://github.com/Paulo-byt/localnet-lite/actions/runs/46277003269",
+   "weights_set_rate_limit": 100,
+   "workload_set_weights": false,
+   "stored_row_no_stake": [],
+   "metagraph_no_stake": {
+    "block": 236,
+    "tempo": 10,
+    "last_step": 231,
+    "blocks_since_last_step": 5,
+    "num_uids": 3,
+    "max_uids": 256,
+    "price": 1.334474217851162,
+    "neurons": [
+     {
+      "uid": 0,
+      "hotkey": "5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR",
+      "active": false,
+      "validator_permit": true,
+      "axon": null,
+      "incentive": 0.0,
+      "dividends": 0.0,
+      "rank": 0.0,
+      "trust": 0.0,
+      "consensus": 0.0,
+      "emission_rao": 8200045760,
+      "alpha_stake_rao": 160719981352,
+      "tao_stake_rao": 0,
+      "last_update": 33,
+      "block_at_registration": 33
+     },
+     {
+      "uid": 1,
+      "hotkey": "5CS3j9wEaMEt5tpEkF17ZVY8DCkLjrmkj3LxGnKzodS4ccoM",
+      "active": false,
+      "validator_permit": false,
+      "axon": "127.0.0.2:35847",
+      "incentive": 0.0,
+      "dividends": 0.0,
+      "rank": 0.0,
+      "trust": 0.0,
+      "consensus": 0.0,
+      "emission_rao": 0,
+      "alpha_stake_rao": 0,
+      "tao_stake_rao": 0,
+      "last_update": 43,
+      "block_at_registration": 43
+     },
+     {
+      "uid": 2,
+      "hotkey": "5G6Fyo6U2fDhJXDJGp4Dr6XViVCdPcryiyLBDsusguSRcYvJ",
+      "active": false,
+      "validator_permit": false,
+      "axon": null,
+      "incentive": 0.0,
+      "dividends": 0.0,
+      "rank": 0.0,
+      "trust": 0.0,
+      "consensus": 0.0,
+      "emission_rao": 0,
+      "alpha_stake_rao": 0,
+      "tao_stake_rao": 0,
+      "last_update": 52,
+      "block_at_registration": 52
+     }
+    ]
+   },
+   "add_stake_100_tao": {
+    "success": false,
+    "message": "Slippage is too high for the transaction.",
+    "error_name": "SlippageTooHigh",
+    "error_code": "ErrorCode.INSUFFICIENT_LIQUIDITY",
+    "fee_rao": 869285,
+    "events": [
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0508",
+       "module_id": "Balances",
+       "event_id": "Withdraw",
+       "attributes": {
+        "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "amount": 869285
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Withdraw",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 869285
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0507",
+       "module_id": "Balances",
+       "event_id": "Deposit",
+       "attributes": {
+        "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "amount": 0
+       }
+      },
+      "event_index": 5,
+      "module_id": "Balances",
+      "event_id": "Deposit",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "amount": 0
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0600",
+       "module_id": "TransactionPayment",
+       "event_id": "TransactionFeePaid",
+       "attributes": {
+        "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "actual_fee": 869285,
+        "tip": 0
+       }
+      },
+      "event_index": 6,
+      "module_id": "TransactionPayment",
+      "event_id": "TransactionFeePaid",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "actual_fee": 869285,
+       "tip": 0
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0001",
+       "module_id": "System",
+       "event_id": "ExtrinsicFailed",
+       "attributes": {
+        "dispatch_error": {
+         "Module": {
+          "index": 7,
+          "error": "0x54000000"
+         }
+        },
+        "dispatch_info": {
+         "weight": {
+          "ref_time": 3476825000,
+          "proof_size": 12925
+         },
+         "class": "Normal",
+         "pays_fee": "Yes"
+        }
+       }
+      },
+      "event_index": 0,
+      "module_id": "System",
+      "event_id": "ExtrinsicFailed",
+      "attributes": {
+       "dispatch_error": {
+        "Module": {
+         "index": 7,
+         "error": "0x54000000"
+        }
+       },
+       "dispatch_info": {
+        "weight": {
+         "ref_time": 3476825000,
+         "proof_size": 12925
+        },
+        "class": "Normal",
+        "pays_fee": "Yes"
+       }
+      },
+      "topics": []
+     }
+    ],
+    "data": {},
+    "block": 244
+   },
+   "metagraph_after_stake": {
+    "block": 345,
+    "tempo": 10,
+    "last_step": 341,
+    "blocks_since_last_step": 4,
+    "num_uids": 3,
+    "max_uids": 256,
+    "price": 1.5972727119870873,
+    "neurons": [
+     {
+      "uid": 0,
+      "hotkey": "5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR",
+      "active": false,
+      "validator_permit": true,
+      "axon": null,
+      "incentive": 0.0,
+      "dividends": 0.0,
+      "rank": 0.0,
+      "trust": 0.0,
+      "consensus": 0.0,
+      "emission_rao": 8200045760,
+      "alpha_stake_rao": 270719981121,
+      "tao_stake_rao": 0,
+      "last_update": 33,
+      "block_at_registration": 33
+     },
+     {
+      "uid": 1,
+      "hotkey": "5CS3j9wEaMEt5tpEkF17ZVY8DCkLjrmkj3LxGnKzodS4ccoM",
+      "active": false,
+      "validator_permit": false,
+      "axon": "127.0.0.2:35847",
+      "incentive": 0.0,
+      "dividends": 0.0,
+      "rank": 0.0,
+      "trust": 0.0,
+      "consensus": 0.0,
+      "emission_rao": 0,
+      "alpha_stake_rao": 0,
+      "tao_stake_rao": 0,
+      "last_update": 43,
+      "block_at_registration": 43
+     },
+     {
+      "uid": 2,
+      "hotkey": "5G6Fyo6U2fDhJXDJGp4Dr6XViVCdPcryiyLBDsusguSRcYvJ",
+      "active": false,
+      "validator_permit": false,
+      "axon": null,
+      "incentive": 0.0,
+      "dividends": 0.0,
+      "rank": 0.0,
+      "trust": 0.0,
+      "consensus": 0.0,
+      "emission_rao": 0,
+      "alpha_stake_rao": 0,
+      "tao_stake_rao": 0,
+      "last_update": 52,
+      "block_at_registration": 52
+     }
+    ]
+   },
+   "set_weights_after_stake": {
+    "success": false,
+    "message": "The caller is setting non-self weights or a service without being a permitted validator.",
+    "error_name": "NeuronNoValidatorPermit",
+    "error_code": "ErrorCode.NOT_AUTHORIZED",
+    "fee_rao": 0,
+    "events": [
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0600",
+       "module_id": "TransactionPayment",
+       "event_id": "TransactionFeePaid",
+       "attributes": {
+        "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        "actual_fee": 0,
+        "tip": 0
+       }
+      },
+      "event_index": 6,
+      "module_id": "TransactionPayment",
+      "event_id": "TransactionFeePaid",
+      "attributes": {
+       "who": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+       "actual_fee": 0,
+       "tip": 0
+      },
+      "topics": []
+     },
+     {
+      "phase": "ApplyExtrinsic",
+      "extrinsic_idx": 2,
+      "event": {
+       "event_index": "0001",
+       "module_id": "System",
+       "event_id": "ExtrinsicFailed",
+       "attributes": {
+        "dispatch_error": {
+         "Module": {
+          "index": 7,
+          "error": "0x0f000000"
+         }
+        },
+        "dispatch_info": {
+         "weight": {
+          "ref_time": 1463631430,
+          "proof_size": 28285
+         },
+         "class": "Normal",
+         "pays_fee": "No"
+        }
+       }
+      },
+      "event_index": 0,
+      "module_id": "System",
+      "event_id": "ExtrinsicFailed",
+      "attributes": {
+       "dispatch_error": {
+        "Module": {
+         "index": 7,
+         "error": "0x0f000000"
+        }
+       },
+       "dispatch_info": {
+        "weight": {
+         "ref_time": 1463631430,
+         "proof_size": 28285
+        },
+        "class": "Normal",
+        "pays_fee": "No"
+       }
+      },
+      "topics": []
+     }
+    ],
+    "data": {},
+    "block": 353
+   },
+   "stored_row_after_stake": [],
+   "metagraph_after_weights_with_stake": {
+    "block": 375,
+    "tempo": 10,
+    "last_step": 371,
+    "blocks_since_last_step": 4,
+    "num_uids": 3,
+    "max_uids": 256,
+    "price": 1.667104409586997,
+    "neurons": [
+     {
+      "uid": 0,
+      "hotkey": "5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR",
+      "active": false,
+      "validator_permit": true,
+      "axon": null,
+      "incentive": 0.0,
+      "dividends": 0.0,
+      "rank": 0.0,
+      "trust": 0.0,
+      "consensus": 0.0,
+      "emission_rao": 8200045760,
+      "alpha_stake_rao": 300719981058,
+      "tao_stake_rao": 0,
+      "last_update": 33,
+      "block_at_registration": 33
+     },
+     {
+      "uid": 1,
+      "hotkey": "5CS3j9wEaMEt5tpEkF17ZVY8DCkLjrmkj3LxGnKzodS4ccoM",
+      "active": false,
+      "validator_permit": false,
+      "axon": "127.0.0.2:35847",
+      "incentive": 0.0,
+      "dividends": 0.0,
+      "rank": 0.0,
+      "trust": 0.0,
+      "consensus": 0.0,
+      "emission_rao": 0,
+      "alpha_stake_rao": 0,
+      "tao_stake_rao": 0,
+      "last_update": 43,
+      "block_at_registration": 43
+     },
+     {
+      "uid": 2,
+      "hotkey": "5G6Fyo6U2fDhJXDJGp4Dr6XViVCdPcryiyLBDsusguSRcYvJ",
+      "active": false,
+      "validator_permit": false,
+      "axon": null,
+      "incentive": 0.0,
+      "dividends": 0.0,
+      "rank": 0.0,
+      "trust": 0.0,
+      "consensus": 0.0,
+      "emission_rao": 0,
+      "alpha_stake_rao": 0,
+      "tao_stake_rao": 0,
+      "last_update": 52,
+      "block_at_registration": 52
+     }
+    ]
+   }
+  }
+ },
+ "subnet_params": {
+  "Burn": 1019504476,
+  "CollateralLockShare": 0,
+  "CommitRevealWeightsEnabled": false,
+  "LastUpdate": [
+   133,
+   42
+  ],
+  "MaxWeightsLimit": 65535,
+  "MechanismCountCurrent": 1,
+  "MinAllowedWeights": 1,
+  "SubnetEpochConsensus": "Yuma",
+  "SubnetworkN": 2,
+  "WeightsSetRateLimit": 100,
+  "TokenSymbol": "β",
+  "Tempo": 10,
+  "ImmunityPeriod": 5000,
+  "ActivityCutoff": 5000,
+  "ServingRateLimit": 50,
+  "MaxAllowedUids": 256,
+  "MaxAllowedValidators": 64,
+  "NetworkRegistrationAllowed": true,
+  "MinBurn": 500000,
+  "MaxBurn": 100000000000,
+  "Kappa": 32767,
+  "Rho": 10,
+  "BondsMovingAverage": 900000,
+  "AdjustmentInterval": 100,
+  "TargetRegistrationsPerInterval": 2,
+  "FirstEmissionBlockNumber": 54,
+  "SubtokenEnabled": true,
+  "NetworkRegisteredAt": 32,
+  "SubnetOwner": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+  "SubnetOwnerHotkey": "5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR",
+  "WeightsVersionKey": 0,
+  "Difficulty": 10000000,
+  "ValidatorPermit": [
+   true,
+   false
+  ]
+ },
+ "global_params": {
+  "AdminFreezeWindow": 0,
+  "TxRateLimit": 1000,
+  "NetworkRateLimit": 0,
+  "StakeThreshold": 0,
+  "NetworkMinLockCost": 1000000000000,
+  "NetworkLastLockCost": 1000000000000,
+  "TotalNetworks": 3
+ },
+ "constants": {
+  "SubtensorModule.InitialIssuance": 0,
+  "SubtensorModule.InitialMinAllowedWeights": 1024,
+  "SubtensorModule.InitialEmissionValue": 0,
+  "SubtensorModule.InitialTempo": 10,
+  "SubtensorModule.InitialDifficulty": 10000000,
+  "SubtensorModule.InitialMaxDifficulty": 4611686018427387903,
+  "SubtensorModule.InitialMinDifficulty": 10000000,
+  "SubtensorModule.InitialRAORecycledForRegistration": 0,
+  "SubtensorModule.InitialBurn": 100000000,
+  "SubtensorModule.InitialMaxBurn": 100000000000,
+  "SubtensorModule.InitialMinBurn": 500000,
+  "SubtensorModule.InitialMinStake": 2000000,
+  "SubtensorModule.InitialMinTransfer": 100000,
+  "SubtensorModule.MinBurnUpperBound": 1000000000,
+  "SubtensorModule.MaxBurnLowerBound": 100000000,
+  "SubtensorModule.MinTempo": 360,
+  "SubtensorModule.MaxTempo": 50400,
+  "SubtensorModule.MinActivityCutoffFactorMilli": 1000,
+  "SubtensorModule.MaxActivityCutoffFactorMilli": 50000,
+  "SubtensorModule.InitialAdjustmentInterval": 100,
+  "SubtensorModule.InitialBondsMovingAverage": 900000,
+  "SubtensorModule.InitialBondsPenalty": 65535,
+  "SubtensorModule.InitialBondsResetOn": false,
+  "SubtensorModule.InitialTargetRegistrationsPerInterval": 2,
+  "SubtensorModule.InitialRho": 10,
+  "SubtensorModule.InitialAlphaSigmoidSteepness": 1000,
+  "SubtensorModule.InitialKappa": 32767,
+  "SubtensorModule.InitialMinAllowedUids": 64,
+  "SubtensorModule.InitialMaxAllowedUids": 256,
+  "SubtensorModule.InitialValidatorPruneLen": 1,
+  "SubtensorModule.InitialScalingLawPower": 50,
+  "SubtensorModule.InitialImmunityPeriod": 4096,
+  "SubtensorModule.InitialActivityCutoff": 5000,
+  "SubtensorModule.InitialMaxRegistrationsPerBlock": 1,
+  "SubtensorModule.InitialPruningScore": 65535,
+  "SubtensorModule.InitialMaxAllowedValidators": 128,
+  "SubtensorModule.InitialDefaultDelegateTake": 11796,
+  "SubtensorModule.InitialMinDelegateTake": 0,
+  "SubtensorModule.InitialDefaultChildKeyTake": 0,
+  "SubtensorModule.InitialMinChildKeyTake": 0,
+  "SubtensorModule.InitialMaxChildKeyTake": 11796,
+  "SubtensorModule.InitialWeightsVersionKey": 0,
+  "SubtensorModule.InitialServingRateLimit": 50,
+  "SubtensorModule.InitialTxRateLimit": 1000,
+  "SubtensorModule.InitialTxDelegateTakeRateLimit": 216000,
+  "SubtensorModule.InitialTxChildKeyTakeRateLimit": 5,
+  "SubtensorModule.InitialAdjustmentAlpha": 0,
+  "SubtensorModule.InitialNetworkImmunityPeriod": 1296000,
+  "SubtensorModule.InitialNetworkMinLockCost": 1000000000000,
+  "SubtensorModule.InitialSubnetOwnerCut": 11796,
+  "SubtensorModule.InitialNetworkLockReductionInterval": 100800,
+  "SubtensorModule.InitialNetworkRateLimit": 7200,
+  "SubtensorModule.KeySwapCost": 100000000,
+  "SubtensorModule.AlphaHigh": 58982,
+  "SubtensorModule.AlphaLow": 45875,
+  "SubtensorModule.LiquidAlphaOn": false,
+  "SubtensorModule.Yuma3On": false,
+  "SubtensorModule.InitialColdkeySwapAnnouncementDelay": 50,
+  "SubtensorModule.InitialColdkeySwapReannouncementDelay": 10,
+  "SubtensorModule.InitialDissolveNetworkScheduleDuration": 36000,
+  "SubtensorModule.InitialTaoWeight": 971718665099567868,
+  "SubtensorModule.InitialEmaPriceHalvingPeriod": 201600,
+  "SubtensorModule.InitialStartCallDelay": 0,
+  "SubtensorModule.KeySwapOnSubnetCost": 1000000,
+  "SubtensorModule.HotkeySwapOnSubnetInterval": 1,
+  "SubtensorModule.LeaseDividendsDistributionInterval": 100,
+  "SubtensorModule.MaxImmuneUidsPercentage": 80,
+  "SubtensorModule.SubtensorPalletId": "0x73756274656e7372",
+  "SubtensorModule.BurnAccountId": "0x6275726e746e7372",
+  "SubtensorModule.InitialMaxEpochsPerBlock": 32,
+  "Balances.ExistentialDeposit": 500,
+  "Balances.MaxLocks": 50,
+  "Balances.MaxReserves": 50,
+  "Balances.MaxFreezes": 50,
+  "Aura.SlotDuration": 250,
+  "Commitments.MaxFields": 3,
+  "Commitments.InitialDeposit": 0,
+  "Commitments.FieldDeposit": 0
+ },
+ "golden_reads": [
+  {
+   "method": "query_map",
+   "target": "SubtensorModule.TokenSymbol",
+   "params": null,
+   "result": [
+    [
+     0,
+     "Τ"
+    ],
+    [
+     1,
+     "α"
+    ]
+   ]
+  },
+  {
+   "method": "query",
+   "target": "SubtensorModule.SubnetLocked",
+   "params": [
+    2
+   ],
+   "result": 1000000000000
+  },
+  {
+   "method": "query_map",
+   "target": "Commitments.CommitmentOf",
+   "params": [
+    2
+   ],
+   "result": []
+  },
+  {
+   "method": "query_map",
+   "target": "Commitments.RevealedCommitments",
+   "params": [
+    2
+   ],
+   "result": []
+  },
+  {
+   "method": "runtime_call",
+   "target": "SubnetInfoRuntimeApi.get_metagraph",
+   "params": [
+    2
+   ],
+   "result": {
+    "netuid": 2,
+    "name": [
+     111,
+     109,
+     114,
+     111,
+     110
+    ],
+    "symbol": [
+     206,
+     178
+    ],
+    "identity": null,
+    "network_registered_at": 32,
+    "owner_hotkey": "5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR",
+    "owner_coldkey": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+    "block": 39,
+    "tempo": 10,
+    "last_step": 0,
+    "blocks_since_last_step": 39,
+    "subnet_emission": 0,
+    "alpha_in": 1000000000000,
+    "alpha_out": 0,
+    "tao_in": 1000000000000,
+    "alpha_out_emission": 0,
+    "alpha_in_emission": 0,
+    "tao_in_emission": 0,
+    "pending_alpha_emission": 0,
+    "pending_root_emission": 0,
+    "subnet_volume": 0,
+    "moving_price": {
+     "bits": 0
+    },
+    "rho": 10,
+    "kappa": 32767,
+    "min_allowed_weights": 1,
+    "max_weights_limit": 65535,
+    "weights_version": 0,
+    "weights_rate_limit": 100,
+    "activity_cutoff": 138,
+    "max_validators": 64,
+    "num_uids": 1,
+    "max_uids": 256,
+    "burn": 986612554,
+    "difficulty": 10000000,
+    "registration_allowed": true,
+    "pow_registration_allowed": false,
+    "immunity_period": 5000,
+    "min_difficulty": 10000000,
+    "max_difficulty": 4611686018427387903,
+    "min_burn": 500000,
+    "max_burn": 100000000000,
+    "adjustment_alpha": 0,
+    "adjustment_interval": 100,
+    "target_regs_per_interval": 2,
+    "max_regs_per_block": 1,
+    "serving_rate_limit": 50,
+    "commit_reveal_weights_enabled": true,
+    "commit_reveal_period": 1,
+    "liquid_alpha_enabled": false,
+    "alpha_high": 58982,
+    "alpha_low": 45875,
+    "bonds_moving_avg": 900000,
+    "hotkeys": [
+     "5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR"
+    ],
+    "coldkeys": [
+     "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y"
+    ],
+    "identities": [
+     null
+    ],
+    "axons": [
+     {
+      "block": 0,
+      "version": 0,
+      "ip": 0,
+      "port": 0,
+      "ip_type": 0,
+      "protocol": 0,
+      "placeholder1": 0,
+      "placeholder2": 0
+     }
+    ],
+    "active": [
+     true
+    ],
+    "validator_permit": [
+     false
+    ],
+    "pruning_score": [],
+    "last_update": [
+     32
+    ],
+    "emission": [
+     0
+    ],
+    "dividends": [
+     0
+    ],
+    "incentives": [
+     0
+    ],
+    "consensus": [
+     0
+    ],
+    "trust": [],
+    "rank": [],
+    "block_at_registration": [
+     32
+    ],
+    "alpha_stake": [
+     0
+    ],
+    "tao_stake": [
+     0
+    ],
+    "total_stake": [
+     0
+    ],
+    "tao_dividends_per_hotkey": [
+     [
+      "5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR",
+      0
+     ]
+    ],
+    "alpha_dividends_per_hotkey": [
+     [
+      "5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR",
+      0
+     ]
+    ],
+    "collateral_locked": [
+     0
+    ],
+    "collateral_min": [
+     0
+    ],
+    "collateral_earned": [
+     0
+    ]
+   }
+  },
+  {
+   "method": "query",
+   "target": "SubtensorModule.Burn",
+   "params": [
+    2
+   ],
+   "result": 986612554
+  },
+  {
+   "method": "query",
+   "target": "SubtensorModule.CollateralLockShare",
+   "params": [
+    2
+   ],
+   "result": 0
+  },
+  {
+   "method": "query",
+   "target": "SubtensorModule.WeightsSetRateLimit",
+   "params": [
+    2
+   ],
+   "result": 100
+  },
+  {
+   "method": "query",
+   "target": "SubtensorModule.LastUpdate",
+   "params": [
+    2
+   ],
+   "result": [
+    32,
+    42
+   ]
+  },
+  {
+   "method": "query",
+   "target": "SubtensorModule.Uids",
+   "params": [
+    2,
+    "5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR"
+   ],
+   "result": 0
+  },
+  {
+   "method": "query",
+   "target": "SubtensorModule.CommitRevealWeightsEnabled",
+   "params": [
+    2
+   ],
+   "result": false
+  },
+  {
+   "method": "query",
+   "target": "SubtensorModule.MinAllowedWeights",
+   "params": [
+    2
+   ],
+   "result": 1
+  },
+  {
+   "method": "query",
+   "target": "SubtensorModule.SubnetEpochConsensus",
+   "params": [
+    2
+   ],
+   "result": "Yuma"
+  },
+  {
+   "method": "query",
+   "target": "SubtensorModule.MaxWeightsLimit",
+   "params": [
+    2
+   ],
+   "result": 65535
+  },
+  {
+   "method": "query",
+   "target": "SubtensorModule.MechanismCountCurrent",
+   "params": [
+    2
+   ],
+   "result": 1
+  },
+  {
+   "method": "query",
+   "target": "SubtensorModule.SubnetworkN",
+   "params": [
+    2
+   ],
+   "result": 2
+  }
+ ],
+ "total_seconds": 58.5,
+ "provenance": {
+  "workflow": ".github/workflows/localnet-capture.yml",
+  "primary_run": "https://github.com/Paulo-byt/localnet-lite/actions/runs/46277767386",
+  "note": "Everything comes from the primary run except questions.q1_non_owner_validator, which comes from run 46277003269 (same image digest). In the primary run the non-owner probe failed early (Alice's registration: 'The signature does not match the extrinsic payload'; not investigated)."
+ },
+ "answers": {
+  "q1_validator_stake_before_set_weights": "Stake is not the gate (StakeThreshold = 0): a validator needs a validator permit. The subnet owner's uid always passes (and holds the permit on a new subnet); a non-owner with no permit gets NeuronNoValidatorPermit (with commit-reveal on, the commit is accepted and the check is deferred). AddStake with default slippage protection failed with SlippageTooHigh on a new subnet; whether staking then earns a permit was not confirmed.",
+  "q2_start_call_before_emissions": "Yes. No emissions until the owner calls start_call; StartCallDelay is 0 on localnet (InitialStartCallDelay = 0), so it is allowed right after registration. start_call sets FirstEmissionBlockNumber = block + 1 and SubtokenEnabled = true; AddStake before it fails with SubtokenDisabled.",
+  "q3_consensus_type_shape": "SubnetEpochConsensus decodes to the plain string 'Yuma'.",
+  "q4_costs": "Network registration costs 1000 TAO (NetworkMinLockCost; the lock becomes SubnetLocked) plus a ~1.73 mTAO fee; neuron registration burns Burn[netuid] (about 1 TAO, adjusting over time); a fresh subnet registers the owner hotkey as uid 0."
+ }
+}

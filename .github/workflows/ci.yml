@@ -77,7 +77,9 @@ jobs:
         env:
           LNL_FAKE_SUBSTRATE: ${{ runner.temp }}/harness/fake_substrate.py
           LNL_PROBE_JSON: probe.json
-        run: uv run python spikes/sdk_mock/probe.py | tee probe.md
+        # kyber-py (pure Python) only generates an ML-KEM-768 key for the MEV Shield
+        # path; it is added to this step only, not to the project.
+        run: uv run --with "kyber-py>=1.0" python spikes/sdk_mock/probe.py | tee probe.md
       - run: cat probe.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

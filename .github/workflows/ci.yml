@@ -53,6 +53,9 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --extra sdk --no-build-package bittensor-core
       - run: uv run python -c "import bittensor, importlib.metadata as m; print('bittensor', m.version('bittensor'))"
+      # The full suite with the SDK installed: tests that skip without it (dev keys) run here.
+      # Windows runs them in the Windows wheel workflow, against our wheel.
+      - run: uv run pytest -rs
 
   # Spike 2 (docs/SPIKE.md): what the v11 SDK can do without a chain, and its memory cost.
   sdk-mock-probe:

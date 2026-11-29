@@ -3,10 +3,11 @@
 Used by trace_surface.py (upstream's FakeSubstrate), capture_localnet.py (the official
 localnet) and the Lite end-to-end and trace-parity tests (LiteSubstrate). Order:
 
-  owner:     RegisterSubnet -> StartCall -> commit-reveal off
-  miner:     BurnedRegister -> ServeAxon (publishable local address) -> HTTP server up
+  owner:     RegisterSubnet
+  miner:     BurnedRegister
   validator: BurnedRegister
-  miner:     refresh trust list from the metagraph
+  owner:     StartCall -> commit-reveal off
+  miner:     ServeAxon (publishable local address) -> HTTP server up -> refresh trust list
   validator: one round (metagraph -> signed POST /sort -> score -> SetWeights)
   validator: wait for the next block
 """
@@ -47,15 +48,22 @@ async def run_workload(
     if not netuid:
         raise RuntimeError(f"no netuid in the RegisterSubnet result: {created.data!r}")
     out["netuid"] = netuid
+
+    # Register both neurons before the owner activates the subnet: on the official localnet,
+    # shielded registrations made before start_call landed (capture 1) and the ones made
+    # after it didn't (captures 3 and 5).
+    role("miner")
+    out["miner_uid"] = await ensure_registered(client, miner_w, netuid)
+    role("validator")
+    out["validator_uid"] = await ensure_registered(client, validator_w, netuid)
+    role("owner")
     await owner_mod.activate_subnet(client, owner, netuid)
 
     role("miner")
     host = host or publishable_host()
     server = miner_mod.MinerServer(miner_w.hotkey.ss58_address, host).start()
     try:
-        out["miner_uid"] = await miner_mod.setup(client, miner_w, netuid, host, server.port)
-        role("validator")
-        out["validator_uid"] = await ensure_registered(client, validator_w, netuid)
+        await miner_mod.setup(client, miner_w, netuid, host, server.port)
         role("miner")
         out["miner_trusts"] = await miner_mod.refresh(client, server, netuid)
         role("validator")

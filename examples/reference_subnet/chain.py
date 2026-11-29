@@ -19,6 +19,11 @@ import bittensor as bt
 from localnet_lite.dev_keys import DEV_MODES, dev_wallet
 
 REGISTER_ATTEMPTS = 3
+# Shielded-registration failures seen on the official localnet that a retry can clear.
+TRANSIENT_SHIELD_ERRORS = (
+    "shielded inner expiration is not yet finalized",  # capture 3
+    "The pool marked the extrinsic invalid after submission",  # capture 5
+)
 
 
 def connect_client() -> bt.Client:
@@ -71,7 +76,8 @@ async def ensure_registered(client: bt.Client, wallet, uid_netuid: int) -> int:
             # Shielded registration on the official localnet's 0.25 s blocks occasionally
             # never lands ("shielded inner expiration is not yet finalized", capture 3).
             # Re-read and retry: the metagraph check above makes this idempotent.
-            if "shielded inner" not in str(e) or attempt == REGISTER_ATTEMPTS:
+            transient = any(m in str(e) for m in TRANSIENT_SHIELD_ERRORS)
+            if not transient or attempt == REGISTER_ATTEMPTS:
                 raise
         mg = await client.subnets.metagraph(uid_netuid)
         neuron = mg.by_hotkey(hotkey) if mg else None

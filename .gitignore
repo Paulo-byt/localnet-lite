@@ -21,7 +21,8 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Local Claude Code settings
+# Local Claude Code settings (machine-specific permission approvals)
+.claude/settings.json
 .claude/settings.local.json
 
 # --- Secrets: never commit (see CLAUDE.md rule e) ---

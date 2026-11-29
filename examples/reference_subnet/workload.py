@@ -15,6 +15,7 @@ localnet) and the Lite end-to-end and trace-parity tests (LiteSubstrate). Order:
 from __future__ import annotations
 
 import random
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import bittensor as bt
@@ -34,6 +35,7 @@ async def run_workload(
     recorder: Any = None,
     netuid_if_unknown: int | None = None,
     host: str | None = None,
+    before_activate: Callable[[int], Awaitable[Any]] | None = None,
 ) -> dict:
     """Run the workload once; returns the outcome. `recorder.role` is set per step."""
 
@@ -56,6 +58,8 @@ async def run_workload(
     out["miner_uid"] = await ensure_registered(client, miner_w, netuid)
     role("validator")
     out["validator_uid"] = await ensure_registered(client, validator_w, netuid)
+    if before_activate is not None:  # e.g. localnet setup that must not be traced
+        await before_activate(netuid)
     role("owner")
     await owner_mod.activate_subnet(client, owner, netuid)
 

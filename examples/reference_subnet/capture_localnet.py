@@ -249,14 +249,22 @@ async def capture(endpoint: str, cap: Capture) -> dict:
         # Localnet configuration, not part of the owner role: with tempo 10 and the default
         # 10-block AdminFreezeWindow, owner hyperparameter calls are rejected in every block
         # but the epoch block (AdminActionProhibitedDuringWeightsWindow). Root (Alice, the
-        # localnet sudo key) shrinks the window so the owner's commit-reveal call can land.
-        d["setup"] = {
-            "admin_freeze_window_before": jsonable(await client.query(S.AdminFreezeWindow)),
-            "set_admin_freeze_window_0": await cap.step(
-                "root: AdminFreezeWindow = 0",
-                _sudo(client, alice, bt.calls.AdminUtils.sudo_set_admin_freeze_window(0)),
-            ),
-        }
+        # localnet sudo key) shrinks the window just before the owner activates the subnet.
+        # It runs after the registrations: in captures 3, 5 and 6 (root call first) every
+        # shielded registration failed; in capture 1 (no root call) they landed.
+        d["setup"] = {"admin_freeze_window_before": jsonable(
+            await client.query(S.AdminFreezeWindow))}  # fmt: skip
+
+        async def open_admin_window(_netuid: int) -> None:
+            was = rec.recording
+            rec.recording = False
+            try:
+                d["setup"]["set_admin_freeze_window_0"] = await _sudo(
+                    client, alice, bt.calls.AdminUtils.sudo_set_admin_freeze_window(0)
+                )
+            finally:
+                rec.recording = was
+
         owner_before = await free_rao(client, owner.coldkey.ss58_address)
         miner_before = await free_rao(client, miner_w.coldkey.ss58_address)
 
@@ -265,7 +273,7 @@ async def capture(endpoint: str, cap: Capture) -> dict:
         outcome = await cap.step(
             "reference workload",
             run_workload(client, owner=owner, miner_w=miner_w, validator_w=validator_w,
-                         recorder=rec),
+                         recorder=rec, before_activate=open_admin_window),
         )  # fmt: skip
         rec.recording = False
         w = d["workload"] = {"outcome": outcome, "completed": completed(outcome or {})}

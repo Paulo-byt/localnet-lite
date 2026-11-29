@@ -4,7 +4,7 @@ This is the evidence behind the method list in docs/LITE_CHAIN_SPEC.md: LiteSubs
 answer exactly these calls.
 
     LNL_FAKE_SUBSTRATE=path/to/fake_substrate.py \
-      uv run --with "kyber-py>=1.0" python -m examples.reference_subnet.trace_surface
+      uv run python -m examples.reference_subnet.trace_surface
 
 It runs the real reference code (owner.create_subnet, miner.setup/refresh, validator
 ensure_registered/run_round, client.wait_for_block) in one process against a
@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
-import inspect
 import ipaddress
 import json
 import os
@@ -35,14 +34,15 @@ from pathlib import Path
 import bittensor as bt
 
 from localnet_lite.dev_keys import dev_wallet
+from localnet_lite.lite.mlkem import encapsulation_key
 
 from . import miner as miner_mod
 from . import owner as owner_mod
 from . import validator as validator_mod
 from .chain import ensure_registered
+from .recording import RecordingSubstrate, call_params, call_target
 
 NETUID = 1
-READS = {"query", "storage_exists", "map_has_entries", "query_map", "query_batch"}
 
 
 def load_fake():
@@ -53,27 +53,6 @@ def load_fake():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)  # type: ignore[union-attr]
     return mod
-
-
-def call_target(call) -> str:
-    module = getattr(call, "module", None)
-    function = getattr(call, "function", None)
-    if module is None:
-        try:
-            module, function, _ = call
-        except (TypeError, ValueError):
-            return type(call).__name__
-    return f"{module}.{function}"
-
-
-def call_params(call) -> dict:
-    params = getattr(call, "params", None)
-    if params is None:
-        try:
-            _, _, params = call
-        except (TypeError, ValueError):
-            params = {}
-    return params if isinstance(params, dict) else {}
 
 
 class Observed:
@@ -118,66 +97,19 @@ class Observed:
         }
 
 
-class RecordingSubstrate:
-    """Forwards every Substrate call to `inner`, logging (method, target, role)."""
+def observer(observed: Observed, fake):
+    """on_write hook: FakeSubstrate applies nothing, so keep what a chain would now hold."""
 
-    def __init__(self, inner, observed: Observed) -> None:
-        object.__setattr__(self, "_inner", inner)
-        object.__setattr__(self, "_observed", observed)
-        object.__setattr__(self, "role", "?")
-        object.__setattr__(self, "log", Counter())
-
-    def __setattr__(self, name, value) -> None:
-        if name == "role":  # ours; everything else (e.g. token_symbols) belongs to the inner
-            object.__setattr__(self, name, value)
-        else:
-            setattr(self._inner, name, value)
-
-    def _record(self, method: str, args: tuple, kwargs: dict) -> None:
-        if method in READS or method in {"runtime_call", "constant"}:
-            target = f"{args[0]}.{args[1]}"  # module.item / api.method / module.name
-        elif method in {"compose", "submit", "sign_extrinsic", "estimate_fee", "estimate_weight"}:
-            target = call_target(args[0]) if args else ""
-            self._observe_write(args, kwargs)
-        else:
-            target = ""
-        self.log[(method, target, self.role)] += 1
-
-    def _observe_write(self, args: tuple, kwargs: dict) -> None:
+    def on_write(method: str, args: tuple, kwargs: dict) -> None:
         if len(args) < 2 or not hasattr(args[1], "ss58_address"):
             return
         target, params, signer = call_target(args[0]), call_params(args[0]), args[1].ss58_address
-        block = self._inner.block
         if target.endswith("burned_register"):
-            self._observed.register(str(params.get("hotkey", signer)), signer, block)
+            observed.register(str(params.get("hotkey", signer)), signer, fake.block)
         elif target.endswith("serve_axon"):
-            self._observed.serve(signer, int(params["ip"]), int(params["port"]))
+            observed.serve(signer, int(params["ip"]), int(params["port"]))
 
-    def __getattr__(self, name):
-        attr = getattr(self._inner, name)
-        if not callable(attr):
-            return attr
-        if inspect.isasyncgenfunction(attr):
-
-            async def agen(*a, **k):
-                self._record(name, a, k)
-                async for item in attr(*a, **k):
-                    yield item
-
-            return agen
-        if inspect.iscoroutinefunction(attr):
-
-            async def coro(*a, **k):
-                self._record(name, a, k)
-                return await attr(*a, **k)
-
-            return coro
-
-        def plain(*a, **k):
-            self._record(name, a, k)
-            return attr(*a, **k)
-
-        return plain
+    return on_write
 
 
 async def trace() -> tuple[Counter, dict]:
@@ -189,21 +121,14 @@ async def trace() -> tuple[Counter, dict]:
     fake_mod = load_fake()
     fake = fake_mod.FakeSubstrate()
     fake.finalized = 10**9  # instant finality (the shielded path waits for it)
-    try:
-        from kyber_py.ml_kem import ML_KEM_768
-
-        fake.mev_key, _ = ML_KEM_768.keygen()  # registration requires MEV Shield
-    except ImportError:
-        raise SystemExit(
-            "needs kyber-py for an ML-KEM-768 Shield key: uv run --with kyber-py"
-        ) from None
+    fake.mev_key = encapsulation_key()  # registration requires MEV Shield (D8: no library)
 
     owner, miner_w, validator_w = dev_wallet("charlie"), dev_wallet("bob"), dev_wallet("alice")
     observed = Observed(owner.hotkey.ss58_address, owner.coldkey.ss58_address)
     fake.seed_runtime(
         "SubnetInfoRuntimeApi", "get_metagraph", lambda params: observed.metagraph(fake.block)
     )
-    rec = RecordingSubstrate(fake, observed)
+    rec = RecordingSubstrate(fake, on_write=observer(observed, fake))
     client = bt.Client("local", substrate=rec)
     outcome: dict = {}
 

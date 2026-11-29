@@ -129,6 +129,48 @@ def down() -> None:
 
 
 @app.command()
+def top(
+    interval: Annotated[float, typer.Option(help="Seconds between refreshes.")] = 1.0,
+    once: Annotated[bool, typer.Option(help="Print one frame and exit.")] = False,
+) -> None:
+    """Live view: blocks, subnets and neurons, latest weights, RAM per process. Ctrl+C quits."""
+    import time
+
+    from rich.live import Live
+
+    from localnet_lite import top as top_mod
+
+    d, view, console = _state_dir(), top_mod.TopView(), Console()
+    first = top_mod.snapshot(d)
+    if first is None:
+        console.print(top_mod.render(None))
+        raise typer.Exit(1)
+    view.update(first)
+    if once:  # two readings so blocks/s is known
+        time.sleep(min(interval, 1.0))
+        console.print(top_mod.render(view.update(top_mod.snapshot(d) or first)))
+        return
+    try:
+        # auto_refresh off: we redraw on our own schedule, so no Rich thread outlives us
+        with Live(
+            top_mod.render(first),
+            console=console,
+            auto_refresh=False,
+            screen=False,
+            transient=False,
+        ) as live:
+            while True:
+                time.sleep(interval)
+                snap = top_mod.snapshot(d)
+                live.update(top_mod.render(view.update(snap) if snap else None), refresh=True)
+                if snap is None:
+                    break
+    except KeyboardInterrupt:
+        pass
+    console.print("\nlnl top stopped.")
+
+
+@app.command()
 def status() -> None:
     """Show whether the Lite chain is running, and its block, subnets and memory."""
     from localnet_lite.lite import service

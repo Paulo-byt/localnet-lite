@@ -93,7 +93,9 @@ async def main() -> None:
     ap.add_argument("--blocks-per-round", type=int, default=5)
     args = ap.parse_args()
 
-    wallet = wallet_for("alice")
+    # The subnet owner validates: on a new subnet only the owner's uid holds a validator
+    # permit; others get NeuronNoValidatorPermit (captured from the official localnet).
+    wallet = wallet_for("charlie")
     subnet = netuid()
     rng = random.Random()
     async with connect_client() as client:

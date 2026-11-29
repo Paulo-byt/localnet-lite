@@ -1,8 +1,7 @@
 """Chain connection and wallets for the reference subnet.
 
-`connect_client()` is the single line that will become `localnet_lite.connect()` once the
-Lite chain exists (docs/LITE_CHAIN_SPEC.md, "The one-line plug-in"). Until then it is the
-plain SDK client for the network in LNL_NETWORK (default "local").
+`connect_client()` is the one-line plug-in, `localnet_lite.connect()`
+(docs/LITE_CHAIN_SPEC.md §2): LNL_MODE picks Lite, Real or the plain SDK client.
 
 Wallets: with LNL_MODE=lite or real, in-memory dev keys (//Alice, //Bob, ...); otherwise
 an ordinary keyfile wallet named by BT_WALLET / BT_WALLET_HOTKEY.
@@ -16,6 +15,7 @@ import socket
 
 import bittensor as bt
 
+import localnet_lite
 from localnet_lite.dev_keys import DEV_MODES, dev_wallet
 
 # Captures 3-8: roughly a third of shielded registration attempts on the official
@@ -29,7 +29,9 @@ TRANSIENT_SHIELD_ERRORS = (
 
 
 def connect_client() -> bt.Client:
-    return bt.Client(os.environ.get("LNL_NETWORK", "local"))  # -> localnet_lite.connect()
+    # The one line: LNL_MODE=lite -> the Lite chain, real -> the forwarded localnet, unset ->
+    # the plain SDK client for LNL_NETWORK (default "local").
+    return localnet_lite.connect(os.environ.get("LNL_NETWORK", "local"))
 
 
 def wallet_for(dev_name: str):

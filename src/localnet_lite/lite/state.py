@@ -1,0 +1,758 @@
+"""The Lite chain's state and rules (docs/LITE_CHAIN_SPEC.md §3, §5-7).
+
+Pure Python, synchronous and deterministic; no bittensor import. lnl-state (server.py) runs
+one `Chain` on a single event loop, so every op is atomic.
+
+Fidelity: each transaction's checks follow the official pallet's order and use its exact
+error names (pallets/subtensor and admin-utils, read at the captured runtime, spec 497);
+the function each check mirrors is named in its docstring. Values default from the capture
+of the official localnet (defaults.py). Emissions are an APPROXIMATION, not Yuma (§7).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import ipaddress
+from dataclasses import dataclass, field
+from typing import Any
+
+from .defaults import Defaults
+from .mlkem import encapsulation_key
+
+U16_MAX = 65535
+EXTRINSIC_INDEX = 2  # real blocks carry two inherents (timestamp, ...) before extrinsics
+
+# The public Substrate development accounts (sr25519 //Name; secrets are public).
+DEV_COLDKEYS = {
+    "alice": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+    "bob": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+    "charlie": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
+    "dave": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
+    "eve": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
+    "ferdie": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
+}
+SUDO = DEV_COLDKEYS["alice"]  # as on localnet: //Alice is root
+GREEK = "αβγδεζηθικλμνξοπρστυφχψω"
+
+
+class LiteError(Exception):
+    """A chain-side failure, named exactly as the pallet names it."""
+
+    def __init__(self, name: str, detail: str = "") -> None:
+        super().__init__(detail or name)
+        self.name = name
+
+
+class Unsupported(LiteError):
+    """Something Lite doesn't model yet (raised as NotImplementedError client-side)."""
+
+    def __init__(self, what: str) -> None:
+        super().__init__("LiteUnsupported", f"Lite does not support {what} yet")
+
+
+def _ensure(cond: bool, name: str) -> None:
+    if not cond:
+        raise LiteError(name)
+
+
+def _hash(*parts: Any) -> str:
+    return "0x" + hashlib.blake2b(repr(parts).encode(), digest_size=32).hexdigest()
+
+
+def _event(module: str, name: str, attributes: Any) -> dict:
+    """Decoded event record, shaped like the RPC backend's (capture)."""
+    ev = {"module_id": module, "event_id": name, "attributes": attributes}
+    return {
+        "phase": "ApplyExtrinsic",
+        "extrinsic_idx": EXTRINSIC_INDEX,
+        "event": ev,
+        **ev,
+        "topics": [],
+    }
+
+
+def _empty_axon() -> dict:
+    return {
+        "block": 0,
+        "version": 0,
+        "ip": 0,
+        "port": 0,
+        "ip_type": 0,
+        "protocol": 0,
+        "placeholder1": 0,
+        "placeholder2": 0,
+    }
+
+
+@dataclass
+class Neuron:
+    uid: int
+    hotkey: str
+    coldkey: str
+    registered_at: int
+    last_update: int
+    axon: dict = field(default_factory=_empty_axon)
+    alpha_stake: int = 0
+    emission: int = 0
+    incentive: int = 0  # u16 (PerU16)
+    dividends: int = 0  # u16
+    validator_permit: bool = False
+
+
+@dataclass
+class Subnet:
+    netuid: int
+    owner_coldkey: str
+    owner_hotkey: str
+    registered_at: int
+    name: str
+    symbol: str
+    params: dict[str, Any]
+    locked: int
+    neurons: list[Neuron] = field(default_factory=list)
+    weights: dict[int, list[tuple[int, int]]] = field(default_factory=dict)
+    last_epoch: int = 0
+    first_emission: int | None = None
+    subtoken_enabled: bool = False
+    pending_alpha: int = 0
+    tao_in: int = 0
+    alpha_in: int = 0
+
+    def uid_of(self, hotkey: str) -> int | None:
+        return next((n.uid for n in self.neurons if n.hotkey == hotkey), None)
+
+    @property
+    def owner_uid(self) -> int | None:
+        return self.uid_of(self.owner_hotkey)
+
+
+class Chain:
+    def __init__(self, defaults: Defaults) -> None:
+        self.d = defaults
+        self.head = 0
+        self.free: dict[str, int] = {}
+        self.nonces: dict[str, int] = {}
+        self.owner_of: dict[str, str] = {}  # hotkey -> coldkey (SubtensorModule.Owner)
+        self.subnets: dict[int, Subnet] = {}
+        self.results: dict[tuple[str, str], dict] = {}  # (block_hash, ext_hash) -> result
+        self.globals = dict(defaults.globals)
+        self.mev_key = encapsulation_key()
+        self.genesis = _hash("lnl-genesis", defaults.spec_version)
+        self.free[DEV_COLDKEYS["alice"]] = defaults.alice_free_rao
+        for name, addr in DEV_COLDKEYS.items():
+            if name != "alice":
+                self.free[addr] = defaults.dev_free_rao
+        for netuid in defaults.netuids_at_genesis:  # localnet ships with 0 (root) and 1
+            self._create_subnet(netuid, SUDO, SUDO, lock=0, at=0)
+
+    # -- chain clock --------------------------------------------------------------------
+    def block_hash(self, n: int) -> str | None:
+        if n < 0 or n > self.head:
+            return None
+        return self.genesis if n == 0 else _hash("lnl-block", n)
+
+    def header(self, n: int) -> dict:
+        return {"number": n, "parentHash": self.block_hash(n - 1) or "0x" + "00" * 32}
+
+    def produce_block(self) -> None:
+        self.head += 1
+        for sn in self.subnets.values():
+            self._block_step(sn)
+
+    # -- server ops: reads --------------------------------------------------------------
+    def op_info(self) -> dict:
+        return {
+            "head": self.head,
+            "finalized": self.head,
+            "spec_version": self.d.spec_version,
+            "genesis": self.genesis,
+        }
+
+    def op_block_hash(self, block: int | None = None) -> str | None:
+        return self.block_hash(self.head if block is None else int(block))
+
+    def op_header(self, block: int | None = None) -> dict:
+        return self.header(self.head if block is None else int(block))
+
+    def op_nonce(self, address: str) -> int:
+        return self.nonces.get(address, 0)
+
+    def op_mev_key(self) -> bytes:
+        return self.mev_key
+
+    def op_query(self, module: str, item: str, params: list | None = None) -> Any:
+        return self.read(module, item, list(params or []))
+
+    def op_query_map(self, module: str, item: str, params: list | None = None) -> list:
+        return self.read_map(module, item, list(params or []))
+
+    def op_runtime_call(self, api: str, method: str, params: list | None = None) -> Any:
+        p = list(params or [])
+        if (api, method) == ("SubnetInfoRuntimeApi", "get_metagraph"):
+            sn = self.subnets.get(int(p[0]))
+            return None if sn is None else self.metagraph(sn)
+        if (api, method) == ("SubnetRegistrationRuntimeApi", "get_network_registration_cost"):
+            return self.d.network_lock_cost_rao
+        raise Unsupported(f"runtime API {api}.{method}")
+
+    def op_constant(self, module: str, name: str) -> Any:
+        key = f"{module}.{name}"
+        if key not in self.d.constants:
+            raise Unsupported(f"constant {key}")
+        return self.d.constants[key]
+
+    def op_fee(self, module: str, function: str) -> int:
+        return int(self.d.fees.get(f"{module}.{function}", 0))
+
+    def op_find_extrinsic(self, ext_hash: str, block_hash: str) -> dict | None:
+        return self.results.get((block_hash, ext_hash))
+
+    def op_fund(self, address: str, rao: int) -> int:
+        """Dev convenience (lnl): credit an account."""
+        self.free[address] = self.free.get(address, 0) + int(rao)
+        return self.free[address]
+
+    def op_advance(self, n: int = 1) -> int:
+        for _ in range(int(n)):
+            self.produce_block()
+        return self.head
+
+    def stats(self) -> dict:
+        return {
+            "head": self.head,
+            "subnets": sorted(self.subnets),
+            "neurons": sum(len(s.neurons) for s in self.subnets.values()),
+        }
+
+    # -- server ops: writes -------------------------------------------------------------
+    def op_submit(
+        self, module: str, function: str, params: dict, signer: str, ext_hash: str | None = None
+    ) -> dict:
+        """Apply one extrinsic in its own new block (instant inclusion and finality)."""
+        self.produce_block()
+        return self._apply(module, function, dict(params or {}), signer, ext_hash)
+
+    def op_submit_shielded(
+        self, carrier_signer: str, inner: dict, inner_hash: str, carrier_hash: str | None = None
+    ) -> dict:
+        """MEV Shield: the carrier and its (already known) inner call land in one block.
+
+        Lite never decrypts: LiteSubstrate signed the inner extrinsic itself and sends the
+        recorded call (LITE_CHAIN_SPEC.md §5.3). The inner result is kept for find_extrinsic.
+        """
+        self.produce_block()
+        carrier = self._apply("MevShield", "submit_encrypted", {}, carrier_signer, carrier_hash)
+        self._apply(
+            inner["module"],
+            inner["function"],
+            dict(inner.get("params") or {}),
+            inner["signer"],
+            inner_hash,
+            nonce_already_used=False,
+        )
+        return carrier
+
+    def _apply(
+        self,
+        module: str,
+        function: str,
+        params: dict,
+        signer: str,
+        ext_hash: str | None,
+        nonce_already_used: bool = False,
+    ) -> dict:
+        block_hash = self.block_hash(self.head)
+        ext_hash = ext_hash or _hash("ext", self.head, module, function, signer)
+        if not nonce_already_used:
+            self.nonces[signer] = self.nonces.get(signer, 0) + 1
+        call = f"{module}.{function}"
+        fee = int(self.d.fees.get(call, 0))
+        fee = min(fee, self.free.get(signer, 0))  # hotkeys often hold nothing; charge what's there
+        self.free[signer] = self.free.get(signer, 0) - fee
+        events = [_event("Balances", "Withdraw", {"who": signer, "amount": fee})] if fee else []
+        try:
+            handler = getattr(self, f"_tx_{module}_{function}", None)
+            if handler is None:
+                raise Unsupported(f"call {call}")
+            events += handler(signer, **params) or []
+            ok, err, message = True, None, "Success"
+            events.append(_event("System", "ExtrinsicSuccess", {}))
+        except LiteError as e:
+            ok, err, message = False, e.name, str(e)
+            events.append(_event("System", "ExtrinsicFailed", {"dispatch_error": e.name}))
+        result = {
+            "success": ok,
+            "error_name": err,
+            "message": message,
+            "block": self.head,
+            "block_hash": block_hash,
+            "extrinsic_id": f"{self.head}-{EXTRINSIC_INDEX}",
+            "extrinsic_hash": ext_hash,
+            "fee_rao": fee,
+            "events": events,
+            "call": call,
+        }
+        self.results[(block_hash, ext_hash)] = result
+        return result
+
+    # -- transactions (each mirrors the named pallet function) ---------------------------
+    def _subnet(self, netuid: int, err: str = "SubnetNotExists") -> Subnet:
+        sn = self.subnets.get(int(netuid))
+        if sn is None:
+            raise LiteError(err)
+        return sn
+
+    def _tx_MevShield_submit_encrypted(self, signer: str, **_: Any) -> list:
+        return [_event("MevShield", "EncryptedSubmitted", {"who": signer})]
+
+    def _tx_SubtensorModule_register_network(
+        self, coldkey: str, hotkey: str, mechid: int = 1
+    ) -> list:
+        """subnets/subnet.rs do_register_network (subset that applies to Lite)."""
+        _ensure(self.owner_of.get(hotkey, coldkey) == coldkey, "NonAssociatedColdKey")
+        _ensure(int(mechid) == 1, "MechanismDoesNotExist")
+        lock = self.d.network_lock_cost_rao
+        _ensure(self.free.get(coldkey, 0) >= lock, "CannotAffordLockCost")
+        netuid = next(n for n in range(1, 1 << 16) if n not in self.subnets)
+        self.free[coldkey] -= lock
+        self._create_subnet(netuid, coldkey, hotkey, lock=lock, at=self.head)
+        return [
+            _event("SubtensorModule", "SubnetOwnerHotkeySet", [netuid, hotkey]),
+            _event("SubtensorModule", "NetworkAdded", [netuid, 1]),
+        ]
+
+    def _create_subnet(self, netuid: int, coldkey: str, hotkey: str, lock: int, at: int) -> Subnet:
+        params = dict(self.d.subnet)
+        symbol = self.d.token_symbols.get(netuid) or GREEK[(netuid - 1) % len(GREEK)]
+        sn = Subnet(
+            netuid=netuid,
+            owner_coldkey=coldkey,
+            owner_hotkey=hotkey,
+            registered_at=at,
+            name=f"lite-{netuid}",
+            symbol=symbol,
+            params=params,
+            locked=lock,
+            last_epoch=at,
+            tao_in=lock,
+            alpha_in=lock,
+        )
+        self.subnets[netuid] = sn
+        if netuid != 0:
+            self.owner_of.setdefault(hotkey, coldkey)
+            self._append_neuron(sn, hotkey, coldkey)  # the owner hotkey becomes uid 0
+        return sn
+
+    def _append_neuron(self, sn: Subnet, hotkey: str, coldkey: str) -> int:
+        """subnets/registration.rs register_neuron: append, or prune when full."""
+        if len(sn.neurons) < int(sn.params["MaxAllowedUids"]):
+            uid = len(sn.neurons)
+            sn.neurons.append(Neuron(uid, hotkey, coldkey, self.head, last_update=self.head))
+            return uid
+        immunity = int(sn.params["ImmunityPeriod"])
+        prunable = [
+            n
+            for n in sn.neurons
+            if self.head - n.registered_at >= immunity and n.hotkey != sn.owner_hotkey
+        ]
+        _ensure(bool(prunable), "NoNeuronIdAvailable")
+        victim = min(prunable, key=lambda n: (n.emission, n.registered_at, n.uid))
+        sn.weights.pop(victim.uid, None)
+        sn.neurons[victim.uid] = Neuron(victim.uid, hotkey, coldkey, self.head, self.head)
+        return victim.uid
+
+    def _tx_SubtensorModule_burned_register(self, coldkey: str, netuid: int, hotkey: str) -> list:
+        """subnets/registration.rs check_registration_inner + execute_registration."""
+        _ensure(int(netuid) != 0, "RegistrationNotPermittedOnRootSubnet")
+        sn = self._subnet(netuid)
+        _ensure(
+            bool(sn.params.get("NetworkRegistrationAllowed", True)), "SubNetRegistrationDisabled"
+        )
+        _ensure(sn.uid_of(hotkey) is None, "HotKeyAlreadyRegisteredInSubNet")
+        burn = int(sn.params["Burn"])
+        keep_alive = self.free.get(coldkey, 0) - self.d.existential_deposit_rao
+        _ensure(keep_alive >= burn, "NotEnoughBalanceToStake")
+        _ensure(self.owner_of.get(hotkey, coldkey) == coldkey, "NonAssociatedColdKey")
+        uid = self._append_neuron(sn, hotkey, coldkey)
+        self.owner_of.setdefault(hotkey, coldkey)
+        self.free[coldkey] -= burn
+        return [_event("SubtensorModule", "NeuronRegistered", [int(netuid), uid, hotkey])]
+
+    def _tx_SubtensorModule_serve_axon(
+        self,
+        hotkey: str,
+        netuid: int,
+        version: int,
+        ip: int,
+        port: int,
+        ip_type: int,
+        protocol: int,
+        placeholder1: int = 0,
+        placeholder2: int = 0,
+    ) -> list:
+        """subnets/serving.rs do_serve_axon -> validate_serve_axon (exact order)."""
+        sn = self._subnet(netuid)
+        uid = sn.uid_of(hotkey)
+        _ensure(uid is not None, "HotKeyNotRegisteredInNetwork")
+        _ensure(int(ip_type) in (4, 6), "InvalidIpType")
+        _ensure(is_valid_ip_address(int(ip_type), int(ip), allow_zero=True), "InvalidIpAddress")
+        prev = sn.neurons[uid].axon
+        rate = int(sn.params["ServingRateLimit"])
+        last = int(prev["block"])
+        _ensure(rate == 0 or last == 0 or self.head - last >= rate, "ServingRateLimitExceeded")
+        _ensure(int(port) != 0, "InvalidPort")
+        sn.neurons[uid].axon = {
+            "block": self.head,
+            "version": int(version),
+            "ip": int(ip),
+            "port": int(port),
+            "ip_type": int(ip_type),
+            "protocol": int(protocol),
+            "placeholder1": int(placeholder1),
+            "placeholder2": int(placeholder2),
+        }
+        return [_event("SubtensorModule", "AxonServed", [int(netuid), hotkey])]
+
+    def _tx_SubtensorModule_set_mechanism_weights(
+        self, hotkey: str, netuid: int, mecid: int, dests: list, weights: list, version_key: int
+    ) -> list:
+        """subnets/weights.rs internal_set_weights (exact order, Yuma mechanism)."""
+        netuid = int(netuid)
+        uids, values = [int(u) for u in dests], [int(w) for w in weights]
+        _ensure(netuid != 0, "CanNotSetRootNetworkWeights")
+        _ensure(len(uids) == len(values), "WeightVecNotEqualSize")
+        sn = self._subnet(netuid, "MechanismDoesNotExist")
+        _ensure(
+            int(mecid) < int(sn.params.get("MechanismCountCurrent", 1)), "MechanismDoesNotExist"
+        )
+        _ensure(len(uids) <= len(sn.neurons), "UidsLengthExceedUidsInSubNet")
+        uid = sn.uid_of(hotkey)
+        _ensure(uid is not None, "HotKeyNotRegisteredInSubNet")
+        owner = uid == sn.owner_uid
+        _ensure(
+            owner or sn.neurons[uid].alpha_stake >= int(self.globals.get("StakeThreshold") or 0),
+            "NotEnoughStakeToSetWeights",
+        )
+        key = int(sn.params.get("WeightsVersionKey") or 0)
+        _ensure(key == 0 or int(version_key) >= key, "IncorrectWeightVersionKey")
+        if not sn.params.get("CommitRevealWeightsEnabled"):
+            last = sn.neurons[uid].last_update
+            limit = int(sn.params["WeightsSetRateLimit"])
+            _ensure(last == 0 or self.head - last >= limit, "SettingWeightsTooFast")
+        self_weight = len(values) == 1 and bool(uids) and uids[0] == uid
+        _ensure(self_weight or owner or sn.neurons[uid].validator_permit, "NeuronNoValidatorPermit")
+        _ensure(len(set(uids)) == len(uids), "DuplicateUids")
+        _ensure(all(0 <= u < len(sn.neurons) for u in uids), "UidVecContainInvalidOne")
+        min_len = min(len(sn.neurons), int(sn.params["MinAllowedWeights"]))
+        _ensure(self_weight or len(values) >= min_len, "WeightVecLengthIsLow")
+        upscaled = max_upscale(values)
+        limit_w = int(sn.params["MaxWeightsLimit"])
+        _ensure(
+            self_weight or limit_w == U16_MAX or max_limited(upscaled, limit_w), "MaxWeightExceeded"
+        )
+        sn.weights[uid] = list(zip(uids, upscaled, strict=True))
+        sn.neurons[uid].last_update = self.head
+        return [_event("SubtensorModule", "WeightsSet", [netuid, uid])]
+
+    def _tx_SubtensorModule_start_call(self, coldkey: str, netuid: int) -> list:
+        """subnets/subnet.rs do_start_call (exact order)."""
+        sn = self._subnet(netuid)
+        _ensure(coldkey == sn.owner_coldkey, "NotSubnetOwner")
+        _ensure(sn.first_emission is None, "FirstEmissionBlockNumberAlreadySet")
+        delay = int(self.d.constants.get("SubtensorModule.InitialStartCallDelay") or 0)
+        _ensure(self.head >= sn.registered_at + delay, "StartCallNotReady")
+        sn.first_emission = self.head + 1
+        sn.subtoken_enabled = True
+        return [
+            _event("SubtensorModule", "FirstEmissionBlockNumberSet", [int(netuid), self.head + 1])
+        ]
+
+    def _tx_AdminUtils_sudo_set_commit_reveal_weights_enabled(
+        self, signer: str, netuid: int, enabled: bool
+    ) -> list:
+        """admin-utils sudo_set_commit_reveal_weights_enabled: owner or root, window, exists."""
+        sn = self.subnets.get(int(netuid))
+        if sn is not None and signer not in (sn.owner_coldkey, SUDO):
+            raise LiteError("NotSubnetOwner")
+        if sn is not None:
+            self._ensure_admin_window_open(sn)
+        _ensure(sn is not None, "SubnetDoesNotExist")
+        if enabled:
+            raise Unsupported("commit-reveal weights (drand timelock)")
+        sn.params["CommitRevealWeightsEnabled"] = False
+        return [_event("SubtensorModule", "CommitRevealEnabled", [int(netuid), bool(enabled)])]
+
+    def _ensure_admin_window_open(self, sn: Subnet) -> None:
+        """utils/misc.rs is_in_admin_freeze_window: remaining blocks < AdminFreezeWindow."""
+        tempo = int(sn.params["Tempo"])
+        if tempo == 0:
+            return
+        remaining = max(0, sn.last_epoch + tempo - self.head)
+        _ensure(
+            remaining >= int(self.globals.get("AdminFreezeWindow") or 0),
+            "AdminActionProhibitedDuringWeightsWindow",
+        )
+
+    # -- emissions: APPROXIMATE (LITE_CHAIN_SPEC.md §7) ----------------------------------
+    def _block_step(self, sn: Subnet) -> None:
+        if sn.netuid == 0 or sn.first_emission is None or self.head < sn.first_emission:
+            return
+        sn.pending_alpha += self.d.alpha_emission_per_block_rao
+        if self.head - sn.last_epoch >= int(sn.params["Tempo"]):
+            self._epoch(sn)
+
+    def _epoch(self, sn: Subnet) -> None:
+        """APPROXIMATE, not Yuma: 18% owner, 41% miners by stake-weighted weights, 41%
+        validators pro rata stake (equal shares when no one has stake). No consensus
+        clipping, bonds or EMA. Permits: owner + top MaxAllowedValidators by stake > 0."""
+        pool, sn.pending_alpha, sn.last_epoch = sn.pending_alpha, 0, self.head
+        k = int(sn.params["MaxAllowedValidators"])
+        ranked = sorted(
+            (n for n in sn.neurons if n.alpha_stake > 0), key=lambda n: (-n.alpha_stake, n.uid)
+        )[:k]
+        permitted = {n.uid for n in ranked}
+        if sn.owner_uid is not None:
+            permitted.add(sn.owner_uid)
+        for n in sn.neurons:
+            n.validator_permit = n.uid in permitted
+            n.emission = 0
+        voters = [u for u in permitted if sn.weights.get(u)]
+        stake = {u: sn.neurons[u].alpha_stake for u in voters}
+        total_stake = sum(stake.values())
+        share = {u: (stake[u] / total_stake if total_stake else 1 / len(voters)) for u in voters}
+        incentive = [0.0] * len(sn.neurons)
+        for u in voters:
+            row = sn.weights[u]
+            row_sum = sum(w for _, w in row) or 1
+            for dst, w in row:
+                if dst < len(incentive):
+                    incentive[dst] += share[u] * w / row_sum
+        inc_sum = sum(incentive)
+        owner_cut, miner_pool, val_pool = pool * 18 // 100, pool * 41 // 100, pool * 41 // 100
+        if sn.owner_uid is not None:
+            self._credit(sn, sn.owner_uid, owner_cut)
+        for n in sn.neurons:
+            frac = incentive[n.uid] / inc_sum if inc_sum else 0.0
+            n.incentive = round(frac * U16_MAX)
+            if frac:
+                self._credit(sn, n.uid, int(miner_pool * frac))
+        for u in voters:
+            sn.neurons[u].dividends = round(share[u] * U16_MAX)
+            self._credit(sn, u, int(val_pool * share[u]))
+
+    def _credit(self, sn: Subnet, uid: int, alpha: int) -> None:
+        sn.neurons[uid].alpha_stake += alpha
+        sn.neurons[uid].emission += alpha
+
+    # -- storage reads --------------------------------------------------------------------
+    PARAM_ITEMS = frozenset(
+        {
+            "Burn",
+            "CollateralLockShare",
+            "CommitRevealWeightsEnabled",
+            "MaxWeightsLimit",
+            "MechanismCountCurrent",
+            "MinAllowedWeights",
+            "SubnetEpochConsensus",
+            "WeightsSetRateLimit",
+            "Tempo",
+            "ImmunityPeriod",
+            "ActivityCutoff",
+            "ServingRateLimit",
+            "MaxAllowedUids",
+            "MaxAllowedValidators",
+            "NetworkRegistrationAllowed",
+            "MinBurn",
+            "MaxBurn",
+            "Kappa",
+            "Rho",
+            "BondsMovingAverage",
+            "AdjustmentInterval",
+            "TargetRegistrationsPerInterval",
+            "WeightsVersionKey",
+            "Difficulty",
+        }
+    )
+
+    def read(self, module: str, item: str, p: list) -> Any:
+        if module == "SubtensorModule":
+            if item in self.globals and not p:
+                return self.globals[item]
+            if item == "TotalNetworks":
+                return len(self.subnets)
+            if item == "Owner":
+                return self.owner_of.get(p[0])
+            sn = self.subnets.get(int(p[0])) if p else None
+            if item == "NetworksAdded":
+                return sn is not None
+            if sn is None:
+                return self._missing(item)
+            if item in self.PARAM_ITEMS:
+                return sn.params.get(item)
+            simple = {
+                "SubnetworkN": len(sn.neurons),
+                "SubnetLocked": sn.locked,
+                "NetworkRegisteredAt": sn.registered_at,
+                "SubnetOwner": sn.owner_coldkey,
+                "SubnetOwnerHotkey": sn.owner_hotkey,
+                "FirstEmissionBlockNumber": sn.first_emission,
+                "SubtokenEnabled": sn.subtoken_enabled,
+                "TokenSymbol": sn.symbol,
+                "LastUpdate": [n.last_update for n in sn.neurons],
+                "ValidatorPermit": [n.validator_permit for n in sn.neurons],
+            }
+            if item in simple:
+                return simple[item]
+            if item == "Uids":
+                return sn.uid_of(p[1])
+            if item == "Keys":
+                uid = int(p[1])
+                return sn.neurons[uid].hotkey if uid < len(sn.neurons) else None
+            if item == "Axons":
+                uid = sn.uid_of(p[1])
+                return (
+                    None if uid is None or not sn.neurons[uid].axon["ip"] else sn.neurons[uid].axon
+                )
+            if item == "Weights":
+                return [list(x) for x in sn.weights.get(int(p[1]), [])]
+        if module == "System" and item == "Account":
+            return {
+                "nonce": self.nonces.get(p[0], 0),
+                "consumers": 0,
+                "providers": 1,
+                "sufficients": 0,
+                "data": {"free": self.free.get(p[0], 0), "reserved": 0, "frozen": 0, "flags": 0},
+            }
+        raise Unsupported(f"storage item {module}.{item}")
+
+    def _missing(self, item: str) -> Any:
+        """A per-subnet item queried for a subnet that doesn't exist: the storage default."""
+        if item in {"LastUpdate", "ValidatorPermit", "Weights"}:
+            return []
+        if item in {"SubnetworkN", "SubnetLocked", "NetworkRegisteredAt", "Burn"}:
+            return 0
+        return None
+
+    def read_map(self, module: str, item: str, p: list) -> list:
+        if (module, item) == ("SubtensorModule", "TokenSymbol"):
+            return [[n, s.symbol] for n, s in sorted(self.subnets.items())]
+        if (module, item) == ("SubtensorModule", "NetworksAdded"):
+            return [[n, True] for n in sorted(self.subnets)]
+        if module == "Commitments" and item in {"CommitmentOf", "RevealedCommitments"}:
+            return []  # v1: no commitments
+        if (module, item) == ("SubtensorModule", "Uids") and p:
+            sn = self.subnets.get(int(p[0]))
+            return [] if sn is None else [[n.hotkey, n.uid] for n in sn.neurons]
+        raise Unsupported(f"storage map {module}.{item}")
+
+    # -- metagraph (computed from state, keyed exactly like the runtime's) ----------------
+    def metagraph(self, sn: Subnet) -> dict:
+        ns = sn.neurons
+        p = sn.params
+        mg: dict[str, Any] = {
+            "netuid": sn.netuid,
+            "name": list(sn.name.encode()),
+            "symbol": list(sn.symbol.encode()),
+            "network_registered_at": sn.registered_at,
+            "owner_hotkey": sn.owner_hotkey,
+            "owner_coldkey": sn.owner_coldkey,
+            "block": self.head,
+            "tempo": int(p["Tempo"]),
+            "last_step": sn.last_epoch,
+            "blocks_since_last_step": self.head - sn.last_epoch,
+            "subnet_emission": 0,
+            "alpha_in": sn.alpha_in,
+            "alpha_out": 0,
+            "tao_in": sn.tao_in,
+            "alpha_out_emission": 0,
+            "alpha_in_emission": 0,
+            "tao_in_emission": 0,
+            "pending_alpha_emission": sn.pending_alpha,
+            "pending_root_emission": 0,
+            "subnet_volume": 0,
+            "moving_price": {"bits": 0},
+            "rho": p.get("Rho"),
+            "kappa": p.get("Kappa"),
+            "min_allowed_weights": p.get("MinAllowedWeights"),
+            "max_weights_limit": p.get("MaxWeightsLimit"),
+            "weights_version": p.get("WeightsVersionKey"),
+            "weights_rate_limit": p.get("WeightsSetRateLimit"),
+            "activity_cutoff": p.get("ActivityCutoff"),
+            "max_validators": p.get("MaxAllowedValidators"),
+            "num_uids": len(ns),
+            "max_uids": p.get("MaxAllowedUids"),
+            "burn": p.get("Burn"),
+            "difficulty": p.get("Difficulty"),
+            "registration_allowed": p.get("NetworkRegistrationAllowed"),
+            "pow_registration_allowed": False,
+            "immunity_period": p.get("ImmunityPeriod"),
+            "min_burn": p.get("MinBurn"),
+            "max_burn": p.get("MaxBurn"),
+            "adjustment_interval": p.get("AdjustmentInterval"),
+            "target_regs_per_interval": p.get("TargetRegistrationsPerInterval"),
+            "serving_rate_limit": p.get("ServingRateLimit"),
+            "commit_reveal_weights_enabled": bool(p.get("CommitRevealWeightsEnabled")),
+            "bonds_moving_avg": p.get("BondsMovingAverage"),
+            "hotkeys": [n.hotkey for n in ns],
+            "coldkeys": [n.coldkey for n in ns],
+            "identities": [None for _ in ns],
+            "axons": [n.axon for n in ns],
+            "active": [True for _ in ns],
+            "validator_permit": [n.validator_permit for n in ns],
+            "pruning_score": [n.incentive for n in ns],
+            "last_update": [n.last_update for n in ns],
+            "emission": [n.emission for n in ns],
+            "dividends": [n.dividends for n in ns],
+            "incentives": [n.incentive for n in ns],
+            "consensus": [n.incentive for n in ns],
+            "trust": [n.incentive for n in ns],
+            "rank": [n.incentive for n in ns],
+            "block_at_registration": [n.registered_at for n in ns],
+            "alpha_stake": [n.alpha_stake for n in ns],
+            "tao_stake": [0 for _ in ns],
+            "total_stake": [n.alpha_stake for n in ns],
+            "tao_dividends_per_hotkey": [[n.hotkey, 0] for n in ns],
+            "alpha_dividends_per_hotkey": [[n.hotkey, 0] for n in ns],
+            "collateral_locked": [0 for _ in ns],
+            "collateral_min": [0 for _ in ns],
+            "collateral_earned": [0 for _ in ns],
+            "identity": None,
+        }
+        # Subnet-level fields Lite doesn't model (difficulty bounds, liquid alpha, ...) take
+        # the captured runtime's value; order follows the runtime's own key order.
+        keys = self.d.metagraph_keys or tuple(mg)
+        sample = self.d.metagraph_sample
+        out = {k: mg[k] if k in mg else sample.get(k) for k in keys}
+        out.update({k: v for k, v in mg.items() if k not in out})
+        return out
+
+
+# -- pure helpers (mirroring the pallet's, tested directly) ---------------------------------
+def is_valid_ip_address(ip_type: int, addr: int, allow_zero: bool) -> bool:
+    """subnets/serving.rs is_valid_ip_address (exact): rejects 0 (unless allowed), IPv4
+    >= u32::MAX and 127.0.0.1, IPv6 all-ones and ::1."""
+    if not allow_zero and addr == 0:
+        return False
+    if ip_type == 4 and (addr >= 0xFFFFFFFF or addr == 0x7F000001):
+        return False
+    return not (ip_type == 6 and addr in ((1 << 128) - 1, 1))
+
+
+def max_upscale(values: list[int]) -> list[int]:
+    """vec_u16_max_upscale_to_u16: scale so the largest weight is 65535."""
+    top = max(values, default=0)
+    if top == 0:
+        return list(values)
+    return [int(v * U16_MAX // top) for v in values]
+
+
+def max_limited(upscaled: list[int], limit: int) -> bool:
+    """check_vec_max_limited: the largest normalised weight is within MaxWeightsLimit."""
+    total = sum(upscaled)
+    if total == 0:
+        return True
+    return max(upscaled) * U16_MAX // total <= limit
+
+
+def ip_to_str(ip_type: int, ip: int) -> str:
+    return str(ipaddress.IPv4Address(ip) if ip_type == 4 else ipaddress.IPv6Address(ip))

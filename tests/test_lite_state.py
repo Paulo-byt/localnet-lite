@@ -1,0 +1,428 @@
+"""Lite chain rules (lite/state.py): no SDK, no network; runs on every OS.
+
+Each transaction is tested on its success path and on every error in the pallet's order.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from localnet_lite.lite.defaults import LITE_OVERRIDES, RAO, load_defaults
+from localnet_lite.lite.state import (
+    DEV_COLDKEYS,
+    SUDO,
+    U16_MAX,
+    Chain,
+    LiteError,
+    Unsupported,
+    is_valid_ip_address,
+    max_limited,
+    max_upscale,
+)
+
+A, B, C, D = (DEV_COLDKEYS[n] for n in ("alice", "bob", "charlie", "dave"))
+HOT_C, HOT_B, HOT_D = "hot-charlie", "hot-bob", "hot-dave"
+LOOP2 = 0x7F000002  # 127.0.0.2
+
+
+@pytest.fixture
+def chain() -> Chain:
+    return Chain(load_defaults())
+
+
+def submit(ch: Chain, module: str, fn: str, signer: str, **params) -> dict:
+    return ch.op_submit(module, fn, params, signer)
+
+
+def new_subnet(ch: Chain, owner=C, hot=HOT_C) -> int:
+    r = submit(ch, "SubtensorModule", "register_network", owner, hotkey=hot)
+    assert r["success"], r
+    return next(e["attributes"][0] for e in r["events"] if e["event_id"] == "NetworkAdded")
+
+
+def register(ch: Chain, netuid: int, cold=B, hot=HOT_B) -> dict:
+    return submit(ch, "SubtensorModule", "burned_register", cold, netuid=netuid, hotkey=hot)
+
+
+def serve(ch: Chain, netuid: int, hot=HOT_B, ip=LOOP2, port=8091, ip_type=4) -> dict:
+    return submit(
+        ch,
+        "SubtensorModule",
+        "serve_axon",
+        hot,
+        netuid=netuid,
+        version=1,
+        ip=ip,
+        port=port,
+        ip_type=ip_type,
+        protocol=4,
+    )
+
+
+def weights(ch: Chain, netuid: int, hot, dests, ws, mecid=0, version_key=0) -> dict:
+    return submit(
+        ch,
+        "SubtensorModule",
+        "set_mechanism_weights",
+        hot,
+        netuid=netuid,
+        mecid=mecid,
+        dests=dests,
+        weights=ws,
+        version_key=version_key,
+    )
+
+
+def err(r: dict) -> str | None:
+    return None if r["success"] else r["error_name"]
+
+
+# --- genesis and defaults -------------------------------------------------------------
+
+
+def test_genesis_matches_capture(chain) -> None:
+    d = load_defaults()
+    assert sorted(chain.subnets) == list(d.netuids_at_genesis) == [0, 1]
+    assert chain.free[A] == d.alice_free_rao == 1_000_000 * RAO  # localnet's Alice
+    for name, addr in DEV_COLDKEYS.items():
+        if name != "alice":
+            assert chain.free[addr] == LITE_OVERRIDES["dev_account_free_rao"][0]
+    assert d.block_time == 0.25 and d.spec_version == 497
+
+
+def test_overrides_applied(chain) -> None:
+    assert load_defaults().subnet["CommitRevealWeightsEnabled"] is False
+    assert chain.globals["AdminFreezeWindow"] == 0
+    assert "TotalNetworks" not in chain.globals  # state, not a default
+
+
+# --- clock, hashes, instant finality --------------------------------------------------
+
+
+def test_each_extrinsic_gets_its_own_finalized_block(chain) -> None:
+    h0 = chain.head
+    r = new_subnet(chain)
+    assert chain.head == h0 + 1 and r == 2
+    info = chain.op_info()
+    assert info["finalized"] == info["head"]
+    assert chain.block_hash(chain.head + 1) is None  # future blocks don't exist yet
+    assert chain.block_hash(0) == chain.genesis and chain.block_hash(1) != chain.genesis
+
+
+def test_nonce_and_extrinsic_lookup(chain) -> None:
+    r = submit(chain, "SubtensorModule", "register_network", C, hotkey=HOT_C)
+    assert chain.op_nonce(C) == 1
+    assert r["extrinsic_id"] == f"{r['block']}-2"
+    assert chain.op_find_extrinsic(r["extrinsic_hash"], r["block_hash"]) == r
+    assert chain.op_find_extrinsic(r["extrinsic_hash"], "0xother") is None
+
+
+# --- register_network -------------------------------------------------------------------
+
+
+def test_register_network_owner_is_uid0_and_lock_charged(chain) -> None:
+    before = chain.free[C]
+    netuid = new_subnet(chain)
+    sn = chain.subnets[netuid]
+    assert sn.neurons[0].hotkey == HOT_C and sn.owner_uid == 0
+    lock = load_defaults().network_lock_cost_rao
+    fee = load_defaults().fees["SubtensorModule.register_network"]
+    assert before - chain.free[C] == lock + fee
+    assert chain.read("SubtensorModule", "SubnetLocked", [netuid]) == lock
+
+
+def test_register_network_errors(chain) -> None:
+    chain.free[D] = 10
+    assert (
+        err(submit(chain, "SubtensorModule", "register_network", D, hotkey=HOT_D))
+        == "CannotAffordLockCost"
+    )
+    new_subnet(chain)  # HOT_C now belongs to C
+    chain.free[D] = 10_000 * RAO
+    r = submit(chain, "SubtensorModule", "register_network", D, hotkey=HOT_C)
+    assert err(r) == "NonAssociatedColdKey"
+    r = submit(chain, "SubtensorModule", "register_network", D, hotkey=HOT_D, mechid=2)
+    assert err(r) == "MechanismDoesNotExist"
+
+
+# --- burned_register (registration.rs check_registration_inner order) ----------------------
+
+
+def test_burned_register_appends_and_burns(chain) -> None:
+    n = new_subnet(chain)
+    before = chain.free[B]
+    r = register(chain, n)
+    assert r["success"] and chain.subnets[n].uid_of(HOT_B) == 1
+    assert before - chain.free[B] == chain.subnets[n].params["Burn"]
+    # the chain sets LastUpdate at registration (captured: rate limit counts from here)
+    assert chain.read("SubtensorModule", "LastUpdate", [n])[1] == chain.head
+
+
+def test_burned_register_error_order(chain) -> None:
+    n = new_subnet(chain)
+    assert err(register(chain, 0)) == "RegistrationNotPermittedOnRootSubnet"
+    assert err(register(chain, 99)) == "SubnetNotExists"
+    chain.subnets[n].params["NetworkRegistrationAllowed"] = False
+    assert err(register(chain, n)) == "SubNetRegistrationDisabled"
+    chain.subnets[n].params["NetworkRegistrationAllowed"] = True
+    assert register(chain, n)["success"]
+    assert err(register(chain, n)) == "HotKeyAlreadyRegisteredInSubNet"
+    chain.free[D] = chain.subnets[n].params["Burn"]  # keep-alive: free - ED must cover it
+    assert err(register(chain, n, cold=D, hot=HOT_D)) == "NotEnoughBalanceToStake"
+    chain.free[D] = 100 * RAO
+    assert err(register(chain, n, cold=D, hot=HOT_B + "x")) is None
+    assert err(register(chain, 1, cold=D, hot=HOT_B)) == "NonAssociatedColdKey"
+
+
+def test_full_subnet_prunes_lowest_emission_non_immune(chain) -> None:
+    n = new_subnet(chain)
+    sn = chain.subnets[n]
+    sn.params["MaxAllowedUids"] = 2
+    assert register(chain, n)["success"]
+    assert err(register(chain, n, cold=D, hot=HOT_D)) == "NoNeuronIdAvailable"  # all immune
+    sn.params["ImmunityPeriod"] = 0
+    assert register(chain, n, cold=D, hot=HOT_D)["success"]
+    assert sn.uid_of(HOT_D) == 1 and sn.uid_of(HOT_B) is None  # owner (uid 0) never pruned
+
+
+# --- serve_axon (serving.rs validate_serve_axon order) ------------------------------------
+
+
+def test_serve_axon_and_rate_limit(chain) -> None:
+    n = new_subnet(chain)
+    register(chain, n)
+    assert serve(chain, n)["success"]
+    axon = chain.read("SubtensorModule", "Axons", [n, HOT_B])
+    assert axon["ip"] == LOOP2 and axon["port"] == 8091 and axon["block"] == chain.head
+    assert err(serve(chain, n)) == "ServingRateLimitExceeded"
+    chain.op_advance(chain.subnets[n].params["ServingRateLimit"])
+    assert serve(chain, n, port=9000)["success"]
+
+
+def test_serve_axon_error_order(chain) -> None:
+    n = new_subnet(chain)
+    assert err(serve(chain, 99)) == "SubnetNotExists"
+    assert err(serve(chain, n)) == "HotKeyNotRegisteredInNetwork"
+    register(chain, n)
+    assert err(serve(chain, n, ip_type=5)) == "InvalidIpType"
+    assert err(serve(chain, n, ip=0x7F000001)) == "InvalidIpAddress"  # exactly 127.0.0.1
+    assert err(serve(chain, n, port=0)) == "InvalidPort"
+
+
+@pytest.mark.parametrize(
+    ("ip_type", "addr", "allow_zero", "ok"),
+    [
+        (4, 0x7F000001, True, False),
+        (4, 0x7F000002, True, True),
+        (4, 0, True, True),
+        (4, 0, False, False),
+        (4, 0xFFFFFFFF, True, False),
+        (6, 1, True, False),
+        (6, (1 << 128) - 1, True, False),
+        (6, 2, True, True),
+    ],
+)
+def test_is_valid_ip_address(ip_type, addr, allow_zero, ok) -> None:
+    assert is_valid_ip_address(ip_type, addr, allow_zero) is ok
+
+
+# --- set_mechanism_weights (weights.rs internal_set_weights order) -------------------------
+
+
+def _subnet_with_miner(chain) -> int:
+    n = new_subnet(chain)
+    register(chain, n)
+    return n
+
+
+def test_owner_sets_weights_after_rate_limit(chain) -> None:
+    n = _subnet_with_miner(chain)
+    assert err(weights(chain, n, HOT_C, [1], [1])) == "SettingWeightsTooFast"
+    chain.op_advance(chain.subnets[n].params["WeightsSetRateLimit"])
+    r = weights(chain, n, HOT_C, [0, 1], [1, 3])
+    assert r["success"]
+    assert chain.read("SubtensorModule", "Weights", [n, 0]) == [[0, 21845], [1, U16_MAX]]
+
+
+def test_set_weights_error_order(chain) -> None:
+    n = _subnet_with_miner(chain)
+    chain.op_advance(200)
+    assert err(weights(chain, 0, HOT_C, [0], [1])) == "CanNotSetRootNetworkWeights"
+    assert err(weights(chain, n, HOT_C, [0, 1], [1])) == "WeightVecNotEqualSize"
+    assert err(weights(chain, n, HOT_C, [0], [1], mecid=1)) == "MechanismDoesNotExist"
+    assert err(weights(chain, n, HOT_C, [0, 1, 2], [1, 1, 1])) == "UidsLengthExceedUidsInSubNet"
+    assert err(weights(chain, n, HOT_D, [0], [1])) == "HotKeyNotRegisteredInSubNet"
+    chain.subnets[n].params["WeightsVersionKey"] = 5
+    assert err(weights(chain, n, HOT_C, [1], [1], version_key=4)) == "IncorrectWeightVersionKey"
+    chain.subnets[n].params["WeightsVersionKey"] = 0
+    # a non-owner without a permit (captured: NeuronNoValidatorPermit on localnet)
+    assert err(weights(chain, n, HOT_B, [0], [1])) == "NeuronNoValidatorPermit"
+    assert weights(chain, n, HOT_B, [1], [1])["success"]  # self-weight passes
+    assert err(weights(chain, n, HOT_C, [1, 1], [1, 1])) == "DuplicateUids"
+    assert err(weights(chain, n, HOT_C, [7], [1])) == "UidVecContainInvalidOne"
+    chain.subnets[n].params["MinAllowedWeights"] = 2
+    assert err(weights(chain, n, HOT_C, [1], [1])) == "WeightVecLengthIsLow"
+    chain.subnets[n].params["MinAllowedWeights"] = 1
+    chain.subnets[n].params["MaxWeightsLimit"] = 30000
+    assert err(weights(chain, n, HOT_C, [1], [1])) == "MaxWeightExceeded"
+
+
+def test_weights_need_stake_threshold_for_non_owner(chain) -> None:
+    n = _subnet_with_miner(chain)
+    chain.op_advance(200)
+    chain.globals["StakeThreshold"] = 1
+    assert err(weights(chain, n, HOT_B, [0], [1])) == "NotEnoughStakeToSetWeights"
+    assert weights(chain, n, HOT_C, [1], [1])["success"]  # the owner is exempt
+
+
+def test_upscale_and_max_limit_helpers() -> None:
+    assert max_upscale([1, 2, 4]) == [16383, 32767, 65535]
+    assert max_upscale([0, 0]) == [0, 0]
+    assert max_limited([U16_MAX, U16_MAX], 32768)
+    assert not max_limited([U16_MAX, 1], 32768)
+
+
+# --- start_call, commit-reveal toggle, emissions ------------------------------------------
+
+
+def test_start_call_order_and_effect(chain) -> None:
+    n = new_subnet(chain)
+    assert err(submit(chain, "SubtensorModule", "start_call", C, netuid=99)) == "SubnetNotExists"
+    assert err(submit(chain, "SubtensorModule", "start_call", D, netuid=n)) == "NotSubnetOwner"
+    r = submit(chain, "SubtensorModule", "start_call", C, netuid=n)
+    assert r["success"]
+    assert chain.read("SubtensorModule", "FirstEmissionBlockNumber", [n]) == chain.head + 1
+    assert chain.read("SubtensorModule", "SubtokenEnabled", [n]) is True
+    r = submit(chain, "SubtensorModule", "start_call", C, netuid=n)
+    assert err(r) == "FirstEmissionBlockNumberAlreadySet"
+
+
+def test_commit_reveal_toggle(chain) -> None:
+    n = new_subnet(chain)
+    call = ("AdminUtils", "sudo_set_commit_reveal_weights_enabled")
+    assert err(submit(chain, *call, D, netuid=n, enabled=False)) == "NotSubnetOwner"
+    assert submit(chain, *call, C, netuid=n, enabled=False)["success"]
+    assert submit(chain, *call, SUDO, netuid=n, enabled=False)["success"]  # root may too
+    assert err(submit(chain, *call, C, netuid=99, enabled=False)) == "SubnetDoesNotExist"
+    assert err(submit(chain, *call, C, netuid=n, enabled=True)) == "LiteUnsupported"
+    chain.globals["AdminFreezeWindow"] = 10  # the localnet default: blocked except at epochs
+    r = submit(chain, *call, C, netuid=n, enabled=False)
+    assert err(r) == "AdminActionProhibitedDuringWeightsWindow"
+
+
+def test_no_emissions_before_start_call(chain) -> None:
+    n = _subnet_with_miner(chain)
+    chain.op_advance(50)
+    assert all(x.emission == 0 and x.alpha_stake == 0 for x in chain.subnets[n].neurons)
+
+
+def test_approximate_emissions_flow_to_owner_and_weighted_miner(chain) -> None:
+    n = _subnet_with_miner(chain)
+    submit(chain, "SubtensorModule", "start_call", C, netuid=n)
+    chain.op_advance(chain.subnets[n].params["WeightsSetRateLimit"])
+    assert weights(chain, n, HOT_C, [1], [1])["success"]
+    chain.op_advance(2 * chain.subnets[n].params["Tempo"] + 1)
+    owner, miner = chain.subnets[n].neurons
+    assert owner.validator_permit and owner.emission > 0 and owner.dividends == U16_MAX
+    assert miner.incentive == U16_MAX and miner.emission > 0
+    # APPROXIMATE split per epoch: 18 % owner + 41 % validators to the owner, 41 % miner
+    assert abs(owner.emission / miner.emission - 59 / 41) < 0.01
+
+
+# --- reads, maps, runtime APIs, metagraph -------------------------------------------------
+
+
+TRACED_READS = [
+    "Burn",
+    "CollateralLockShare",
+    "CommitRevealWeightsEnabled",
+    "LastUpdate",
+    "MaxWeightsLimit",
+    "MechanismCountCurrent",
+    "MinAllowedWeights",
+    "SubnetEpochConsensus",
+    "SubnetworkN",
+    "WeightsSetRateLimit",
+    "SubnetLocked",
+]
+
+
+@pytest.mark.parametrize("item", TRACED_READS)
+def test_traced_reads(chain, item) -> None:
+    n = _subnet_with_miner(chain)
+    assert chain.op_query("SubtensorModule", item, [n]) is not None
+
+
+def test_read_values_match_capture(chain) -> None:
+    n = new_subnet(chain)
+    cap = load_defaults().subnet
+    for item in ("Tempo", "ImmunityPeriod", "MaxAllowedUids", "WeightsSetRateLimit"):
+        assert chain.read("SubtensorModule", item, [n]) == cap[item]
+    assert chain.read("SubtensorModule", "SubnetEpochConsensus", [n]) == "Yuma"  # Q3
+
+
+def test_maps(chain) -> None:
+    n = _subnet_with_miner(chain)
+    symbols = dict(chain.op_query_map("SubtensorModule", "TokenSymbol"))
+    tau, alpha, beta = (
+        "\N{GREEK CAPITAL LETTER TAU}",
+        "\N{GREEK SMALL LETTER ALPHA}",
+        "\N{GREEK SMALL LETTER BETA}",
+    )
+    assert symbols[0] == tau and symbols[1] == alpha and symbols[n] == beta
+    assert chain.op_query_map("Commitments", "CommitmentOf", [n]) == []
+    assert chain.op_query_map("Commitments", "RevealedCommitments", [n]) == []
+
+
+def test_runtime_calls(chain) -> None:
+    lock = chain.op_runtime_call("SubnetRegistrationRuntimeApi", "get_network_registration_cost")
+    assert lock == load_defaults().network_lock_cost_rao
+    assert chain.op_runtime_call("SubnetInfoRuntimeApi", "get_metagraph", [99]) is None
+
+
+def test_metagraph_has_exactly_the_runtime_keys(chain) -> None:
+    n = _subnet_with_miner(chain)
+    serve(chain, n)
+    mg = chain.op_runtime_call("SubnetInfoRuntimeApi", "get_metagraph", [n])
+    captured = set(load_defaults().metagraph_keys)
+    assert captured, "capture has no get_metagraph sample"
+    assert list(mg) == list(load_defaults().metagraph_keys)  # same keys, same order
+    assert mg["max_difficulty"] == load_defaults().metagraph_sample["max_difficulty"]
+    assert mg["hotkeys"] == [HOT_C, HOT_B]
+    assert mg["axons"][0]["ip"] == 0  # unserved: an all-zero axon, as on chain
+    assert mg["axons"][1]["ip"] == LOOP2
+
+
+def test_unsupported_is_explicit(chain) -> None:
+    with pytest.raises(Unsupported):
+        chain.op_query("SubtensorModule", "NoSuchItem", [1])
+    with pytest.raises(Unsupported):
+        chain.op_runtime_call("NoApi", "x", [])
+    r = submit(chain, "SubtensorModule", "add_stake", C)
+    assert err(r) == "LiteUnsupported" and "add_stake" in r["message"]
+    assert isinstance(Unsupported("x"), LiteError)
+
+
+# --- MEV Shield ---------------------------------------------------------------------------
+
+
+def test_shielded_registration_applies_the_recorded_inner_call(chain) -> None:
+    n = new_subnet(chain)
+    inner = {
+        "module": "SubtensorModule",
+        "function": "burned_register",
+        "params": {"netuid": n, "hotkey": HOT_B},
+        "signer": B,
+    }
+    carrier = chain.op_submit_shielded(B, inner, inner_hash="0xinner")
+    assert carrier["success"]
+    found = chain.op_find_extrinsic("0xinner", carrier["block_hash"])
+    assert found["success"] and chain.subnets[n].uid_of(HOT_B) == 1
+    assert chain.op_nonce(B) == 2  # carrier + inner, as on chain
+
+
+def test_mev_key_is_format_valid(chain) -> None:
+    from localnet_lite.lite.mlkem import EK_BYTES, is_format_valid
+
+    key = chain.op_mev_key()
+    assert len(key) == EK_BYTES and is_format_valid(key)

@@ -162,25 +162,33 @@ async def capabilities(fake_mod, wallet) -> None:
         )
     )
 
-    # 2. register neuron. Default path is MEV Shield (encrypted submission): with no
-    # NextKey it sleeps 2 x block_time (12 s) and then raises, so allow 40 s to see
-    # the real error, then retry unshielded.
+    # 2. register neuron. BurnedRegister sets mev_shield_required=True
+    # (intents/registration.py:140), so it always takes the MEV Shield (encrypted) path and
+    # shielded=False is ignored. With no NextKey the executor sleeps 2 x block_time (12 s)
+    # and raises, so allow 40 s. Third attempt: seed the fake with a real ML-KEM-768 key.
     r_default = await run_op(fake, client, wallet, bt.BurnedRegister(netuid=netuid), timeout=40)
-    r = await run_op(fake, client, wallet, bt.BurnedRegister(netuid=netuid), shielded=False)
+    r_unshielded = await run_op(
+        fake, client, wallet, bt.BurnedRegister(netuid=netuid), timeout=40, shielded=False
+    )
+    key_source = "kyber-py ML_KEM_768.keygen()"
+    try:
+        from kyber_py.ml_kem import ML_KEM_768
+
+        fake.mev_key, _dk = ML_KEM_768.keygen()
+    except ImportError:
+        key_source = "random 1184 bytes (kyber-py not installed)"
+        fake.mev_key = os.urandom(1184)
+    r = await run_op(fake, client, wallet, bt.BurnedRegister(netuid=netuid), timeout=40)
     ROWS.append(
         Row(
             "register neuron (BurnedRegister)",
-            "partially" if r["submitted_calls"] else "missing",
-            f"Default (MEV Shield) path: {r_default['message']!r}"
-            + (
-                f" (stuck at {' > '.join(r_default['stuck_at'])})"
-                if r_default.get("stuck_at")
-                else ""
-            )
-            + f". With shielded=False: submitted {r['submitted_calls'] or 'nothing'}; result: "
-            f"{r['message']!r}; chain state changed: {r['state_changed']}. No UID is assigned: "
-            "storage is whatever the test seeded (default Uids=0).",
-            {"default": r_default, "unshielded": r},
+            "partially" if r["submitted_calls"] and r["success"] else "missing",
+            "Requires MEV Shield (mev_shield_required=True). With no NextKey: "
+            f"{r_default['message']!r}. shielded=False is ignored: {r_unshielded['message']!r}. "
+            f"With a Shield key seeded ({key_source}): submitted "
+            f"{r['submitted_calls'] or 'nothing'}; result: {r['message']!r}; chain state "
+            f"changed: {r['state_changed']}. No UID is assigned.",
+            {"no_key": r_default, "unshielded": r_unshielded, "with_key": r},
         )
     )
 

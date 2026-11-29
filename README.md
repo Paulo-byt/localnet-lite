@@ -96,8 +96,8 @@ accepts. Nothing is written to disk.
 import os
 from localnet_lite.dev_keys import dev_wallet
 
-os.environ["LNL_MODE"] = "lite"   # dev keys are refused unless LNL_MODE is lite or real
-alice = dev_wallet("alice")       # coldkey //Alice, hotkey //Alice//hot
+os.environ["LNL_MODE"] = "lite"  # dev keys are refused unless LNL_MODE is lite or real
+alice = dev_wallet("alice")  # coldkey //Alice, hotkey //Alice//hot
 ```
 
 Their secrets are public, so never use them on a real network.

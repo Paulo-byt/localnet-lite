@@ -13,9 +13,26 @@ from localnet_lite.cli import app
 from localnet_lite.doctor import GIB, LITE_MIN_AVAILABLE_BYTES, Mode
 
 VMem = namedtuple("VMem", "total available percent used free")
+WinMem = namedtuple("WinMem", "rss vms private")  # psutil pmem on Windows has .private
+LinuxMem = namedtuple("LinuxMem", "rss vms shared")  # ... on Linux has .shared
+MacMem = namedtuple("MacMem", "rss vms")
 
 runner = CliRunner()
 WIDE = {"COLUMNS": "200"}  # stop Rich wrapping the lines we assert on
+
+
+class FakeProc:
+    def __init__(self, pid: int, name: str | None, mem) -> None:
+        self.info = {"pid": pid, "name": name, "memory_info": mem}
+
+
+def gib(x: float) -> int:
+    return int(x * GIB)
+
+
+def fake_procs(monkeypatch: pytest.MonkeyPatch, procs: list[FakeProc], own=frozenset()) -> None:
+    monkeypatch.setattr(doctor.psutil, "process_iter", lambda attrs=None: iter(procs))
+    monkeypatch.setattr(doctor, "own_pids", lambda: set(own))
 
 
 def fake_env(
@@ -25,7 +42,9 @@ def fake_env(
     available_gib: float = 8.0,
     busy_ports: tuple[int, ...] = (),
     docker: str | None = None,
+    procs: list[FakeProc] | None = None,
 ) -> None:
+    fake_procs(monkeypatch, procs or [])
     total, available = int(total_gib * GIB), int(available_gib * GIB)
     monkeypatch.setattr(
         doctor.psutil,

@@ -6,6 +6,7 @@ a process or leaves a socket open.
 
 from __future__ import annotations
 
+import contextlib
 import platform
 import shutil
 import socket
@@ -20,16 +21,40 @@ GIB = 1024**3
 # Ports used by the official local chain (subtensor localnet): node RPC/WebSocket.
 CHAIN_PORTS: tuple[int, ...] = (9944, 9945)
 
-# Lite mode target: chain + 1 miner + 1 validator under 1.5 GiB.
-LITE_BUDGET_BYTES = int(1.5 * GIB)
-# Headroom left for the OS, the editor and the browser on top of the Lite budget.
-HEADROOM_BYTES = int(0.5 * GIB)
-LITE_MIN_AVAILABLE_BYTES = LITE_BUDGET_BYTES + HEADROOM_BYTES
+# PROVISIONAL (docs/DECISIONS.md D4): free RAM needed to recommend Lite mode.
+# 2.0 GB = the 1.5 GB Lite target (chain + 1 miner + 1 validator) + 0.5 GB headroom.
+# Replace with measured Lite-mode usage once the Lite chain exists.
+LITE_MIN_AVAILABLE_GB_PROVISIONAL = 2.0
+LITE_MIN_AVAILABLE_BYTES = int(LITE_MIN_AVAILABLE_GB_PROVISIONAL * GIB)
+
+# How many apps to list when RAM is short.
+TOP_APPS = 3
+
+# OS processes a user can't usefully close; never suggested.
+_UNCLOSEABLE = frozenset(
+    {
+        # Windows
+        "system", "registry", "memory compression", "secure system", "idle", "smss",
+        "csrss", "wininit", "winlogon", "services", "lsass", "svchost", "dwm",
+        "fontdrvhost", "msmpeng", "searchindexer", "spoolsv", "audiodg", "ctfmon",
+        # Linux / macOS
+        "systemd", "init", "kthreadd", "launchd", "kernel_task", "windowserver",
+    }
+)  # fmt: skip
 
 
 class Mode(StrEnum):
     LITE = "Lite"
     REAL = "Real"
+
+
+@dataclass(frozen=True)
+class AppMemory:
+    """All processes of one app, e.g. every chrome.exe, with the RAM they hold."""
+
+    name: str
+    processes: int
+    bytes: int
 
 
 @dataclass(frozen=True)
@@ -43,10 +68,20 @@ class DoctorReport:
     docker_path: str | None
     mode: Mode
     reason: str
+    # Filled only when Real mode is recommended because RAM is short.
+    top_apps: tuple[AppMemory, ...] = ()
 
     @property
     def busy_ports(self) -> list[int]:
         return [p for p, free in self.ports_free.items() if not free]
+
+    @property
+    def freeable_bytes(self) -> int:
+        return sum(a.bytes for a in self.top_apps)
+
+    @property
+    def lite_fits_after_closing(self) -> bool:
+        return self.available_ram_bytes + self.freeable_bytes >= LITE_MIN_AVAILABLE_BYTES
 
 
 def os_info() -> tuple[str, str]:
@@ -87,6 +122,57 @@ def find_docker() -> str | None:
     return shutil.which("docker")
 
 
+def reclaimable_bytes(mem_info) -> int:
+    """RAM that closing this process would actually give back (an estimate).
+
+    Summing RSS over many processes of one app (chrome, Code) counts shared
+    pages several times, so we count only memory that is resident *and*
+    private to the process: Windows min(rss, private), Linux rss - shared,
+    macOS rss (no cheaper unique measure).
+    """
+    rss = mem_info.rss
+    if hasattr(mem_info, "private"):  # Windows
+        return min(rss, mem_info.private)
+    if hasattr(mem_info, "shared"):  # Linux
+        return max(rss - mem_info.shared, 0)
+    return rss
+
+
+def app_key(name: str) -> str:
+    """Group key for a process name: case-insensitive, without .exe."""
+    n = name.strip()
+    return n[:-4] if n.lower().endswith(".exe") else n
+
+
+def own_pids() -> set[int]:
+    """This process and its ancestors (python, lnl, uv, the shell): never suggested."""
+    me = psutil.Process()
+    pids = {me.pid}
+    with contextlib.suppress(psutil.Error):
+        pids.update(p.pid for p in me.parents())
+    return pids
+
+
+def top_apps(n: int = TOP_APPS, exclude: set[int] | None = None) -> tuple[AppMemory, ...]:
+    """The n apps holding the most reclaimable RAM, all processes of an app grouped."""
+    exclude = own_pids() if exclude is None else exclude
+    groups: dict[str, list[int]] = {}
+    display: dict[str, str] = {}
+    for proc in psutil.process_iter(["pid", "name", "memory_info"]):
+        info = proc.info
+        name, mi = info.get("name"), info.get("memory_info")
+        if not name or mi is None or info.get("pid") in exclude:
+            continue  # AccessDenied leaves these None
+        key = app_key(name)
+        if key.lower() in _UNCLOSEABLE:
+            continue
+        display.setdefault(key.lower(), key)
+        groups.setdefault(key.lower(), []).append(reclaimable_bytes(mi))
+    apps = [AppMemory(display[k], len(v), sum(v)) for k, v in groups.items() if sum(v) > 0]
+    apps.sort(key=lambda a: a.bytes, reverse=True)
+    return tuple(apps[:n])
+
+
 def recommend(total_bytes: int, available_bytes: int) -> tuple[Mode, str]:
     """Pick a mode from memory alone, with a one-line reason."""
     avail = available_bytes / GIB
@@ -116,4 +202,5 @@ def run_checks() -> DoctorReport:
         docker_path=find_docker(),
         mode=mode,
         reason=reason,
+        top_apps=top_apps() if mode is Mode.REAL else (),
     )

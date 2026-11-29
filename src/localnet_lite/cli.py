@@ -71,3 +71,15 @@ def doctor() -> None:
         )
 
     console.print(f"[bold]Recommendation: {report.mode.value} mode.[/] {report.reason}")
+
+    if report.top_apps:
+        console.print("Top apps by memory:")
+        for app_mem in report.top_apps:
+            procs = f"{app_mem.processes} process{'es' if app_mem.processes != 1 else ''}"
+            console.print(f"  {app_mem.name:<24} {procs:>14}  {app_mem.bytes / GIB:5.1f} GB")
+        verdict = (
+            "enough for Lite mode"
+            if report.lite_fits_after_closing
+            else "still not enough for Lite mode"
+        )
+        console.print(f"Closing these would free ~{report.freeable_bytes / GIB:.1f} GB, {verdict}.")

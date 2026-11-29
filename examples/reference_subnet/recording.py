@@ -92,6 +92,7 @@ class RecordingSubstrate:
         object.__setattr__(self, "samples", [])
         object.__setattr__(self, "_keep", keep_results)
         object.__setattr__(self, "_on_write", on_write)
+        object.__setattr__(self, "_composed", {})  # composed-call bytes -> "Module.function"
 
     def __setattr__(self, name, value) -> None:
         if name in {"role", "recording"}:  # ours; everything else belongs to the inner
@@ -101,6 +102,10 @@ class RecordingSubstrate:
 
     def _record(self, method: str, args: tuple, kwargs: dict) -> str:
         target = target_of(method, args)
+        if method in WRITES and method != "compose" and args and hasattr(args[0], "data"):
+            # The RPC backend's composed calls (CallBytes) carry only SCALE bytes; name them
+            # by the compose() input that produced them.
+            target = self._composed.get(bytes(args[0].data), target)
         if method in WRITES and self._on_write is not None:
             self._on_write(method, args, kwargs)
         if self.recording:
@@ -136,6 +141,8 @@ class RecordingSubstrate:
             async def coro(*a, **k):
                 target = self._record(name, a, k)
                 result = await attr(*a, **k)
+                if name == "compose" and hasattr(result, "data"):
+                    self._composed[bytes(result.data)] = target
                 self._sample(name, target, a, result)
                 return result
 

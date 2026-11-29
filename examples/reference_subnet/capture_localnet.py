@@ -80,6 +80,7 @@ SUBNET_ITEMS = [
     "ValidatorPermit",
 ]
 GLOBAL_ITEMS = [
+    "AdminFreezeWindow",
     "TxRateLimit",
     "NetworkRateLimit",
     "StakeThreshold",
@@ -245,6 +246,17 @@ async def capture(endpoint: str, cap: Capture) -> dict:
                 "network registration cost (1st)", _network_cost(client)
             ),
         }
+        # Localnet configuration, not part of the owner role: with tempo 10 and the default
+        # 10-block AdminFreezeWindow, owner hyperparameter calls are rejected in every block
+        # but the epoch block (AdminActionProhibitedDuringWeightsWindow). Root (Alice, the
+        # localnet sudo key) shrinks the window so the owner's commit-reveal call can land.
+        d["setup"] = {
+            "admin_freeze_window_before": jsonable(await client.query(S.AdminFreezeWindow)),
+            "set_admin_freeze_window_0": await cap.step(
+                "root: AdminFreezeWindow = 0",
+                _sudo(client, alice, bt.calls.AdminUtils.sudo_set_admin_freeze_window(0)),
+            ),
+        }
         owner_before = await free_rao(client, owner.coldkey.ss58_address)
         miner_before = await free_rao(client, miner_w.coldkey.ss58_address)
 
@@ -298,6 +310,13 @@ async def _network_cost(client) -> Any:
 
 async def _execute(client, intent, wallet) -> dict:
     r = result_summary(await client.execute(intent, wallet))
+    r["block"] = await client.block()
+    return r
+
+
+async def _sudo(client, root_wallet, call) -> dict:
+    inner = await client.compose(call)
+    r = result_summary(await client.submit_call(bt.calls.Sudo.sudo(call=inner), root_wallet))
     r["block"] = await client.block()
     return r
 

@@ -84,9 +84,20 @@ jobs:
         # path; it is added to this step only, not to the project.
         run: uv run --with "kyber-py>=1.0" python spikes/sdk_mock/probe.py | tee probe.md
       - run: cat probe.md >> "$GITHUB_STEP_SUMMARY"
+      # The reference miner/validator's exact Substrate surface (docs/LITE_CHAIN_SPEC.md):
+      # fails if the workload no longer completes (miner served, weights set).
+      - name: Trace the reference subnet's Substrate calls
+        env:
+          LNL_FAKE_SUBSTRATE: ${{ runner.temp }}/harness/fake_substrate.py
+          LNL_TRACE_JSON: trace.json
+        run: |
+          uv run --with "kyber-py>=1.0" python -m examples.reference_subnet.trace_surface | tee trace.md
+          { echo "## Reference subnet Substrate surface"; cat trace.md; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sdk-mock-probe
           path: |
             probe.md
             probe.json
+            trace.md
+            trace.json

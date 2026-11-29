@@ -33,3 +33,19 @@ jobs:
       # One command per step: on Windows (pwsh) only the last line's exit code counts.
       - run: uv run lnl --version
       - run: uv run lnl doctor
+
+  # The pinned SDK must install from wheels alone (no Rust build) wherever upstream
+  # publishes them. Windows is excluded: bittensor-core ships no Windows wheel.
+  sdk-extra:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - run: uv run python -c "import bittensor, importlib.metadata as m; print('bittensor', m.version('bittensor'))"

@@ -18,6 +18,11 @@ dependencies = [
 [project.scripts]
 lnl = "localnet_lite.cli:app"
 
+[project.optional-dependencies]
+sdk = [
+    "bittensor==11.3.7",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=8.3",

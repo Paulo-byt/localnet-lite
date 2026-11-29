@@ -3,8 +3,9 @@
 Test a Bittensor subnet on an ordinary laptop, including 8 GB Windows machines, without Docker
 and without building the Rust chain locally.
 
-> Status: **Phase 0** (project skeleton). Only `lnl --version` and `lnl doctor` exist so far.
-> Built for the 2026 Bittensor Global Hackathon, Developer Tools & Infrastructure track.
+> Status: **pre-Lite-chain.** `lnl --version`, `lnl doctor` and in-memory dev keys exist; the
+> Lite chain itself is specified ([docs/LITE_CHAIN_SPEC.md](docs/LITE_CHAIN_SPEC.md)) but not
+> built yet. Built for the 2026 Bittensor Global Hackathon, Developer Tools & Infrastructure track.
 
 ## Modes (planned)
 
@@ -29,7 +30,77 @@ uv run lnl doctor
 ```
 
 `lnl doctor` reports your OS, Python version, total and available RAM, whether ports 9944 and
-9945 are free, and whether Docker is present. It then recommends Lite or Real mode.
+9945 are free, and whether Docker is present. It then recommends Lite or Real mode. If RAM is
+short, it also lists the apps using the most memory.
+
+## The bittensor SDK
+
+The SDK is an optional extra, pinned in `pyproject.toml`.
+
+**Linux and macOS:** `uv sync --extra sdk`.
+
+### Windows
+
+Upstream publishes no Windows wheel for `bittensor-core`, the SDK's native part, so
+`uv sync --extra sdk` would try to compile Rust. This repository builds that wheel in CI from
+the official PyPI sdist and attaches it to a GitHub Release, with a `SHA256SUMS` file and a
+build-provenance attestation. Python 3.13 is required on Windows: on older Pythons the SDK
+can't write wallet files.
+
+1. **Download** the release assets (pick `<tag>` from the
+   [Releases page](https://github.com/Paulo-byt/localnet-lite/releases)):
+
+   ```powershell
+   gh release download <tag> --repo Paulo-byt/localnet-lite --dir wheels
+   ```
+
+2. **Verify** the checksums, then that the wheel was built by this repository's workflow:
+
+   ```powershell
+   cd wheels
+   # Git Bash / WSL: sha256sum -c SHA256SUMS
+   Get-Content SHA256SUMS | ForEach-Object {
+     $hash, $file = $_ -split '\s+\*?', 2
+     if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "MISMATCH: $file" }
+     "OK  $file"
+   }
+   gh attestation verify (Get-Item *.whl) --repo Paulo-byt/localnet-lite `
+     --signer-workflow Paulo-byt/localnet-lite/.github/workflows/windows-wheel.yml
+   cd ..
+   ```
+
+   The attestation proves the wheel came from `.github/workflows/windows-wheel.yml` at a
+   specific commit of this repository. At that commit, `uv.lock` fixes the sdist's sha256,
+   and the workflow refuses to build unless the downloaded sdist matches both `uv.lock` and
+   PyPI. The release notes list the sdist URL and hash.
+
+3. **Install** the exact locked SDK versions, binaries only (no Rust, no compiler):
+
+   ```powershell
+   uv sync
+   uv export --extra sdk --no-hashes --no-emit-project --quiet -o sdk-requirements.txt
+   uv pip install --only-binary :all: --find-links wheels -r sdk-requirements.txt
+   uv run python -c "import bittensor; print(bittensor.__version__)"
+   ```
+
+   `uv run` keeps these packages. A plain `uv sync` removes them again (it syncs exactly), so
+   re-run step 3 after it.
+
+### Dev keys: no wallet files
+
+For local testing, `localnet_lite.dev_keys` gives the well-known Substrate development
+accounts (`//Alice`, `//Bob`, ...) as in-memory wallets that every SDK `wallet=` parameter
+accepts. Nothing is written to disk.
+
+```python
+import os
+from localnet_lite.dev_keys import dev_wallet
+
+os.environ["LNL_MODE"] = "lite"   # dev keys are refused unless LNL_MODE is lite or real
+alice = dev_wallet("alice")       # coldkey //Alice, hotkey //Alice//hot
+```
+
+Their secrets are public, so never use them on a real network.
 
 ## Development
 

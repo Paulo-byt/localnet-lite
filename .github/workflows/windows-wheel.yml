@@ -1,0 +1,112 @@
+name: Spike - Windows wheel for bittensor-core
+
+# Manually triggered spike (docs/SPIKE.md, Spike 1). Builds bittensor-core for
+# Windows from the official PyPI sdist that uv.lock pins, then proves the SDK
+# installs from binaries only and passes an offline smoke test.
+# Versions are read from pyproject.toml / uv.lock, never repeated here (CLAUDE.md rule c).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    outputs:
+      core_version: ${{ steps.pins.outputs.core_version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - name: Resolve pins, download sdist, verify sha256 (uv.lock + PyPI)
+        id: pins
+        run: uv run --no-project --python 3.12 python spikes/windows_wheel/pins.py --fetch sdist >> "$GITHUB_OUTPUT"
+
+      - name: Toolchain
+        run: |
+          rustc -Vv
+          cargo -V
+          uv --version
+          echo "runner: $ImageOS $ImageVersion"
+
+      - name: Supply-chain record (declared and locked git dependencies)
+        run: |
+          SRC="sdist/bittensor_core-${{ steps.pins.outputs.core_version }}"
+          uv run --no-project --python 3.12 python spikes/windows_wheel/git_deps.py "$SRC" | tee git-deps.md
+          { echo "## Git dependencies (from the sdist's Cargo.lock / Cargo.toml)"; cat git-deps.md; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build wheel from the verified sdist
+        id: build
+        env:
+          MATURIN_PEP517_ARGS: --locked # cargo must not change Cargo.lock
+          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+          CARGO_TERM_COLOR: never
+        run: |
+          start=$(date +%s)
+          uv build --wheel --python 3.12 \
+            --build-constraints spikes/windows_wheel/build-constraints.txt \
+            --out-dir wheelhouse "sdist/${{ steps.pins.outputs.core_sdist_name }}"
+          echo "build_seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
+
+      - name: Record what cargo actually fetched, and the wheel
+        run: |
+          {
+            echo "## Build"
+            echo "- build time: ${{ steps.build.outputs.build_seconds }} s"
+            echo "- sdist sha256: ${{ steps.pins.outputs.core_sdist_sha256 }}"
+            echo
+            echo "## Git checkouts cargo fetched (~/.cargo/git/checkouts/<repo>/<short-commit>)"
+            for d in "$USERPROFILE"/.cargo/git/checkouts/*/*/; do echo "- $(basename "$(dirname "$d")") @ $(basename "$d")"; done
+            echo
+            echo "## Wheel"
+            for w in wheelhouse/*.whl; do
+              echo "- $(basename "$w"): $(stat -c %s "$w") bytes, sha256 $(sha256sum "$w" | cut -d' ' -f1)"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY" build-record.md
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bittensor-core-win-amd64
+          path: |
+            wheelhouse/*.whl
+            git-deps.md
+            build-record.md
+          if-no-files-found: error
+
+  test:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bittensor-core-win-amd64
+          path: artifact
+
+      - name: Install our wheel + the pinned SDK, binaries only (no Rust, no sdist builds)
+        run: |
+          REQ=$(uv run --no-project --python 3.12 python spikes/windows_wheel/pins.py --print bittensor_req)
+          uv venv --python 3.12 .spike-venv
+          uv pip install --python .spike-venv/Scripts/python.exe --only-binary :all: \
+            --find-links artifact/wheelhouse \
+            "$REQ" "bittensor-core==${{ needs.build.outputs.core_version }}"
+          uv pip list --python .spike-venv/Scripts/python.exe | grep -i bittensor
+
+      - name: import bittensor + offline smoke test
+        run: .spike-venv/Scripts/python.exe spikes/windows_wheel/offline_smoke.py | tee smoke.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo "## Offline smoke test (windows-latest, cp312)"; echo '```'; cat smoke.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -104,11 +104,11 @@ def storage_snapshot(fake) -> str:
     return repr(sorted((k, sorted(v.items(), key=repr)) for k, v in fake._storage.items()))
 
 
-async def run_op(fake, client, wallet, intent) -> dict:
+async def run_op(fake, client, wallet, intent, timeout: float = OP_TIMEOUT_S, **kw) -> dict:
     before_block, before_n = fake.block, len(fake.submissions)
     before_storage = storage_snapshot(fake)
-    task = asyncio.ensure_future(client.execute(intent, wallet))
-    done, _ = await asyncio.wait({task}, timeout=OP_TIMEOUT_S)
+    task = asyncio.ensure_future(client.execute(intent, wallet, **kw))
+    done, _ = await asyncio.wait({task}, timeout=timeout)
     if not done:
         # Record where it is stuck (innermost SDK frames), then cancel it.
         # Task.get_stack() gives only the outermost frame of a suspended coroutine,
@@ -162,16 +162,25 @@ async def capabilities(fake_mod, wallet) -> None:
         )
     )
 
-    # 2. register neuron
-    r = await run_op(fake, client, wallet, bt.BurnedRegister(netuid=netuid))
+    # 2. register neuron. Default path is MEV Shield (encrypted submission): with no
+    # NextKey it sleeps 2 x block_time (12 s) and then raises, so allow 40 s to see
+    # the real error, then retry unshielded.
+    r_default = await run_op(fake, client, wallet, bt.BurnedRegister(netuid=netuid), timeout=40)
+    r = await run_op(fake, client, wallet, bt.BurnedRegister(netuid=netuid), shielded=False)
     ROWS.append(
         Row(
             "register neuron (BurnedRegister)",
             "partially" if r["submitted_calls"] else "missing",
-            f"submitted {r['submitted_calls'] or 'nothing'}; result: {r['message']!r}"
-            + (f" (stuck at {' > '.join(r['stuck_at'])})" if r.get("stuck_at") else "")
-            + ". No UID is assigned: storage is whatever the test seeded (default Uids=0).",
-            r,
+            f"Default (MEV Shield) path: {r_default['message']!r}"
+            + (
+                f" (stuck at {' > '.join(r_default['stuck_at'])})"
+                if r_default.get("stuck_at")
+                else ""
+            )
+            + f". With shielded=False: submitted {r['submitted_calls'] or 'nothing'}; result: "
+            f"{r['message']!r}; chain state changed: {r['state_changed']}. No UID is assigned: "
+            "storage is whatever the test seeded (default Uids=0).",
+            {"default": r_default, "unshielded": r},
         )
     )
 

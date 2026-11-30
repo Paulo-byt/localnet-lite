@@ -84,7 +84,9 @@ async def next_key_changes(client, blocks: int = 12) -> dict:
     return {"blocks_sampled": len(seen), "changes": changes, "samples": seen}
 
 
-async def register_all(client, hotkeys: list[str], attempts: int) -> dict:
+async def register_all(
+    client, hotkeys: list[str], attempts: int, shielded: bool | None = None
+) -> dict:
     import bittensor as bt
 
     from localnet_lite.dev_keys import dev_wallet
@@ -111,7 +113,7 @@ async def register_all(client, hotkeys: list[str], attempts: int) -> dict:
         for i in range(1, attempts + 1):
             t = time.perf_counter()
             try:
-                r = await client.execute(bt.BurnedRegister(netuid=netuid), w)
+                r = await client.execute(bt.BurnedRegister(netuid=netuid), w, shielded=shielded)
                 ok, err = r.success, (None if r.success else getattr(r.error, "name", None))
                 msg = "" if r.success else (r.message or "")[:160]
             except bt.ChainError as e:
@@ -161,7 +163,9 @@ async def run(args) -> dict:
     async with client:
         if args.next_key:
             rec["next_key"] = await next_key_changes(client)
-        rec.update(await register_all(client, args.hotkeys.split(","), args.attempts))
+        shielded = False if args.unshielded else None  # None: the SDK default (Shield)
+        rec["shielded"] = "no" if args.unshielded else "sdk default (yes)"
+        rec.update(await register_all(client, args.hotkeys.split(","), args.attempts, shielded))
     return rec
 
 
@@ -174,6 +178,7 @@ def main() -> int:
     ap.add_argument("--attempts", type=int, default=10)
     ap.add_argument("--next-key", action="store_true")
     ap.add_argument("--skip-link-measurements", action="store_true")
+    ap.add_argument("--unshielded", action="store_true", help="execute(..., shielded=False)")
     args = ap.parse_args()
     os.environ.setdefault(
         "BTCLI_TOKEN_SYMBOLS_CACHE", os.path.join(tempfile.mkdtemp(), "symbols.json")

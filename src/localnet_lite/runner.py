@@ -44,6 +44,9 @@ TRANSIENT_SHIELD_ERRORS = (
     "shielded inner expiration is not yet finalized",
     "The pool marked the extrinsic invalid after submission",
     "AncientBirthBlock",  # parity CI run 46405369378: a retry after a dropped attempt
+    # parity CI runs 46411341691, 46414050051: a later re-signed attempt; the SDK's own
+    # remedy for it is to re-sign and retry, which each attempt does (root cause open, D10)
+    "BadProof",
 )
 NEURON_FIELDS = ("uid", "hotkey", "axon", "validator_permit", "active")
 APPROX_FIELDS = ("incentive", "dividends", "rank", "trust", "consensus")

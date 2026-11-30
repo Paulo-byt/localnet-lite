@@ -26,6 +26,9 @@ TRANSIENT_SHIELD_ERRORS = (
     "shielded inner expiration is not yet finalized",  # capture 3
     "The pool marked the extrinsic invalid after submission",  # capture 5
     "AncientBirthBlock",  # parity CI run 46405369378: a retry after a dropped attempt
+    # parity CI runs 46411341691, 46414050051: a later re-signed attempt; the SDK's own
+    # remedy for it is to re-sign and retry, which each attempt does (root cause open, D10)
+    "BadProof",
 )
 
 
@@ -81,7 +84,8 @@ async def ensure_registered(client: bt.Client, wallet, uid_netuid: int) -> int:
             # Shielded registration on the official localnet's 0.25 s blocks occasionally
             # never lands ("shielded inner expiration is not yet finalized", capture 3).
             # Re-read and retry: the metagraph check above makes this idempotent.
-            transient = any(m in str(e) for m in TRANSIENT_SHIELD_ERRORS)
+            text = f"{getattr(e, 'name', None) or ''} {e}"  # the error name and its message
+            transient = any(m in text for m in TRANSIENT_SHIELD_ERRORS)
             if not transient or attempt == REGISTER_ATTEMPTS:
                 raise
             await client.wait_for_block(await client.block() + 1, timeout=60)

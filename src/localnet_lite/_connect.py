@@ -74,6 +74,10 @@ def _keep_sdk_cache_local() -> None:
         d = state_dir()
         d.mkdir(parents=True, exist_ok=True)
         os.environ["BTCLI_TOKEN_SYMBOLS_CACHE"] = str((d / "token_symbols.json").resolve())
+    # Real mode's RPC backend caches runtime metadata in ~/.bittensor/runtime-cache (live
+    # run, 30 Nov); BITTENSOR_RUNTIME_CACHE_DIR is the SDK's own setting for it.
+    if "BITTENSOR_RUNTIME_CACHE_DIR" not in os.environ:
+        os.environ["BITTENSOR_RUNTIME_CACHE_DIR"] = str((state_dir() / "runtime-cache").resolve())
 
 
 def _kwargs(mode: str, network: str | None, kw: dict[str, Any]) -> tuple[tuple, dict]:

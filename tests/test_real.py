@@ -281,9 +281,17 @@ def test_connect_uses_the_forwarded_endpoint(tmp_path, monkeypatch) -> None:
     (tmp_path / "real.json").write_text(json.dumps({"endpoint": "ws://127.0.0.1:19944"}))
     assert _connect.real_endpoint() == "ws://127.0.0.1:19944"
     monkeypatch.setenv("BTCLI_TOKEN_SYMBOLS_CACHE", str(tmp_path / "symbols.json"))
+    # setenv-then-delenv registers the variable with monkeypatch, so connect()'s write to it
+    # is undone after the test
+    monkeypatch.setenv("BITTENSOR_RUNTIME_CACHE_DIR", "x")
+    monkeypatch.delenv("BITTENSOR_RUNTIME_CACHE_DIR")
     args, kwargs = _connect._kwargs("real", None, {})
     assert args == ("ws://127.0.0.1:19944",)
     assert kwargs["fallback_endpoints"] == [] and kwargs["archive_endpoints"] == []
+    # the RPC backend's runtime-metadata cache goes to the state dir, never ~/.bittensor
+    import os
+
+    assert os.environ["BITTENSOR_RUNTIME_CACHE_DIR"] == str((tmp_path / "runtime-cache").resolve())
     monkeypatch.setenv("LNL_REAL_ENDPOINT", "ws://10.0.0.5:9944")  # any Docker host
     assert _connect.real_endpoint() == "ws://10.0.0.5:9944"
 

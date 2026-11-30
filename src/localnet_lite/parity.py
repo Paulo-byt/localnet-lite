@@ -260,8 +260,10 @@ def render(rep: Report) -> str:
 
 
 def _local_symbol_cache(d: Path) -> None:
-    # The SDK caches token symbols in ~/.bittensor on connect; keep it in a temp dir.
+    # The SDK caches token symbols, and (RPC backend) runtime metadata, in ~/.bittensor;
+    # keep both in a temp dir.
     os.environ.setdefault("BTCLI_TOKEN_SYMBOLS_CACHE", str(d / "token_symbols.json"))
+    os.environ.setdefault("BITTENSOR_RUNTIME_CACHE_DIR", str(d / "runtime-cache"))
 
 
 def run_lite(scenario, *, block_time: float | None = None, attach: bool = False) -> dict:

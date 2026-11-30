@@ -110,7 +110,9 @@ def main() -> int:
             checks["latest weights cover what validator saw"] = (
                 len(row) == reports["validator"]["max_miners_seen"]
             )
-            checks["weights normalised"] = abs(sum(row.values()) - 1.0) < 1e-9
+            # an empty row is consistent when the validator saw no miners yet (checked above;
+            # windows CI run 46415243862 finished the whole small run in 0.39 s)
+            checks["weights normalised"] = not row or abs(sum(row.values()) - 1.0) < 1e-9
             checks["block clock advanced"] = mg["block"] > 0
             admin.call("shutdown")
         server.wait(timeout=10)

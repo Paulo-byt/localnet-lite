@@ -1,0 +1,96 @@
+name: Remote-link registration
+
+# Phase 6, A1: shielded registration through a slow link, reproduced in CI. A delay proxy
+# (tools/delay_proxy.py) sits between the SDK client and a local official localnet (the
+# capture's digest). tools/registration_probe.py registers dev hotkeys at each delay and
+# records every attempt. Never Docker on a laptop.
+
+on:
+  workflow_dispatch:
+    inputs:
+      delays:
+        description: "One-way delays in ms, space-separated"
+        default: "0 50 100 150 250"
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DELAYS: ${{ inputs.delays || '0 50 100 150 250' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - name: Start the official localnet
+        run: |
+          IMAGE=$(python3 -c "import json; print(json.load(open('src/localnet_lite/defaults/localnet_capture.json'))['image']['digest'])")
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          docker run -d --name local_chain -p 9944:9944 -p 9945:9945 "$IMAGE"
+          for i in $(seq 1 90); do
+            curl -fsS -H 'Content-Type: application/json' \
+              -d '{"id":1,"jsonrpc":"2.0","method":"chain_getHeader","params":[]}' \
+              http://127.0.0.1:9944 | grep -q '"number"' && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Delay sweep (H2, H3, H6)
+        run: |
+          mkdir -p out
+          for d in $DELAYS; do
+            uv run python tools/delay_proxy.py --listen 19944 --target 127.0.0.1:9944 --delay-ms "$d" > proxy.log 2>&1 &
+            PROXY=$!
+            sleep 2
+            extra=""; [ "$d" = "0" ] && extra="--next-key"
+            uv run python tools/registration_probe.py --endpoint ws://127.0.0.1:19944 \
+              --label "delay${d}ms" --out "out/probe_delay${d}.json" $extra || true
+            kill $PROXY || true; wait $PROXY 2>/dev/null || true
+          done
+      - name: H1 - a new chain, the runtime cache from the old one kept vs cleared
+        run: |
+          export BITTENSOR_RUNTIME_CACHE_DIR="$RUNNER_TEMP/rt-cache"
+          uv run python tools/registration_probe.py --endpoint ws://127.0.0.1:9944 \
+            --label h1-first-chain --out out/h1_first.json --hotkeys bob --skip-link-measurements || true
+          ls -la "$BITTENSOR_RUNTIME_CACHE_DIR" | tee out/h1_cache_listing.txt
+          docker rm -f local_chain
+          docker run -d --name local_chain -p 9944:9944 -p 9945:9945 "$IMAGE"
+          for i in $(seq 1 90); do
+            curl -fsS -H 'Content-Type: application/json' \
+              -d '{"id":1,"jsonrpc":"2.0","method":"chain_getBlockHash","params":[0]}' \
+              http://127.0.0.1:9944 | tee -a out/h1_genesis.txt | grep -q result && break
+            sleep 2
+          done
+          uv run python tools/registration_probe.py --endpoint ws://127.0.0.1:9944 \
+            --label h1-new-chain-old-cache --out out/h1_kept.json --hotkeys bob,dave --skip-link-measurements || true
+          export BITTENSOR_RUNTIME_CACHE_DIR="$RUNNER_TEMP/rt-cache-fresh"
+          uv run python tools/registration_probe.py --endpoint ws://127.0.0.1:9944 \
+            --label h1-new-chain-fresh-cache --out out/h1_fresh.json --hotkeys eve,ferdie --skip-link-measurements || true
+      - name: Summary
+        if: always()
+        run: |
+          python3 - <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, pathlib
+          print("| run | RTT median ms | finality lag | landed | attempts | errors |")
+          print("|---|---|---|---|---|---|")
+          for p in sorted(pathlib.Path("out").glob("*.json")):
+              d = json.loads(p.read_text())
+              s = d.get("summary", {})
+              print(f"| {d['label']} | {d.get('rtt', {}).get('median_ms', '-')} | "
+                    f"{d.get('finality_lag_blocks', {}).get('median', '-')} | "
+                    f"{s.get('landed', '-')}/{s.get('of', '-')} | {s.get('attempts_total', '-')} | {s.get('errors', {})} |")
+              if d.get("next_key"):
+                  print(f"\nNextKey changes: {d['next_key']['changes']} in {d['next_key']['blocks_sampled']} blocks\n")
+          EOF
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: remote-link
+          path: out/
+      - name: Stop
+        if: always()
+        run: docker rm -f local_chain || true

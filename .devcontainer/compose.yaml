@@ -1,0 +1,17 @@
+# Real mode's codespace (devcontainer.json). The localnet image is pinned by digest to the
+# one localnet_capture.json was captured from; tests/test_real.py fails if they diverge.
+services:
+  localnet:
+    image: ghcr.io/raofoundation/subtensor-localnet@sha256:90eaa14cfa40ce0d5cf383ee8377acc91defdaf6b5d3982a7db1cf04148ffae8
+    restart: unless-stopped
+    # no command: the image's own entrypoint starts the default fast-block localnet,
+    # exactly as `docker run <image>` does in the capture and drift CI jobs
+
+  workspace:
+    image: mcr.microsoft.com/devcontainers/base:ubuntu
+    network_mode: service:localnet # localhost:9944 here is the node
+    volumes:
+      - ../..:/workspaces:cached
+    command: sleep infinity
+    depends_on:
+      - localnet

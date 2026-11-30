@@ -91,14 +91,50 @@ def _state_dir():
     return state_dir()
 
 
+def _up_real(port: int) -> None:
+    from localnet_lite import real
+
+    console = Console()
+    try:
+        run = real.up(_state_dir(), port=port, say=lambda m: console.print(m))
+    except real.RealModeError as e:
+        console.print(f"[red]Real mode failed:[/] {e}")
+        raise typer.Exit(1) from None
+    rss = real.forwarder_rss_mb(run.forward_pid)
+    console.print(
+        f"[green]Real localnet up[/] at {run.endpoint} (codespace {run.codespace}, "
+        f"{run.machine}; {'created' if run.created else 'resumed'}; RPC answered after "
+        f"{run.seconds_to_rpc:.0f} s). Laptop side: one `gh` port forwarder, "
+        f"{rss if rss is not None else '?'} MB."
+    )
+    console.print(
+        "Use it with: [bold]LNL_MODE=real[/] and localnet_lite.connect(). The codespace stops "
+        f"itself after {real.IDLE_TIMEOUT} idle. Stop it now with: lnl down --real"
+    )
+
+
 @app.command()
 def up(
     block_time: Annotated[
         float | None,
         typer.Option(help="Seconds per block (default: the captured localnet's 0.25 s)."),
     ] = None,
+    real_mode: Annotated[
+        bool,
+        typer.Option(
+            "--real",
+            help="Real mode instead: create or resume one GitHub Codespace running the "
+            "official localnet and forward it here (needs gh with the codespace scope).",
+        ),
+    ] = False,
+    port: Annotated[
+        int, typer.Option(help="With --real: local port for the node's RPC (and port+1).")
+    ] = 9944,
 ) -> None:
-    """Start the Lite chain (lnl-state) in the background. Dev accounts are pre-funded."""
+    """Start the Lite chain (lnl-state) in the background, or Real mode with --real."""
+    if real_mode:
+        _up_real(port)
+        return
     from localnet_lite.lite import service
     from localnet_lite.lite.state import DEV_COLDKEYS
 
@@ -120,12 +156,36 @@ def up(
 
 
 @app.command()
-def down() -> None:
-    """Stop the Lite chain cleanly; nothing is left running."""
+def down(
+    real_mode: Annotated[
+        bool,
+        typer.Option("--real", help="Stop Real mode: the port forwarder and the codespace."),
+    ] = False,
+    delete: Annotated[
+        bool, typer.Option("--delete", help="With --real: delete the codespace, not just stop it.")
+    ] = False,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask before --delete.")] = False,
+) -> None:
+    """Stop the Lite chain (or, with --real, Real mode); nothing is left running."""
+    console = Console()
+    if delete and not real_mode:
+        console.print("--delete only applies to --real.")
+        raise typer.Exit(2)
+    if real_mode:
+        from localnet_lite import real
+
+        if delete and not yes:
+            typer.confirm("Delete the Real-mode codespace (its disk is lost)?", abort=True)
+        try:
+            console.print(real.down(_state_dir(), delete_codespace=delete) + ".")
+        except real.RealModeError as e:
+            console.print(f"[red]Real mode:[/] {e}")
+            raise typer.Exit(1) from None
+        return
     from localnet_lite.lite import service
 
     stopped = service.down(_state_dir())
-    Console().print("Lite chain stopped." if stopped else "Lite chain was not running.")
+    console.print("Lite chain stopped." if stopped else "Lite chain was not running.")
 
 
 @app.command()

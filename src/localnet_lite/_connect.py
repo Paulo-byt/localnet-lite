@@ -7,7 +7,7 @@
 |----------------|------------------------------------------------------------------------|
 | unset / empty  | the plain SDK client, built exactly as the caller asked: unchanged     |
 | lite           | a client on LiteSubstrate (lnl-state from `lnl up`), Lite network label |
-| real           | a client on the forwarded Real-mode endpoint, no public fallbacks       |
+| real           | a client on the Real-mode endpoint (real_endpoint()), no public fallbacks |
 | anything else  | ValueError: never fall through to finney by accident                    |
 
 Only public SDK constructor parameters are used (network, substrate, fallback_endpoints,
@@ -45,6 +45,18 @@ def lite_address() -> tuple[str, int]:
     return info["host"], int(info["port"])
 
 
+def real_endpoint() -> str:
+    """$LNL_REAL_ENDPOINT, else the port `lnl up --real` forwarded (<state dir>/real.json),
+    else ws://127.0.0.1:9944 (the official localnet's own port, e.g. on any Docker host)."""
+    if endpoint := os.environ.get("LNL_REAL_ENDPOINT"):
+        return endpoint
+    try:
+        info = json.loads((state_dir() / "real.json").read_text(encoding="utf-8"))
+        return str(info["endpoint"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return REAL_DEFAULT_ENDPOINT
+
+
 def _mode() -> str:
     mode = os.environ.get("LNL_MODE", "").strip().lower()
     if mode and mode not in MODES:
@@ -72,8 +84,8 @@ def _kwargs(mode: str, network: str | None, kw: dict[str, Any]) -> tuple[tuple, 
         _keep_sdk_cache_local()
         return (LITE_NETWORK,), {**kw, "substrate": LiteSubstrate(*lite_address())}
     if mode == "real":
-        endpoint = os.environ.get("LNL_REAL_ENDPOINT", REAL_DEFAULT_ENDPOINT)
-        return (endpoint,), {"fallback_endpoints": [], "archive_endpoints": [], **kw}
+        _keep_sdk_cache_local()
+        return (real_endpoint(),), {"fallback_endpoints": [], "archive_endpoints": [], **kw}
     return ((network,) if network is not None else ()), kw
 
 

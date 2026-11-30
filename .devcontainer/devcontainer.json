@@ -1,0 +1,22 @@
+// Real mode (docs/REAL_MODE.md): `lnl up --real` creates a codespace from this file.
+// Two containers (compose.yaml): `localnet` runs the official subtensor localnet image,
+// pinned to the digest in src/localnet_lite/defaults/localnet_capture.json (a test checks
+// they match), with its own entrypoint; `workspace` is a small shell that shares its
+// network, so ports 9944 (RPC/WS) and 9945 are on localhost here and can be forwarded.
+{
+  "name": "localnet-lite Real mode",
+  "dockerComposeFile": "compose.yaml",
+  "service": "workspace",
+  "runServices": ["localnet", "workspace"],
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "shutdownAction": "stopCompose",
+  "forwardPorts": [9944, 9945],
+  "portsAttributes": {
+    "9944": { "label": "localnet RPC/WS", "onAutoForward": "silent" },
+    "9945": { "label": "localnet node 2", "onAutoForward": "silent" }
+  },
+  "hostRequirements": { "cpus": 2 },
+  "customizations": {
+    "codespaces": { "openFiles": ["docs/REAL_MODE.md"] }
+  }
+}

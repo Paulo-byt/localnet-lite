@@ -35,4 +35,66 @@ link.
 
 ## Results
 
-_(filled in as each test runs)_
+All CI runs use the official image at the captured digest on a GitHub runner, with the
+delay proxy (`tools/delay_proxy.py`) between the client and the node. Each probe creates a
+subnet, then registers 4 dev hotkeys with up to 10 attempts each.
+
+**Sweep, shielded (SDK default):** run
+[46526167881](https://github.com/Paulo-byt/localnet-lite/actions/runs/46526167881).
+
+| One-way delay | RTT median | Finality lag (blocks) | Landed | Attempts | Errors |
+|---|---|---|---|---|---|
+| 0 ms | 0.2 ms | 6 | **4/4** | 11 | Invalid 2, AncientBirthBlock 1, BadProof 1, unnamed 3 |
+| 50 ms | 101 ms | 6 | **0/4** | 40 | AncientBirthBlock 14, Invalid 13, BadProof 13 |
+| 100 ms | 201 ms | 5.5 | 2/4 | 24 | BadProof 12, Invalid 4, AncientBirthBlock 3, ShieldInnerExpired 3 |
+| 150 ms | 302 ms | 5 | **0/4** | 40 | BadProof 27, AncientBirthBlock 10, Invalid 3 |
+| 250 ms | 502 ms | 4.5 | **0/4** | 40 | BadProof 40 |
+
+`NextKey` changed in 11 of 12 consecutive blocks.
+
+**Unshielded:** first run
+[46532829665](https://github.com/Paulo-byt/localnet-lite/actions/runs/46532829665) didn't test
+what it meant to. `BurnedRegister` sets `mev_shield_required`, so `execute(...,
+shielded=False)` still shielded it, with the same results as above. The corrected run
+[46536587387](https://github.com/Paulo-byt/localnet-lite/actions/runs/46536587387) uses
+`client.submit_call(burned_register, shielded=False)`:
+
+| One-way delay | RTT median | Landed | Attempts | Errors |
+|---|---|---|---|---|
+| 0 ms | 0.2 ms | **4/4** | 4 | none |
+| 150 ms | 302 ms | **4/4** | 4 | none |
+| 250 ms | 502 ms | **4/4** | 4 | none |
+
+**Slow blocks (H5):** run
+[46532836546](https://github.com/Paulo-byt/localnet-lite/actions/runs/46532836546), the image's
+non-fast runtime (`False`), shielded, 150 ms each way (301 ms RTT): **2/2 landed, 2
+attempts, no errors.**
+
+### Verdicts
+
+| # | Verdict | Evidence |
+|---|---|---|
+| H1 stale SDK cache | **Refuted.** A new chain (same image) with the old cache kept: 2/2, no errors. The cache holds only runtime metadata keyed by genesis and spec, and the genesis is the same on every start. | sweep run, H1 step |
+| H2 era too short for the link | **Confirmed.** Adding RTT alone turns 4/4 into 0/4, with the live run's error mix (BadProof, AncientBirthBlock, shield flakes, expiry). An expired mortal era makes `CheckMortality` derive a later birth block, so it shows up as BadProof. | sweep |
+| H3 shield key goes stale | **Confirmed as a second, independent limit.** `NextKey` rotates every block, and the pallet keeps a key usable for about two blocks (0.5 s at 0.25 s blocks; pallet-shield README). | sweep NextKey sampling; pallet-shield README |
+| H4 client inside the codespace | **Not needed.** H2, H3 and H5 already separate the link from the chain in CI. | — |
+| H5 slower blocks | **Confirmed (diagnostic).** With 12 s blocks, shielded registration through a 301 ms RTT link lands first time. The image ships both runtimes (Dockerfile-localnet), but the non-fast one has mainnet-like parameters, so it isn't a parity target. | slow-blocks run |
+| H6 finality lag | **Confirmed.** The finalized head trails the best head by 4–6 blocks, and the 8-block shielded era is anchored at the finalized head (`_normalize_era`). | sweep |
+
+### Root cause
+
+On the official localnet's 0.25 s blocks, an MEV-shielded registration must reach the node
+within about two blocks (0.5 s) of reading the shield key. It must also arrive within an
+8-block era that starts 4–6 blocks behind the head. Between those reads and the submission,
+the SDK makes several sequential RPC calls, so through a link with about 100 ms of RTT or
+more the windows close first. The chain itself is fine. Nothing here is a bug in the SDK,
+the chain or Localnet Lite: Shield is designed for 12 s blocks.
+
+### Fix (in code we own; the SDK is not patched)
+
+In Real mode, `localnet_lite.registration.burned_register()` registers in the clear through
+the SDK's public escape hatch, `client.submit_call(..., shielded=False)`. That means a normal
+128-block era and no shield key. A private localnet with public dev keys has nothing to
+front-run. The scenario runner and the reference subnet both use it; Lite mode keeps the SDK
+default. CI keeps a permanent test: `lnl parity scenarios/basic.yaml` through a 150 ms
+(each way) delay proxy (`real-mode.yml`, job `remote-link`). DECISIONS.md D13.

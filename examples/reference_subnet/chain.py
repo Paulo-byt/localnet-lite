@@ -17,6 +17,7 @@ import bittensor as bt
 
 import localnet_lite
 from localnet_lite.dev_keys import DEV_MODES, dev_wallet
+from localnet_lite.registration import burned_register
 
 # Captures 3-8: roughly a third of shielded registration attempts on the official
 # localnet's 0.25 s blocks landed; 10 attempts with a one-block pause between them.
@@ -78,7 +79,9 @@ async def ensure_registered(client: bt.Client, wallet, uid_netuid: int) -> int:
         if neuron is not None:
             return neuron.uid
         try:
-            result = await client.execute(bt.BurnedRegister(netuid=uid_netuid), wallet)
+            # Real mode registers in the clear: Shield can't land through a remote link
+            # on 0.25 s blocks (localnet_lite.registration, DECISIONS.md D13).
+            result = await burned_register(client, wallet, uid_netuid)
             result.raise_for_failure()
         except bt.ChainError as e:
             # Shielded registration on the official localnet's 0.25 s blocks occasionally

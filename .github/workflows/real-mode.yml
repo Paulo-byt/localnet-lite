@@ -71,6 +71,41 @@ jobs:
         if: always()
         run: docker rm -f local_chain || true
 
+  # Phase 6, A1: a remote link, as Real mode's codespace port forward is. 150 ms each way
+  # (about 300 ms RTT, more than the live link measured: REAL_MODE.md). Shielded
+  # registration fails here every time (0/4, remote-link.yml); Real mode registers in the
+  # clear (D13), so the scenario must reach PARITY through the delay.
+  remote-link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - name: Official localnet at the capture's digest
+        run: scripts/ci_start_localnet.sh True
+      - name: lnl parity basic through a 150 ms delay proxy
+        run: |
+          uv run python tools/delay_proxy.py --listen 19944 --target 127.0.0.1:9944 --delay-ms 150 > proxy.log 2>&1 &
+          sleep 2
+          uv run lnl parity scenarios/basic.yaml --real-endpoint ws://127.0.0.1:19944 \
+            --json parity-remote-link.json | tee parity-remote-link.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo "## lnl parity basic through a 150 ms (each way) link"; echo '```'; cat parity-remote-link.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: parity-remote-link
+          path: parity-remote-link.*
+          if-no-files-found: warn
+      - name: Stop
+        if: always()
+        run: docker rm -f local_chain || true
+
   devcontainer:
     runs-on: ubuntu-latest
     timeout-minutes: 20

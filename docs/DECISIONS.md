@@ -436,3 +436,36 @@ differences, each for a timing reason:
 **Not ported:** commit-reveal masking (Lite has no commit-reveal), the Null consensus type,
 mechanisms other than 0, root dividends (no root stake on a localnet), childkeys, collateral,
 and the alpha-in/TAO pool injection, which affects prices, not payouts.
+
+---
+
+## D13. Real mode registers neurons in the clear (2026-12-01)
+
+**Decision.** In Real mode, neuron registration uses `client.submit_call(burned_register,
+shielded=False)`, the SDK's documented opt-out, instead of `execute(BurnedRegister)`, which
+always uses MEV Shield. It lives in `localnet_lite.registration` and is used by the scenario
+runner and the reference subnet. Lite mode keeps the SDK default, so the trace parity with the
+real capture is unchanged.
+
+**Why.** Through a remote link, shielded registration on the official localnet's 0.25 s blocks
+can't land. The shield key is usable for about two blocks, and the 8-block era is anchored 4–6
+blocks behind the head. The SDK's sequential round trips outlast both once RTT reaches about
+100 ms.
+
+| | Result |
+|---|---|
+| Live codespace | 0 of 20 |
+| CI, shielded, ~100–500 ms RTT | 0/4 at most delays |
+| CI, unshielded, 302 and 502 ms RTT | 4/4, no errors |
+| CI, 0 ms RTT, either way | 4/4 |
+
+Full record: `docs/evidence/registration_investigation.md`.
+
+**Trade-off.** Shield protects a mempool entry from front-running. A private localnet with
+public dev keys has nothing to protect, and the chain applies the same `burned_register`
+either way. On a public network nothing changes: `connect()` without `LNL_MODE` is the plain
+SDK. Parity now compares Lite's shielded registration with Real's unshielded one, which is the
+same pallet call with the same outcome.
+
+**Kept as a test.** `real-mode.yml`'s `remote-link` job runs `lnl parity scenarios/basic.yaml`
+through a 150 ms (each way) delay proxy on every push.

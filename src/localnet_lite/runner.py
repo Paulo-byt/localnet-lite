@@ -23,6 +23,7 @@ from dataclasses import asdict, dataclass, field
 import bittensor as bt
 
 from .dev_keys import dev_wallet
+from .registration import burned_register
 from .scenario import (
     CALLS,
     Register,
@@ -262,9 +263,11 @@ class Runner:
     async def _register(self, res: StepResult, w, role: str) -> None:
         for attempt in range(1, REGISTER_ATTEMPTS + 1):
             res.attempts = attempt
-            res.success, res.error, res.message = await _execute(
-                self.client, bt.BurnedRegister(netuid=self.netuid), w
-            )
+            try:
+                r = await burned_register(self.client, w, self.netuid, mode=self.backend)
+                res.success, res.error, res.message = r.success, _error_of(r), r.message or ""
+            except bt.ChainError as e:
+                res.success, res.error, res.message = False, e.name or str(e), str(e)
             transient = not res.success and any(
                 m in f"{res.error} {res.message}" for m in TRANSIENT_SHIELD_ERRORS
             )

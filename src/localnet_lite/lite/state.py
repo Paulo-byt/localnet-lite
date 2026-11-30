@@ -617,6 +617,7 @@ class Chain:
                 bond_cutoff_block=sn.last_step + 1 if sn.last_step else self.head - int(p["Tempo"]),
                 mining_budget=server,
                 dividend_budget=validator,
+                yuma3=bool(p.get("Yuma3On", True)),
             )
         )
         sn.last_epoch = self.head
@@ -683,6 +684,9 @@ class Chain:
             "TargetRegistrationsPerInterval",
             "WeightsVersionKey",
             "Difficulty",
+            "Yuma3On",
+            "LiquidAlphaOn",
+            "BondsPenalty",
         }
     )
 

@@ -43,6 +43,7 @@ class EpochInput:
     bond_cutoff_block: int
     mining_budget: int  # rao
     dividend_budget: int  # rao
+    yuma3: bool = True  # Yuma3On: on for localnet subnets (parity CI bonds, D12)
 
 
 @dataclass
@@ -274,26 +275,41 @@ def epoch(inp: EpochInput) -> EpochOutput:
     penalty = fx.div(fx.from_int(inp.bonds_penalty), fx.from_int(fx.U16_MAX))
     weights_for_bonds = interpolate(weights, clipped, n, penalty)
 
-    # classic bonds (Yuma3 off): stored u16 -> I32F32, mask new registrations, normalize
-    bonds: Sparse = [
-        [
-            (j, fx.from_int(b))
-            for j, b in inp.bonds.get(i, [])
-            if j < n and not (inp.bond_cutoff_block <= inp.block_at_registration[j])
-        ]
-        for i in range(n)
-    ]
-    bonds = col_normalize(bonds, n)
-    delta = [
-        [(j, fx.mul(v, active_stake[i])) for j, v in row] for i, row in enumerate(weights_for_bonds)
-    ]
-    delta = col_normalize(delta, n)
     bma = fx.div(fx.from_int(inp.bonds_moving_average, F64), fx.from_int(1_000_000, F64), F64)
-    alpha = ONE32 - fx.f64_to_f32(bma)
-    ema = col_normalize(mat_ema(delta, bonds, alpha), n)
-    dividends = [sum(fx.mul(incentive[j], v) for j, v in row) for row in ema]
-    dividends = fx.normalize(dividends)
-    ema_store = col_max_upscale(ema, n)
+    alpha = ONE32 - fx.f64_to_f32(bma)  # compute_disabled_liquid_alpha (liquid alpha off)
+
+    def stored_bonds(as_proportion: bool) -> Sparse:
+        """Stored u16 bonds, minus those to neurons registered since the last epoch."""
+        return [
+            [
+                (j, fx.u16_proportion(b) if as_proportion else fx.from_int(b))
+                for j, b in inp.bonds.get(i, [])
+                if j < n and not (inp.bond_cutoff_block <= inp.block_at_registration[j])
+            ]
+            for i in range(n)
+        ]
+
+    if inp.yuma3:
+        # Yuma3: bonds are fixed proportions, the EMA of the bond weights themselves
+        # (compute_bonds_sparse), stored as is; dividends use a column-normalized copy.
+        ema = mat_ema(weights_for_bonds, stored_bonds(True), alpha)
+        ema_norm = col_normalize(ema, n)
+        per_validator = [sum(fx.mul(v, incentive[j]) for j, v in row if j < n) for row in ema_norm]
+        dividends = fx.normalize([fx.mul(per_validator[i], active_stake[i]) for i in range(n)])
+        ema_store = ema
+    else:
+        # classic: stored u16 -> I32F32, normalized; delta = W x S, normalized; EMA,
+        # normalized; dividends = B x incentive; stored column max-upscaled
+        bonds = col_normalize(stored_bonds(False), n)
+        delta = [
+            [(j, fx.mul(v, active_stake[i])) for j, v in row]
+            for i, row in enumerate(weights_for_bonds)
+        ]
+        delta = col_normalize(delta, n)
+        ema = col_normalize(mat_ema(delta, bonds, alpha), n)
+        dividends = [sum(fx.mul(incentive[j], v) for j, v in row) for row in ema]
+        dividends = fx.normalize(dividends)
+        ema_store = col_max_upscale(ema, n)
 
     # emission
     combined = [incentive[i] + dividends[i] for i in range(n)]

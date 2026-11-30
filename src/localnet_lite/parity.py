@@ -193,6 +193,9 @@ def compare(lite: dict, real: dict) -> Report:
         lo.get("commit_reveal_weights_enabled"),
         ro.get("commit_reveal_weights_enabled"),
     )
+    ls, rs = lo.get("yuma_settings") or {}, ro.get("yuma_settings") or {}
+    for name in sorted(set(ls) | set(rs)):
+        put(f"subnet: {name}", ls.get(name), rs.get(name))
     ln, rn = lo.get("neurons") or {}, ro.get("neurons") or {}
     for who in sorted(set(ln) | set(rn)):
         a, b = ln.get(who), rn.get(who)

@@ -55,7 +55,7 @@ def test_one_validator_one_miner() -> None:
     assert o.dividends == [U16, 0] and o.validator_trust == [U16, 0]
     assert o.combined_emission == [1000, 1000]
     assert o.server_emission == [0, 1000] and o.validator_emission == [1000, 0]
-    assert o.bonds == {0: [(1, U16)]}
+    assert o.bonds == {0: [(1, 6553)]}  # Yuma3: 0.1 x weight 1, stored as is
 
 
 def test_zero_weights_pay_validators_by_stake() -> None:
@@ -129,15 +129,37 @@ def test_majority_agreement_splits_dividends_by_stake_and_bonds() -> None:
     assert (
         abs(o.dividends[0] - round(0.6 * U16)) <= 1 and abs(o.dividends[1] - round(0.4 * U16)) <= 1
     )
-    assert o.validator_emission[0] + o.validator_emission[1] in (999, 1000)
+    # 0.6 and 0.4 aren't exact in I32F32 and each payout is floored, as in the runtime:
+    # 1000 rao of budget pays 599 + 399 (the remaining 2 rao are never minted)
+    assert o.validator_emission[:2] == [599, 399]
 
 
-def test_bonds_ema_across_epochs() -> None:
-    """Epoch 1 has no bonds, so the EMA is 0.1 x delta; column-normalized it is 1, stored
-    max-upscaled as 65535. Epoch 2 reads that back: 0.1 x 1 + 0.9 x 1 = 1."""
+def test_yuma3_bonds_ema_across_epochs_match_the_real_chain() -> None:
+    """Yuma3 (on for localnet subnets): bonds are the EMA of the bond weights, stored as
+    proportions. Epoch 1: 0.1 x 1 -> 6553. Epoch 2: 0.1 + 0.9 x 6553/65535 -> 12451, the
+    value the official localnet stored in the basic scenario (parity CI)."""
     first = run(n=2, stake_rao=[1_000_000_000, 0], weights={0: [(1, U16)]})
-    assert first.bonds == {0: [(1, U16)]}
+    assert first.bonds == {0: [(1, 6553)]}
     second = run(n=2, stake_rao=[1_000_000_000, 0], weights={0: [(1, U16)]}, bonds=first.bonds)
+    assert second.bonds == {0: [(1, 12451)]} and second.dividends == [U16, 0]
+
+
+def test_yuma3_bonds_follow_each_weight() -> None:
+    """many_miners on Real stored m1..m4 = 4980, 3735, 2489, 1244 after two epochs."""
+    w = {0: [(1, 65535), (2, 49151), (3, 32768), (4, 16384)]}
+    kw = dict(n=5, stake_rao=[1_000_000_000, 0, 0, 0, 0], weights=w)
+    first = run(**kw)
+    second = run(**kw, bonds=first.bonds)
+    assert second.bonds == {0: [(1, 4980), (2, 3735), (3, 2489), (4, 1244)]}
+
+
+def test_classic_bonds_when_yuma3_is_off() -> None:
+    """Classic Yuma: column-normalized EMA, stored column max-upscaled (65535)."""
+    first = run(n=2, stake_rao=[1_000_000_000, 0], weights={0: [(1, U16)]}, yuma3=False)
+    assert first.bonds == {0: [(1, U16)]}
+    second = run(
+        n=2, stake_rao=[1_000_000_000, 0], weights={0: [(1, U16)]}, bonds=first.bonds, yuma3=False
+    )
     assert second.bonds == {0: [(1, U16)]} and second.dividends == [U16, 0]
 
 
@@ -146,11 +168,11 @@ def test_bonds_to_a_neuron_registered_since_the_last_epoch_are_dropped() -> None
         n=2,
         stake_rao=[1_000_000_000, 0],
         weights={0: [(1, U16)]},
-        bonds={0: [(1, U16)]},
+        bonds={0: [(1, 30000)]},
         block_at_registration=[10, 495],  # registered after the bond cutoff (491)
         last_update=[498, 495],
     )
-    assert o.bonds == {0: [(1, U16)]}  # rebuilt from this epoch's delta only
+    assert o.bonds == {0: [(1, 6553)]}  # the old bond is dropped: 0.1 x 1, not 0.1 + 0.9 x old
 
 
 def test_inactive_validator_loses_its_vote() -> None:

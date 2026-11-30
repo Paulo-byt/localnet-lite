@@ -336,12 +336,17 @@ class Runner:
                         for d, v in (tuple(x) for x in row)
                     }
         crv = await self.client.query(S.CommitRevealWeightsEnabled, [self.netuid])
+        settings = {}
+        for name in ("Yuma3On", "LiquidAlphaOn", "BondsPenalty", "Kappa", "BondsMovingAverage"):
+            value = await self.client.query(getattr(S, name), [self.netuid])
+            settings[name] = value if isinstance(value, bool) else int(value or 0)
         return {
             "block": mg.block,
             "num_uids": len(mg.neurons),
             "neurons": neurons,
             "weights": weights,
             "bonds": bonds,
+            "yuma_settings": settings,
             "commit_reveal_weights_enabled": bool(crv),
             "tempo": mg.tempo,
         }

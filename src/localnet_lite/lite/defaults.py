@@ -35,6 +35,16 @@ LITE_OVERRIDES: dict[str, tuple[Any, str]] = {
     ),
 }
 
+# Per-subnet Yuma settings the capture didn't read. Values from the runtime source at
+# 24e1fc7b (D12) and, for Yuma3On, from the bonds the official localnet stores (parity
+# CI: 0.1 then 0.19 of the weight, the Yuma3 EMA, not classic). `lnl parity` reads all
+# three from Real and compares them.
+UNCAPTURED_SUBNET_PARAMS: dict[str, Any] = {
+    "Yuma3On": True,
+    "LiquidAlphaOn": False,
+    "BondsPenalty": 65535,
+}
+
 
 @dataclass(frozen=True)
 class Defaults:
@@ -112,6 +122,8 @@ def load_defaults() -> Defaults:
     cap = _capture()
     subnet = {k: v for k, v in (cap.get("subnet_params") or {}).items() if k not in DYNAMIC}
     globals_ = {k: v for k, v in (cap.get("global_params") or {}).items() if k not in DYNAMIC}
+    for name, value in UNCAPTURED_SUBNET_PARAMS.items():
+        subnet.setdefault(name, value)
     for name in ("CommitRevealWeightsEnabled",):
         subnet[name] = LITE_OVERRIDES[name][0]
     globals_["AdminFreezeWindow"] = LITE_OVERRIDES["AdminFreezeWindow"][0]

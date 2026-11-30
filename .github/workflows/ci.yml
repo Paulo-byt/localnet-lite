@@ -56,6 +56,9 @@ jobs:
       # The full suite with the SDK installed: tests that skip without it (dev keys, Lite
       # client, end to end, trace parity) run here. Windows: the sdk-windows job.
       - run: uv run pytest -rs
+      - name: lnl scenario run, every scenario (Lite)
+        shell: bash
+        run: for f in scenarios/*.yaml; do uv run lnl scenario run "$f" --block-time 0.05 || exit 1; done
       - name: RAM of lnl-state + miner + validator (captured 0.25 s blocks)
         run: |
           uv run python -m examples.reference_subnet.run_lite --rounds 2 --block-time 0.25 --json ram.json
@@ -98,6 +101,9 @@ jobs:
           uv export --extra sdk --no-hashes --no-emit-project --quiet -o sdk-requirements.txt
           uv pip install --only-binary :all: --find-links wheels -r sdk-requirements.txt
       - run: uv run pytest -rs
+      - name: lnl scenario run, every scenario (Lite)
+        shell: bash
+        run: for f in scenarios/*.yaml; do uv run lnl scenario run "$f" --block-time 0.05 || exit 1; done
       - name: RAM of lnl-state + miner + validator (captured 0.25 s blocks)
         run: |
           uv run python -m examples.reference_subnet.run_lite --rounds 2 --block-time 0.25 --json ram.json

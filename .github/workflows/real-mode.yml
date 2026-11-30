@@ -1,0 +1,104 @@
+name: Real mode and parity
+
+# CI only (never Docker on a dev laptop).
+# - parity: runs every scenario in scenarios/ on Lite and on the official localnet image,
+#   pinned to the digest Lite's defaults were captured from, and publishes the reports.
+# - devcontainer: builds Real mode's .devcontainer with the Dev Containers CLI (what a
+#   codespace runs, minus GitHub's hosting) and checks the node answers on localhost:9944.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-mode-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Official localnet image at the capture's digest
+        run: |
+          IMAGE=$(python3 -c "import json; print(json.load(open('src/localnet_lite/defaults/localnet_capture.json'))['image']['digest'])")
+          echo "image: $IMAGE"
+          docker run -d --name local_chain -p 9944:9944 -p 9945:9945 "$IMAGE"
+          for i in $(seq 1 90); do
+            curl -fsS -H 'Content-Type: application/json' \
+              -d '{"id":1,"jsonrpc":"2.0","method":"chain_getHeader","params":[]}' \
+              http://127.0.0.1:9944 | grep -q '"number"' && exit 0
+            sleep 2
+          done
+          docker logs --tail 80 local_chain; exit 1
+      - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - name: lnl parity, every scenario
+        run: |
+          status=0
+          for f in scenarios/*.yaml; do
+            s=$(basename "$f" .yaml)
+            uv run lnl parity "$f" --real-endpoint ws://127.0.0.1:9944 --json "parity-$s.json" \
+              > "parity-$s.txt" 2>&1 || status=1
+            cat "parity-$s.txt"
+          done
+          exit $status
+      - name: Summary
+        if: always()
+        run: |
+          for f in parity-*.txt; do
+            { echo "## ${f%.txt}"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: parity-reports
+          path: |
+            parity-*.txt
+            parity-*.json
+          if-no-files-found: warn
+      - name: Node logs on failure
+        if: failure()
+        run: docker logs --tail 200 local_chain || true
+      - name: Stop the localnet
+        if: always()
+        run: docker rm -f local_chain || true
+
+  devcontainer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build and start the Real-mode devcontainer
+        run: |
+          start=$(date +%s)
+          npx --yes @devcontainers/cli@0.91.0 up --workspace-folder . | tail -5
+          echo "devcontainer up after $(( $(date +%s) - start )) s"
+      - name: The node answers on localhost:9944 inside it
+        run: |
+          start=$(date +%s)
+          npx --yes @devcontainers/cli@0.91.0 exec --workspace-folder . bash -c '
+            for i in $(seq 1 90); do
+              curl -fsS -H "Content-Type: application/json" \
+                -d "{\"id\":1,\"jsonrpc\":\"2.0\",\"method\":\"chain_getHeader\",\"params\":[]}" \
+                http://127.0.0.1:9944 && exit 0
+              sleep 2
+            done
+            exit 1'
+          echo
+          echo "RPC answered $(( $(date +%s) - start )) s after the container was up" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The image is the captured digest
+        run: |
+          WANT=$(python3 -c "import json; print(json.load(open('src/localnet_lite/defaults/localnet_capture.json'))['image']['digest'])")
+          docker ps --format '{{.Image}}' | tee images.txt
+          grep -qxF "$WANT" images.txt
+      - name: Stop
+        if: always()
+        run: docker ps -aq | xargs -r docker rm -f

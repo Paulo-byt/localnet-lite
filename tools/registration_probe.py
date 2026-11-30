@@ -113,7 +113,16 @@ async def register_all(
         for i in range(1, attempts + 1):
             t = time.perf_counter()
             try:
-                r = await client.execute(bt.BurnedRegister(netuid=netuid), w, shielded=shielded)
+                if shielded is False:
+                    # BurnedRegister sets mev_shield_required, so execute() always shields
+                    # it; submit_call() is the SDK's public escape hatch that honours the
+                    # documented `shielded=False` opt-out.
+                    call = bt.calls.SubtensorModule.burned_register(
+                        netuid=netuid, hotkey=w.hotkey.ss58_address
+                    )
+                    r = await client.submit_call(call, w, shielded=False)
+                else:
+                    r = await client.execute(bt.BurnedRegister(netuid=netuid), w)
                 ok, err = r.success, (None if r.success else getattr(r.error, "name", None))
                 msg = "" if r.success else (r.message or "")[:160]
             except bt.ChainError as e:
@@ -178,7 +187,7 @@ def main() -> int:
     ap.add_argument("--attempts", type=int, default=10)
     ap.add_argument("--next-key", action="store_true")
     ap.add_argument("--skip-link-measurements", action="store_true")
-    ap.add_argument("--unshielded", action="store_true", help="execute(..., shielded=False)")
+    ap.add_argument("--unshielded", action="store_true", help="submit_call(..., shielded=False)")
     args = ap.parse_args()
     os.environ.setdefault(
         "BTCLI_TOKEN_SYMBOLS_CACHE", os.path.join(tempfile.mkdtemp(), "symbols.json")

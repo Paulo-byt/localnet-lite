@@ -11,15 +11,15 @@ Don't edit it.
 
 | | |
 |---|---|
-| Works now | Lite mode on Windows/macOS/Linux: `lnl up/down/status/top`, `localnet_lite.connect()` (+ `connect_blocking()`), the reference subnet end to end, `lnl doctor`, in-memory dev keys |
-| Planned / in progress | Phase 5: Real mode (Codespaces), `lnl parity`, scenario files (see below) |
-| Pinned SDK | `bittensor==11.3.7` (`bittensor-core` 0.1.14), the `sdk` extra in `pyproject.toml` (D2, D5) |
+| Works now | Lite mode on Windows/macOS/Linux: `lnl up/down/status/top`, `localnet_lite.connect()` (+ `connect_blocking()`), the reference subnet end to end, `lnl doctor`, in-memory dev keys. Scenario files + `lnl scenario check/run` (Lite, 3 OSes). `lnl parity` (CI against the official image: all 3 scenarios PARITY) |
+| Built, not yet run live | `lnl up --real` / `lnl down --real [--delete]` (Codespaces via gh; unit-tested with gh mocked; the devcontainer itself is built and answers RPC in CI). Blocked on the gh `codespace` scope (below) |
+| Pinned SDK | the `sdk` extra in `pyproject.toml`, the only place the version is written (rule c; D2, D5) |
 | Python | 3.13 only (D6) |
 | Windows wheel | https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5 (attested; install steps in README) |
 | Real-chain reference | `src/localnet_lite/defaults/localnet_capture.json`: official localnet image `ghcr.io/raofoundation/subtensor-localnet@sha256:90eaa14c…ffae8`, spec 497 |
-| Tests | 126 per OS with the SDK, 97 + 14 skipped without it (CI run 46312077785) |
+| Tests | 178 per OS with the SDK, 143 + 15 skipped without it (CI run 46415243862) |
 | Last green CI | https://github.com/Paulo-byt/localnet-lite/actions/runs/46312077785 (`b2140ba`) |
-| Open issues | Q1 not fully answered: whether staking (slippage protection off) earns a non-owner a permit; the probe failed with "signature does not match" (D8). `lnl top` has been run in PowerShell/VS Code, not yet in Windows Terminal itself |
+| Open issues | **Needs the user:** `gh auth refresh -h github.com -s codespace` (browser approval), then the live Real-mode run (time to ready, laptop RAM). Root cause of retried shielded registrations failing with `BadProof`/`AncientBirthBlock` on Real (now retried; D10), probably the same "signature does not match" that stopped the Q1 probe (D8). `lnl top` has been run in PowerShell/VS Code, not yet in Windows Terminal itself |
 
 ## Phase 0: skeleton (29 Nov)
 
@@ -74,4 +74,47 @@ Don't edit it.
 
 ## Phase 5: Real mode, parity, scenarios
 
-_(in progress; each step is logged here as it lands)_
+- **Blocker (needs the user): the gh token has no `codespace` scope.** `gh codespace list`
+  fails with `HTTP 403 … needs the "codespace" scope`. Fix (browser approval, so the user
+  must run it): `gh auth refresh -h github.com -s codespace`. Until then nothing can create,
+  start or stop a codespace from this laptop, so the live Real-mode run (time to ready,
+  laptop RAM) is pending. Everything else in Phase 5 continues; the Real side of
+  `lnl parity` is exercised in CI against the same official image (Docker on the runner,
+  never on the laptop).
+- **5.1 Real mode** (`ed7f29f`):
+  - `.devcontainer/` is a compose devcontainer: the official image pinned to the capture
+    digest (a test enforces it) next to a workspace container, with 9944/9945 forwarded.
+  - `lnl up --real` creates or resumes ONE codespace on the smallest machine with a 30 m
+    idle timeout, then forwards the ports in the background. `lnl down --real [--delete]`.
+  - `connect()` with `LNL_MODE=real` finds the forwarded endpoint (`.lnl/real.json`).
+  - Tests fake gh.
+  - CI builds the devcontainer with the Dev Containers CLI: up in 20 s, the node answered
+    26 s later, digest checked (job `devcontainer`, run 46415243885). Not the same as a
+    codespace, but it's the same config.
+  - [REAL_MODE.md](REAL_MODE.md) covers how it works, costs and quota, and any Docker host.
+  - Pydantic and PyYAML were added first (`05f2921`).
+- **5.2/5.3 Scenarios and parity** (`9757546`):
+  - `scenarios/basic.yaml`, `many_miners.yaml` and `no_permit_validator.yaml`, validated by
+    pydantic.
+  - `lnl scenario check|run` (run uses a private Lite chain, stopped afterwards).
+  - `lnl parity` reports steps, differences, expected differences (emissions; `active` when
+    timing differs) and notes.
+  - CI (`03cc11b`): the SDK jobs run every scenario on 3 OSes; `real-mode.yml` runs parity
+    against the official image.
+- **What parity found, and the fixes** (D10):
+  - `active` was always True in Lite. The runtime's cutoff is factor x tempo / 1000 = 138
+    blocks, applied at epochs. Lite now models it (`06b34e2`), and timing-dependent
+    mismatches are labelled (`aa0f407`).
+  - Retried shielded registrations on Real fail with `AncientBirthBlock`/`BadProof`; both are
+    now retried (`a67c8f7`, `198a643`). The root cause is open. A young-chain hypothesis was
+    tested and refuted.
+  - D8's "only Alice is pre-funded" was wrong: Bob and Charlie hold 1,000,000 TAO; Dave,
+    Eve and Ferdie hold 2,000.
+  - Result: **all three scenarios PARITY**
+    (https://github.com/Paulo-byt/localnet-lite/actions/runs/46415243885).
+- **Check and fix:**
+  - A Spike 3 test flaked on Windows (empty weights row when no miner was seen yet); fixed
+    (`3680074`).
+  - Scenario errors no longer wrap on Linux (`32cdca2`).
+  - This file repeated the SDK version (rule c); removed.
+  - REAL_MODE/ARCHITECTURE/README wording checked against what ran (`2c01236`).

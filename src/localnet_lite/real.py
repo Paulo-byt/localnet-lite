@@ -39,6 +39,7 @@ REMOTE_PORTS = (9944, 9945)
 SCOPE_HINT = "gh auth refresh -h github.com -s codespace"
 STOPPED = frozenset({"Shutdown", "ShuttingDown"})
 CREATE_TIMEOUT = 1200.0  # seconds
+FORWARD_RESTART_PAUSE = 3.0  # seconds before restarting a forwarder that exited
 
 Gh = Callable[[list[str]], str]  # runs `gh <args>`, returns stdout, raises RealModeError
 
@@ -59,6 +60,7 @@ class RealRun:
     started_at: float
     seconds_to_available: float = 0.0
     seconds_to_rpc: float = 0.0
+    forward_restarts: int = 0  # the forwarder exits while the node is still starting
 
 
 def repo() -> str:
@@ -217,6 +219,14 @@ def _spawn_forwarder(exe: str, name: str, ports: tuple[int, int], log: Path) -> 
     return proc.pid
 
 
+def _alive(pid: int) -> bool:
+    """Running, and not a zombie (the forwarder isn't reaped by its detached parent)."""
+    try:
+        return psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
+    except psutil.Error:
+        return False
+
+
 def _is_forwarder(pid: int) -> bool:
     try:
         cmd = " ".join(psutil.Process(pid).cmdline())
@@ -282,6 +292,7 @@ def up(
     rpc_timeout: float = 600,
     port_free: Callable[[int], bool] | None = None,
     say: Callable[[str], None] = lambda _m: None,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> RealRun:
     """Create or resume the codespace, forward its ports, wait until the node answers."""
     # gh codespace create waits while the codespace is provisioned (minutes on a cold
@@ -343,13 +354,20 @@ def up(
         seconds_to_available=round(t_available, 1),
     )
     _write_state(state_dir, run)
+    # The node may still be starting inside the codespace. `gh codespace ports forward`
+    # exits on the first refused connection (live run, 30 Nov), so restart it until the
+    # node answers or the timeout passes.
     deadline = time.monotonic() + rpc_timeout
+    log = state_dir / "real-forward.log"
     while not rpc_ready(run.endpoint):
-        if not psutil.pid_exists(pid):
-            raise RealModeError(f"the port forwarder exited; see {state_dir / 'real-forward.log'}")
         if time.monotonic() > deadline:
             raise RealModeError(f"the localnet didn't answer on {run.endpoint} in {rpc_timeout}s")
-        time.sleep(1)
+        if not _alive(run.forward_pid):
+            sleep(FORWARD_RESTART_PAUSE)
+            run.forward_pid = _spawn_forwarder(exe, name, ports, log)
+            run.forward_restarts += 1
+            _write_state(state_dir, run)
+        sleep(1)
     run.seconds_to_rpc = round(time.monotonic() - t0, 1)
     _write_state(state_dir, run)
     return run

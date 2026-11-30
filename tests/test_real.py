@@ -108,6 +108,7 @@ def forwarder(monkeypatch):
 
     monkeypatch.setattr(real, "_spawn_forwarder", spawn)
     monkeypatch.setattr(real, "_is_forwarder", lambda pid: pid in alive)
+    monkeypatch.setattr(real, "_alive", lambda pid: pid in alive)
     monkeypatch.setattr(real, "_kill", lambda pid: alive.discard(pid))
     monkeypatch.setattr(real, "rpc_ready", lambda endpoint, timeout=3.0: bool(alive))
     monkeypatch.setattr(real.psutil, "pid_exists", lambda pid: pid in alive)
@@ -304,3 +305,23 @@ def test_cli_down_delete_needs_real_and_confirmation(tmp_path, monkeypatch) -> N
     assert r.exit_code != 0 and calls == []  # declined: nothing deleted
     r = runner.invoke(app, ["down", "--real", "--delete", "--yes"])
     assert r.exit_code == 0 and calls == [True]
+
+
+def test_forwarder_is_restarted_while_the_node_starts(tmp_path, forwarder, monkeypatch) -> None:
+    """Live run (30 Nov): gh's forwarder exits on the first refused connection while the
+    localnet inside the codespace is still starting. It's restarted until the node answers."""
+    _, alive = forwarder
+    spawned: list[int] = []
+
+    def spawn(exe, name, ports, log):
+        pid = 5000 + len(spawned)
+        spawned.append(pid)
+        if len(spawned) == 3:  # the node is up by the third forwarder
+            alive.add(pid)
+        return pid  # the first two exit at once (never alive)
+
+    monkeypatch.setattr(real, "_spawn_forwarder", spawn)
+    monkeypatch.setattr(real, "rpc_ready", lambda endpoint, timeout=3.0: 5002 in alive)
+    run = real.up(tmp_path, gh=FakeGh(), exe="gh", port_free=free, sleep=lambda _s: None)
+    assert run.forward_restarts == 2 and run.forward_pid == 5002
+    assert real.read_state(tmp_path).forward_restarts == 2

@@ -316,17 +316,26 @@ def test_no_emissions_before_start_call(chain) -> None:
     assert all(x.emission == 0 and x.alpha_stake == 0 for x in chain.subnets[n].neurons)
 
 
-def test_approximate_emissions_flow_to_owner_and_weighted_miner(chain) -> None:
+def test_yuma_emissions_match_the_real_chain_per_epoch(chain) -> None:
+    """Per epoch at tempo 10 the runtime pays 10 x 410,002,288 rao to the validator slot
+    and the same to the miner slot (DECISIONS.md D12; Real: owner and miner emission
+    4,100,022,880 in parity CI). The owner cut (10 x 179,995,422) goes to the owner hotkey."""
     n = _subnet_with_miner(chain)
     submit(chain, "SubtensorModule", "start_call", C, netuid=n)
     chain.op_advance(chain.subnets[n].params["WeightsSetRateLimit"])
     assert weights(chain, n, HOT_C, [1], [1])["success"]
     chain.op_advance(2 * chain.subnets[n].params["Tempo"] + 1)
     owner, miner = chain.subnets[n].neurons
-    assert owner.validator_permit and owner.emission > 0 and owner.dividends == U16_MAX
-    assert miner.incentive == U16_MAX and miner.emission > 0
-    # APPROXIMATE split per epoch: 18 % owner + 41 % validators to the owner, 41 % miner
-    assert abs(owner.emission / miner.emission - 59 / 41) < 0.01
+    assert (
+        owner.validator_permit and owner.dividends == U16_MAX and owner.validator_trust == U16_MAX
+    )
+    assert miner.incentive == U16_MAX and miner.consensus == U16_MAX
+    assert owner.emission == miner.emission == 4_100_022_880
+    before = (owner.alpha_stake, miner.alpha_stake)
+    sn = chain.subnets[n]
+    chain.op_advance(sn.last_epoch + int(sn.params["Tempo"]) - chain.head)  # one more epoch
+    assert miner.alpha_stake - before[1] == 4_100_022_880
+    assert owner.alpha_stake - before[0] == 4_100_022_880 + 10 * 179_995_422
 
 
 def test_activity_cutoff_is_tempo_relative_and_set_at_epochs(chain) -> None:

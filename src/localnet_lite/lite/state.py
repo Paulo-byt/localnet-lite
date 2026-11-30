@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import fixed, yuma
 from .defaults import Defaults
 from .mlkem import encapsulation_key
 
@@ -26,6 +28,36 @@ EXTRINSIC_INDEX = 2  # real blocks carry two inherents (timestamp, ...) before e
 # 13889 is the runtime default (subtensor docs, hyperparameters/activity-cutoff-factor);
 # the capture recorded its bounds (1000..50000). Found by `lnl parity` (D10).
 ACTIVITY_CUTOFF_FACTOR_MILLI = 13_889
+
+# Coinbase (run_coinbase.rs, subnets/emission_weights.rs at 24e1fc7b; D12). Emission weights
+# are u64 parts of u64::MAX: owner = InitialSubnetOwnerCut (11796/65535, about 18%), the
+# validator slot is half of the rest, and the miner slot absorbs the rounding.
+DEFAULT_BLOCK_EMISSION = 1_000_000_000  # rao of alpha per block, before halvings
+OWNER_EMISSION = 11_796 * fixed.U64_MAX // 65_535
+VALIDATOR_EMISSION = (fixed.U64_MAX - OWNER_EMISSION) // 2
+MINER_EMISSION = fixed.U64_MAX - OWNER_EMISSION - VALIDATOR_EMISSION
+
+
+def emission_share(alpha_out: int, weight: int) -> int:
+    """`tou64!(alpha_out * emission_weight_to_fixed(weight))` in U96F32."""
+    return fixed.to_int(
+        fixed.mul(
+            fixed.from_int(alpha_out),
+            fixed.div(fixed.from_int(weight), fixed.from_int(fixed.U64_MAX)),
+        )
+    )
+
+
+def block_emission(issuance: int) -> int:
+    """block_emission.rs get_block_emission_for_issuance: halves each time issuance passes
+    another half of the remaining 21M supply (10.5M TAO first). Locally it stays at 1 alpha
+    per block: 10.5M blocks would take a month of 0.25 s blocks."""
+    half = 10_500_000_000_000_000
+    if issuance >= 2 * half:
+        return 0
+    residual = math.floor(math.log2(1 / (1 - issuance / (2 * half))))
+    return DEFAULT_BLOCK_EMISSION >> residual
+
 
 # The public Substrate development accounts (sr25519 //Name; secrets are public).
 DEV_COLDKEYS = {
@@ -97,10 +129,12 @@ class Neuron:
     registered_at: int
     last_update: int
     axon: dict = field(default_factory=_empty_axon)
-    alpha_stake: int = 0
-    emission: int = 0
+    alpha_stake: int = 0  # rao: emissions credited to this hotkey, plus stake added to it
+    emission: int = 0  # rao, the last epoch's combined emission (as the runtime stores it)
     incentive: int = 0  # u16 (PerU16)
     dividends: int = 0  # u16
+    consensus: int = 0  # u16
+    validator_trust: int = 0  # u16
     validator_permit: bool = False
     active: bool = True  # recomputed at each epoch (activity_cutoff)
 
@@ -117,10 +151,15 @@ class Subnet:
     locked: int
     neurons: list[Neuron] = field(default_factory=list)
     weights: dict[int, list[tuple[int, int]]] = field(default_factory=dict)
-    last_epoch: int = 0
+    bonds: dict[int, list[tuple[int, int]]] = field(default_factory=dict)  # u16, col-max-upscaled
+    last_epoch: int = 0  # LastEpochBlock
+    last_step: int = 0  # LastMechansimStepBlock (bonds masking)
     first_emission: int | None = None
     subtoken_enabled: bool = False
-    pending_alpha: int = 0
+    pending_server: int = 0  # PendingServerEmission (rao)
+    pending_validator: int = 0  # PendingValidatorEmission
+    pending_owner_cut: int = 0  # PendingOwnerCut
+    alpha_out_issued: int = 0  # alpha emitted to participants so far
     tao_in: int = 0
     alpha_in: int = 0
 
@@ -532,66 +571,90 @@ class Chain:
             "AdminActionProhibitedDuringWeightsWindow",
         )
 
-    # -- emissions: APPROXIMATE (LITE_CHAIN_SPEC.md §7) ----------------------------------
+    # -- coinbase + Yuma epoch (ported from the runtime: lite/yuma.py, DECISIONS.md D12) -----
     def _block_step(self, sn: Subnet) -> None:
-        if sn.netuid == 0 or sn.first_emission is None or self.head < sn.first_emission:
+        """run_coinbase.rs, per block: accrue the subnet's alpha emission into the owner,
+        validator and miner slots once emissions have started; then, every `tempo` blocks,
+        drain them through the epoch. Epochs also run before `start_call` (with nothing to
+        pay), as on the real chain: they assign permits and activity."""
+        if sn.netuid == 0:
             return
-        sn.pending_alpha += self.d.alpha_emission_per_block_rao
+        if sn.first_emission is not None and self.head >= sn.first_emission:
+            alpha_out = block_emission(sn.alpha_out_issued)
+            sn.alpha_out_issued += alpha_out
+            sn.pending_owner_cut += emission_share(alpha_out, OWNER_EMISSION)
+            sn.pending_validator += emission_share(alpha_out, VALIDATOR_EMISSION)
+            sn.pending_server += emission_share(alpha_out, MINER_EMISSION)
         if self.head - sn.last_epoch >= int(sn.params["Tempo"]):
             self._epoch(sn)
 
     def _epoch(self, sn: Subnet) -> None:
-        """APPROXIMATE, not Yuma: 18% owner, 41% miners by stake-weighted weights, 41%
-        validators pro rata stake (equal shares when no one has stake). No consensus
-        clipping, bonds or EMA. Permits: owner + top MaxAllowedValidators by stake > 0."""
-        pool, sn.pending_alpha, sn.last_epoch = sn.pending_alpha, 0, self.head
-        # run_epoch.rs: inactive when last_update + activity_cutoff < current block; an
-        # inactive validator's weights don't count until it sets weights again.
-        cutoff = self.activity_cutoff(sn)
-        for n in sn.neurons:
-            n.active = n.last_update + cutoff >= self.head
-        k = int(sn.params["MaxAllowedValidators"])
-        ranked = sorted(
-            (n for n in sn.neurons if n.alpha_stake > 0), key=lambda n: (-n.alpha_stake, n.uid)
-        )[:k]
-        permitted = {n.uid for n in ranked}
-        if sn.owner_uid is not None:
-            permitted.add(sn.owner_uid)
-        for n in sn.neurons:
-            n.validator_permit = n.uid in permitted
-            n.emission = 0
-        voters = [u for u in permitted if sn.weights.get(u) and sn.neurons[u].active]
-        stake = {u: sn.neurons[u].alpha_stake for u in voters}
-        total_stake = sum(stake.values())
-        share = {u: (stake[u] / total_stake if total_stake else 1 / len(voters)) for u in voters}
-        incentive = [0.0] * len(sn.neurons)
-        for u in voters:
-            row = sn.weights[u]
-            row_sum = sum(w for _, w in row) or 1
-            for dst, w in row:
-                if dst < len(incentive):
-                    incentive[dst] += share[u] * w / row_sum
-        inc_sum = sum(incentive)
-        owner_cut, miner_pool, val_pool = pool * 18 // 100, pool * 41 // 100, pool * 41 // 100
-        if sn.owner_uid is not None:
-            self._credit(sn, sn.owner_uid, owner_cut)
-        for n in sn.neurons:
-            frac = incentive[n.uid] / inc_sum if inc_sum else 0.0
-            n.incentive = round(frac * U16_MAX)
-            if frac:
-                self._credit(sn, n.uid, int(miner_pool * frac))
-        for u in voters:
-            sn.neurons[u].dividends = round(share[u] * U16_MAX)
-            self._credit(sn, u, int(val_pool * share[u]))
+        """drain_pending + distribute_emission: run Yuma, then pay the owner cut to the
+        owner hotkey, incentive to miners (burned if it's an owner hotkey) and dividends to
+        validators pro rata from the validator pool. No root stake, childkeys or
+        collateral on a local chain, so those branches are absent."""
+        server, validator, owner_cut = sn.pending_server, sn.pending_validator, sn.pending_owner_cut
+        sn.pending_server = sn.pending_validator = sn.pending_owner_cut = 0
+        p = sn.params
+        ns = sn.neurons
+        out = yuma.epoch(
+            yuma.EpochInput(
+                n=len(ns),
+                current_block=self.head,
+                activity_cutoff=self.activity_cutoff(sn),
+                last_update=[n.last_update for n in ns],
+                block_at_registration=[n.registered_at for n in ns],
+                stake_rao=[n.alpha_stake for n in ns],
+                stake_threshold=int(self.globals.get("StakeThreshold") or 0),
+                owner_uid=sn.owner_uid,
+                validator_permit=[n.validator_permit for n in ns],
+                max_allowed_validators=int(p["MaxAllowedValidators"]),
+                weights=sn.weights,
+                bonds=sn.bonds,
+                kappa=int(p["Kappa"]),
+                bonds_penalty=int(p.get("BondsPenalty", U16_MAX)),
+                bonds_moving_average=int(p["BondsMovingAverage"]),
+                bond_cutoff_block=sn.last_step + 1 if sn.last_step else self.head - int(p["Tempo"]),
+                mining_budget=server,
+                dividend_budget=validator,
+            )
+        )
+        sn.last_epoch = self.head
+        for n in ns:
+            u = n.uid
+            n.active = out.active[u]
+            n.validator_permit = out.new_validator_permit[u]
+            n.consensus, n.incentive = out.consensus[u], out.incentive[u]
+            n.dividends, n.validator_trust = out.dividends[u], out.validator_trust[u]
+            n.emission = out.combined_emission[u]
+        for u, row in out.bonds.items():
+            if row:
+                sn.bonds[u] = row
+            else:
+                sn.bonds.pop(u, None)
+        # distribute_dividends_and_incentives
+        owner_uid = sn.owner_uid
+        if owner_uid is not None:
+            ns[owner_uid].alpha_stake += owner_cut
+        owner_hotkeys = {n.uid for n in ns if n.coldkey == sn.owner_coldkey}
+        for n in ns:
+            if out.server_emission[n.uid] and n.uid not in owner_hotkeys:
+                n.alpha_stake += out.server_emission[n.uid]
+        pool = validator if sum(out.server_emission) else validator + server
+        total_divs = sum(out.validator_emission)
+        if total_divs:
+            pool_fx = fixed.from_int(pool)
+            for n in ns:
+                share = fixed.div(
+                    fixed.from_int(out.validator_emission[n.uid]), fixed.from_int(total_divs)
+                )
+                n.alpha_stake += fixed.to_int(fixed.mul(pool_fx, share))
+        sn.last_step = self.head
 
     @staticmethod
     def activity_cutoff(sn: Subnet) -> int:
         """utils/misc.rs get_activity_cutoff_blocks: factor x tempo / 1000, at least 1."""
         return max(1, ACTIVITY_CUTOFF_FACTOR_MILLI * int(sn.params["Tempo"]) // 1000)
-
-    def _credit(self, sn: Subnet, uid: int, alpha: int) -> None:
-        sn.neurons[uid].alpha_stake += alpha
-        sn.neurons[uid].emission += alpha
 
     # -- storage reads --------------------------------------------------------------------
     PARAM_ITEMS = frozenset(
@@ -664,6 +727,8 @@ class Chain:
                 )
             if item == "Weights":
                 return [list(x) for x in sn.weights.get(int(p[1]), [])]
+            if item == "Bonds":
+                return [list(x) for x in sn.bonds.get(int(p[1]), [])]
         if module == "System" and item == "Account":
             return {
                 "nonce": self.nonces.get(p[0], 0),
@@ -676,7 +741,7 @@ class Chain:
 
     def _missing(self, item: str) -> Any:
         """A per-subnet item queried for a subnet that doesn't exist: the storage default."""
-        if item in {"LastUpdate", "ValidatorPermit", "Weights"}:
+        if item in {"LastUpdate", "ValidatorPermit", "Weights", "Bonds"}:
             return []
         if item in {"SubnetworkN", "SubnetLocked", "NetworkRegisteredAt", "Burn"}:
             return 0
@@ -716,7 +781,7 @@ class Chain:
             "alpha_out_emission": 0,
             "alpha_in_emission": 0,
             "tao_in_emission": 0,
-            "pending_alpha_emission": sn.pending_alpha,
+            "pending_alpha_emission": sn.pending_server + sn.pending_validator,
             "pending_root_emission": 0,
             "subnet_volume": 0,
             "moving_price": {"bits": 0},
@@ -748,14 +813,14 @@ class Chain:
             "axons": [n.axon for n in ns],
             "active": [n.active for n in ns],
             "validator_permit": [n.validator_permit for n in ns],
-            "pruning_score": [n.incentive for n in ns],
+            "pruning_score": [],  # the runtime returns empty lists for these three (capture)
             "last_update": [n.last_update for n in ns],
             "emission": [n.emission for n in ns],
             "dividends": [n.dividends for n in ns],
             "incentives": [n.incentive for n in ns],
-            "consensus": [n.incentive for n in ns],
-            "trust": [n.incentive for n in ns],
-            "rank": [n.incentive for n in ns],
+            "consensus": [n.consensus for n in ns],
+            "trust": [],
+            "rank": [],
             "block_at_registration": [n.registered_at for n in ns],
             "alpha_stake": [n.alpha_stake for n in ns],
             "tao_stake": [0 for _ in ns],

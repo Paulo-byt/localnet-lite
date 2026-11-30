@@ -381,3 +381,58 @@ forwarder exits on the first refused connection.
 **Learned.** The chain starts from genesis whenever the codespace starts. Shielded
 registration through the laptop-to-codespace link failed in all 20 attempts; that's open
 (REAL_MODE.md, Known issues). Evidence: `docs/evidence/real_mode_live_2026-11-30.md`.
+
+---
+
+## D12. Yuma consensus and the coinbase, ported from the runtime (2026-12-01)
+
+**Source.** The captured localnet image (`ghcr.io/raofoundation/subtensor-localnet@sha256:90eaa14c…`)
+carries the label `org.opencontainers.image.revision = 24e1fc7b12ea7ce9d390925dac602ba961997824`
+of RaoFoundation/subtensor. It was read from the registry's image config; this is the same commit
+CI's SDK fake comes from. Lite follows that commit:
+
+| What | File at 24e1fc7b |
+|---|---|
+| Epoch (Yuma branch, classic bonds) | `pallets/subtensor/src/epoch/run_epoch.rs`, `epoch_mechanism_with_budgets` |
+| Matrix helpers, weighted median, EMA | `pallets/subtensor/src/epoch/math.rs` |
+| Per-block emission, owner/validator/miner split, epoch scheduling, payouts | `pallets/subtensor/src/coinbase/run_coinbase.rs` (`emit_to_subnets`, `drain_pending`, `distribute_emission`, `distribute_dividends_and_incentives`) |
+| Emission weights (owner 11796/65535; validator half the rest; miner the remainder) | `pallets/subtensor/src/subnets/emission_weights.rs` |
+| Block emission (1 alpha before halvings) | `pallets/subtensor/src/coinbase/block_emission.rs` |
+| Defaults: Kappa 32767, BondsMovingAverage 900000, BondsPenalty 65535, Yuma3 off, liquid alpha off | `runtime/src/lib.rs`, `pallets/subtensor/src/lib.rs` |
+
+**What Lite now does** (`lite/yuma.py`, `lite/fixed.py`, `lite/state.py`):
+
+- I32F32/I64F64/U96F32 arithmetic on integer bits, in the runtime's order, truncating as the
+  `fixed` crate does for non-negative values.
+- Per block after `start_call`, alpha accrues to the owner, validator and miner slots.
+- Every `tempo` blocks the epoch runs; it also runs before `start_call`, with nothing to pay.
+  The epoch computes:
+  - stake normalisation and validator permits (top-k by stake, plus the owner);
+  - active stake, and the weight masks (no permit, self-weight except the owner, outdated);
+  - the stake-weighted median consensus, then clipping and validator trust;
+  - incentive, the classic EMA bonds and dividends;
+  - the emission split, with leftover rao apportioned in uid order.
+- Payouts: the owner cut goes to the owner hotkey; incentive to miners (burned for owner
+  hotkeys); dividends pro rata from the validator pool, or from both pools when no one has
+  incentive.
+- Rank, trust and pruning score are empty lists, as the runtime returns.
+
+**Checked.**
+
+- Per block: 410,002,288 rao to each of the validator and miner slots, and 179,995,422 to the
+  owner. Per 10-block epoch that's 4,100,022,880 and 8,200,045,760, which is what Real paid in
+  every parity run.
+- Real's many_miners epoch is reproduced to the rao: owner 4,100,022,880; m1 1,640,004,145;
+  m2 1,229,996,853; m3 820,014,584; m4 410,007,292 (`tests/test_yuma.py`).
+
+**Parity.** Consensus, incentive, dividends, rank, trust, emission and bonds are now compared
+exactly, with no tolerance (all are integers on both chains). The scenarios end with
+`wait_epochs: 2`, so both chains are read after the same epochs. Two fields remain expected
+differences, each for a timing reason:
+
+- `active`: the same rule on both, but a different number of blocks per run;
+- alpha stake: it accumulates every epoch since start_call.
+
+**Not ported:** commit-reveal masking (Lite has no commit-reveal), the Null consensus type,
+mechanisms other than 0, root dividends (no root stake on a localnet), childkeys, collateral,
+and the alpha-in/TAO pool injection, which affects prices, not payouts.

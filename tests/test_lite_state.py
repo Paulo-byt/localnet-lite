@@ -329,6 +329,29 @@ def test_approximate_emissions_flow_to_owner_and_weighted_miner(chain) -> None:
     assert abs(owner.emission / miner.emission - 59 / 41) < 0.01
 
 
+def test_activity_cutoff_is_tempo_relative_and_set_at_epochs(chain) -> None:
+    """Found by `lnl parity` on the official localnet: the epoch marks a neuron inactive
+    once last_update + factor x tempo / 1000 (138 blocks at tempo 10) < current block;
+    the stored ActivityCutoff (5000) is ignored. Setting weights doesn't flip it back
+    until the next epoch."""
+    n = _subnet_with_miner(chain)
+    sn = chain.subnets[n]
+    assert Chain.activity_cutoff(sn) == 138 and sn.params["ActivityCutoff"] == 5000
+    submit(chain, "SubtensorModule", "start_call", C, netuid=n)
+    owner, miner = sn.neurons
+    assert owner.active and miner.active  # new neurons start active
+    chain.op_advance(owner.last_update + 138 - chain.head)  # the window's last block
+    assert owner.active
+    chain.op_advance(int(sn.params["Tempo"]) + 1)  # at least one epoch after the window
+    assert sn.last_epoch - owner.last_update > 138
+    assert not owner.active and not miner.active
+    assert chain.metagraph(sn)["active"] == [False, False]
+    assert weights(chain, n, HOT_C, [1], [1])["success"]
+    assert not owner.active  # unchanged until the next epoch
+    chain.op_advance(int(sn.params["Tempo"]))
+    assert owner.active and not miner.active
+
+
 # --- reads, maps, runtime APIs, metagraph -------------------------------------------------
 
 

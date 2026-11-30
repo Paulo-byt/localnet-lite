@@ -21,6 +21,11 @@ from .mlkem import encapsulation_key
 
 U16_MAX = 65535
 EXTRINSIC_INDEX = 2  # real blocks carry two inherents (timestamp, ...) before extrinsics
+# The epoch's activity window is factor x tempo / 1000 blocks (utils/misc.rs
+# get_activity_cutoff_blocks); the stored ActivityCutoff (5000) is legacy and ignored.
+# 13889 is the runtime default (subtensor docs, hyperparameters/activity-cutoff-factor);
+# the capture recorded its bounds (1000..50000). Found by `lnl parity` (D10).
+ACTIVITY_CUTOFF_FACTOR_MILLI = 13_889
 
 # The public Substrate development accounts (sr25519 //Name; secrets are public).
 DEV_COLDKEYS = {
@@ -97,6 +102,7 @@ class Neuron:
     incentive: int = 0  # u16 (PerU16)
     dividends: int = 0  # u16
     validator_permit: bool = False
+    active: bool = True  # recomputed at each epoch (activity_cutoff)
 
 
 @dataclass
@@ -539,6 +545,11 @@ class Chain:
         validators pro rata stake (equal shares when no one has stake). No consensus
         clipping, bonds or EMA. Permits: owner + top MaxAllowedValidators by stake > 0."""
         pool, sn.pending_alpha, sn.last_epoch = sn.pending_alpha, 0, self.head
+        # run_epoch.rs: inactive when last_update + activity_cutoff < current block; an
+        # inactive validator's weights don't count until it sets weights again.
+        cutoff = self.activity_cutoff(sn)
+        for n in sn.neurons:
+            n.active = n.last_update + cutoff >= self.head
         k = int(sn.params["MaxAllowedValidators"])
         ranked = sorted(
             (n for n in sn.neurons if n.alpha_stake > 0), key=lambda n: (-n.alpha_stake, n.uid)
@@ -549,7 +560,7 @@ class Chain:
         for n in sn.neurons:
             n.validator_permit = n.uid in permitted
             n.emission = 0
-        voters = [u for u in permitted if sn.weights.get(u)]
+        voters = [u for u in permitted if sn.weights.get(u) and sn.neurons[u].active]
         stake = {u: sn.neurons[u].alpha_stake for u in voters}
         total_stake = sum(stake.values())
         share = {u: (stake[u] / total_stake if total_stake else 1 / len(voters)) for u in voters}
@@ -572,6 +583,11 @@ class Chain:
         for u in voters:
             sn.neurons[u].dividends = round(share[u] * U16_MAX)
             self._credit(sn, u, int(val_pool * share[u]))
+
+    @staticmethod
+    def activity_cutoff(sn: Subnet) -> int:
+        """utils/misc.rs get_activity_cutoff_blocks: factor x tempo / 1000, at least 1."""
+        return max(1, ACTIVITY_CUTOFF_FACTOR_MILLI * int(sn.params["Tempo"]) // 1000)
 
     def _credit(self, sn: Subnet, uid: int, alpha: int) -> None:
         sn.neurons[uid].alpha_stake += alpha
@@ -730,7 +746,7 @@ class Chain:
             "coldkeys": [n.coldkey for n in ns],
             "identities": [None for _ in ns],
             "axons": [n.axon for n in ns],
-            "active": [True for _ in ns],
+            "active": [n.active for n in ns],
             "validator_permit": [n.validator_permit for n in ns],
             "pruning_score": [n.incentive for n in ns],
             "last_update": [n.last_update for n in ns],

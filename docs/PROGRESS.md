@@ -12,14 +12,14 @@ Don't edit it.
 | | |
 |---|---|
 | Works now | Lite mode on Windows/macOS/Linux: `lnl up/down/status/top`, `localnet_lite.connect()` (+ `connect_blocking()`), the reference subnet end to end, `lnl doctor`, in-memory dev keys. Scenario files + `lnl scenario check/run` (Lite, 3 OSes). `lnl parity` (CI against the official image: all 3 scenarios PARITY) |
-| Built, not yet run live | `lnl up --real` / `lnl down --real [--delete]` (Codespaces via gh; unit-tested with gh mocked; the devcontainer itself is built and answers RPC in CI). Blocked on the gh `codespace` scope (below) |
+| Real mode, live (30 Nov) | `lnl up --real` creates or resumes the codespace, and the node is reachable (RPC 130 s cold, 84 s warm; forwarder 38–39 MB). **Shielded registration through the link fails (0/20)**, so the reference subnet and live parity haven't completed: an open issue, and the step that stopped Phase 5's live run |
 | Pinned SDK | the `sdk` extra in `pyproject.toml`, the only place the version is written (rule c; D2, D5) |
 | Python | 3.13 only (D6) |
 | Windows wheel | https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5 (attested; install steps in README) |
 | Real-chain reference | `src/localnet_lite/defaults/localnet_capture.json`: official localnet image `ghcr.io/raofoundation/subtensor-localnet@sha256:90eaa14c…ffae8`, spec 497 |
 | Tests | 178 per OS with the SDK, 143 + 15 skipped without it (CI run 46415243862) |
 | Last green CI | https://github.com/Paulo-byt/localnet-lite/actions/runs/46312077785 (`b2140ba`) |
-| Open issues | **Needs the user:** `gh auth refresh -h github.com -s codespace` (browser approval), then the live Real-mode run (time to ready, laptop RAM). Root cause of retried shielded registrations failing with `BadProof`/`AncientBirthBlock` on Real (now retried; D10), probably the same "signature does not match" that stopped the Q1 probe (D8). `lnl top` has been run in PowerShell/VS Code, not yet in Windows Terminal itself |
+| Open issues | **Live Real mode:** shielded registration fails through the codespace link (BadProof/AncientBirthBlock/era expiry, 0 of 20; REAL_MODE.md Known issues). Two codespaces exist, both Shutdown: `lnl-real` (fixed config) and `lnl-real-old-config` (unusable, original config; delete or keep is the user's call). Root cause of retried shielded registrations failing with `BadProof`/`AncientBirthBlock` on Real (now retried; D10), probably the same "signature does not match" that stopped the Q1 probe (D8). `lnl top` has been run in PowerShell/VS Code, not yet in Windows Terminal itself |
 
 ## Phase 0: skeleton (29 Nov)
 
@@ -118,3 +118,29 @@ Don't edit it.
   - Scenario errors no longer wrap on Linux (`32cdca2`).
   - This file repeated the SDK version (rule c); removed.
   - REAL_MODE/ARCHITECTURE/README wording checked against what ran (`2c01236`).
+
+### Phase 5, final step: live Real-mode run (30 Nov 2026), stopped by a stop rule
+
+- Preflight: the scope was granted, no codespace existed, and 2.07 GB RAM was available
+  (Chrome 2.46 GB, VS Code 1.32 GB, Claude 0.36 GB).
+- Fixes found by running live, each in its own commit:
+  - `651b937`: `gh codespace create` gets a 20-minute timeout.
+  - `7b1595e`: retries are recorded by error type.
+  - `f0d2f14`: the forwarder is restarted while the node starts.
+  - `246bbc1` and `2ec33e0`: the devcontainer gets Node.js and sshd, and publishes the
+    ports on the VM's loopback.
+  - `00a26ab`: the SDK's runtime-metadata cache is kept out of ~/.bittensor.
+- Codespace 1 (original config) never served the node; it was renamed
+  `lnl-real-old-config`. Codespace 2 (fixed config): cold, RPC answered at 130 s and the
+  first finalized block came at 134 s; warm, 84 s and 88 s. The forwarder used 38–39 MB,
+  and the laptop side peaked at 103 MB with an owner and a miner running.
+- **Stopped:** registration through the link failed in all 20 attempts (BadProof ×13,
+  AncientBirthBlock ×3, shield flake ×2, era expired ×2). `lnl parity scenarios/basic.yaml`
+  on the live codespace therefore shows differences
+  ([evidence/parity_live_basic.txt](evidence/parity_live_basic.txt)). That's a stop rule, so
+  the reference subnet and live parity weren't forced through.
+- Both codespaces are Shutdown, nothing is running locally, and ~/.bittensor is clean.
+- Evidence: [evidence/real_mode_live_2026-11-30.md](evidence/real_mode_live_2026-11-30.md).
+- CI on `2ec33e0`: https://github.com/Paulo-byt/localnet-lite/actions/runs/46429623901
+  (CI) and https://github.com/Paulo-byt/localnet-lite/actions/runs/46429623841 (Real
+  mode and parity).

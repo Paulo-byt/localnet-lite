@@ -6,9 +6,9 @@ and without building the Rust chain locally.
 > Status: **Lite mode works** on Windows, macOS and Linux: `lnl up` / `lnl top` / `lnl down`,
 > `localnet_lite.connect()`, and a reference subnet that runs end to end (about 168 MB for
 > chain + miner + validator). Scenario files, `lnl scenario run` and `lnl parity` work; parity
-> runs in CI against the official localnet image. `lnl up --real` (Codespaces) is built and
-> tested with `gh` mocked, but hasn't yet been run against a live codespace
-> ([docs/REAL_MODE.md](docs/REAL_MODE.md)). A step-by-step demo:
+> runs in CI against the official localnet image. `lnl up --real` (Codespaces) starts and the node is reachable from the laptop
+> (130 s cold, 84 s warm), but registering a neuron through the codespace link doesn't work
+> yet, so the reference subnet hasn't completed on a live codespace ([docs/REAL_MODE.md](docs/REAL_MODE.md)). A step-by-step demo:
 > [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md). Built for the 2026 Bittensor Global Hackathon,
 > Developer Tools & Infrastructure track.
 

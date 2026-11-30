@@ -12,13 +12,23 @@ Use it to confirm against the real runtime something Lite only approximates, mai
 emissions (Yuma); to run `lnl parity`; or when you need chain behaviour Lite doesn't model
 yet. Day-to-day development is cheaper and faster on Lite.
 
-> **Status (30 Nov):** the commands, the devcontainer and the parity runner are built and
-> tested in CI. The devcontainer is built and started on a GitHub runner with the Dev
-> Containers CLI, and `lnl parity` runs against the same image on a runner. **No live
-> codespace has been created from this laptop yet**: its `gh` token lacks the
-> `codespace` scope (see "Before you start"). Until that run, this page doesn't quote a
-> Codespaces time-to-ready or laptop-RAM figure.
-
+> **Status, first live run (30 Nov 2026,** [evidence](evidence/real_mode_live_2026-11-30.md)**):**
+> `lnl up --real` creates and resumes the codespace, and the node is reachable from the laptop:
+>
+> | | Cold (created) | Warm (resumed) |
+> |---|---|---|
+> | Node answers RPC | 130 s | 84 s |
+> | First finalized block | 134 s | 88 s |
+>
+> - **Machine:** `basicLinux32gb` (2 cores, 8 GB).
+> - **Laptop RAM:** the `gh` forwarder uses 38–39 MB. With an owner and a miner also
+>   running, the laptop side peaked at 103 MB.
+> - **Not working yet: registering a neuron through the codespace link.** All 20 shielded
+>   registration attempts failed (BadProof ×13, AncientBirthBlock ×3, shield flake ×2, era
+>   expired ×2). So neither the reference subnet nor `lnl parity` has completed on a live
+>   codespace (see [Known issues](#known-issues)).
+> - **Where it does work:** against the same image on a CI runner, where the node is local,
+>   the scenarios complete and `lnl parity` reports PARITY.
 ## Before you start
 
 1. Install the GitHub CLI (`gh`) and log in: `gh auth login`.
@@ -66,7 +76,14 @@ validator ┘   (LNL_MODE=real)            compose: workspace (shares localnet's
   (`localnet_capture.json`), with the same defaults: 0.25 s blocks and tempo 10. A test
   fails if the two digests ever diverge.
 - The `workspace` service is a small Ubuntu shell sharing the localnet's network, so
-  `localhost:9944` inside the codespace is the node.
+  `localhost:9944` inside the codespace is the node. It has Node.js, because Codespaces'
+  port forwarding runs `node` inside the dev container, and sshd, so `gh codespace ssh` and
+  `gh codespace logs` work. The localnet's ports are also published on the codespace VM's
+  loopback (127.0.0.1 only).
+- If the node is still starting when `lnl up --real` begins forwarding, the forwarder exits
+  on the first refused connection. `lnl up --real` restarts it until the node answers.
+- **The chain starts from genesis every time the codespace starts.** Subnets, registrations
+  and weights don't survive `lnl down --real`, an idle timeout, or a resume.
 - On the laptop, the only process `lnl up --real` leaves running is the `gh` port
   forwarder. Its pid is in `.lnl/real.json`, and `lnl down --real` kills it.
 
@@ -81,7 +98,22 @@ validator ┘   (LNL_MODE=real)            compose: workspace (shares localnet's
   scenario runner has root (//Alice, the localnet sudo key) set it to 0 first. Lite
   already uses 0 (DECISIONS.md D8).
 - **Registration is shielded (MEV Shield)** and on 0.25 s blocks it sometimes doesn't
-  land. Both the reference subnet and the scenario runner retry it up to 10 times.
+  land. Both the reference subnet and the scenario runner retry it up to 10 times. Through
+  a live codespace it hasn't landed at all yet (Known issues).
+
+## Known issues
+
+- **Shielded registration (`BurnedRegister`) fails through the codespace link. Unresolved.**
+  On the first live run (30 Nov), 0 of 20 attempts landed: BadProof ("the signature does not
+  match the extrinsic payload") ×13, AncientBirthBlock ×3, a shield flake ("the pool marked
+  the extrinsic invalid") ×2, and the inner extrinsic expiring (era expired or
+  ShieldInnerExpired) ×2. Against the same image on a CI runner, where the node is local,
+  the same registrations land in 2–4 attempts, with occasional BadProof or
+  AncientBirthBlock retries (DECISIONS.md D10). The difference is the round trip between
+  the laptop and the codespace on 0.25 s blocks. The cause isn't established, and retries
+  don't overcome it. Calls that aren't shielded (subnet creation, sudo, reads) work through
+  the link.
+- **Chain state is lost when the codespace stops** (see "How it works").
 
 ## Costs and quota
 

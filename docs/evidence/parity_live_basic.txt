@@ -1,0 +1,52 @@
+running basic on Lite ...
+running basic on Real (ws://127.0.0.1:9944) ...
+lnl parity: scenario 'basic'
+  Lite: ws://lite.localnet-lite.invalid (lnl-state 127.0.0.1:59282)
+  Real: ws://127.0.0.1:9944
+
+Steps (one chain call each)
+  1. register_subnet as owner     expect ok                           lite ok                           real ok                           match
+  2. register as miner            expect ok                           lite ok                           real failed: ShieldInnerExpired   DIFFERS
+  3. start_call as owner          expect ok                           lite ok                           real not run                      DIFFERS
+  4. set_hyperparameter as owner  expect ok                           lite ok                           real not run                      DIFFERS
+  5. serve_axon as miner          expect ok                           lite ok                           real not run                      DIFFERS
+  6. set_weights as owner         expect ok                           lite ok                           real not run                      DIFFERS
+  7. wait_blocks                  expect ok                           lite ok                           real not run                      DIFFERS
+
+Differences (10)
+  step 2 register as miner (SubtensorModule.burned_register): lite ok | real failed: ShieldInnerExpired
+  step 3 start_call as owner (SubtensorModule.start_call): lite ok | real not run
+  step 4 set_hyperparameter as owner (AdminUtils.sudo_set_commit_reveal_weights_enabled): lite ok | real not run
+  step 5 serve_axon as miner (SubtensorModule.serve_axon): lite ok | real not run
+  step 6 set_weights as owner (SubtensorModule.set_mechanism_weights): lite ok | real not run
+  step 7 wait_blocks ((wait)): lite ok | real not run
+  subnet: number of neurons: lite 2 | real 1
+  subnet: commit-reveal weights enabled: lite False | real True
+  miner: registered: lite True | real False
+  weights set by owner (u16): lite miner=65535 | real -
+
+Expected differences (7)
+  approximate in Lite: emissions are a simplified model, not Yuma:
+    owner.incentive: lite 0.0000 | real 0.0000
+    owner.dividends: lite 0.0000 | real 0.0000
+    owner.rank: lite 0.0000 | real 0.0000
+    owner.trust: lite 0.0000 | real 0.0000
+    owner.consensus: lite 0.0000 | real 0.0000
+    owner.emission_rao: lite 1476008236 | real 0
+    owner.alpha_stake_rao: lite 14464880713 | real 0
+
+Matching chain state (6)
+  subnet: tempo: 10
+  owner.uid: 0
+  owner.hotkey: 5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR
+  owner.axon: -
+  owner.validator_permit: True
+  owner.active: True
+
+Notes
+  - Real-only setup (not compared): owner (charlie) already holds 999,000 TAO; miner (bob) already holds 1,000,000 TAO
+  - step 2 register as miner: Real needed 4 attempts (retried after: BadProof x3); Lite lands it first time
+  - netuid: Lite 2, Real 3 (the next free netuid depends on the chain's history; not a difference)
+  - chain state read at block: Lite 103, Real 1050
+
+Result: 7 matching, 10 differing, 7 expected differences -> DIFFERENCES FOUND

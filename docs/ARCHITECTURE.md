@@ -80,7 +80,8 @@ to the digest Lite's defaults were captured from. `lnl up --real` creates or res
 codespace and runs `gh codespace ports forward 9944:9944 9945:9945` in the background (the
 only process it leaves running). `lnl down --real` stops both. The SDK uses its normal
 `RpcSubstrate` on the forwarded port. The real localnet has MEV Shield active, so
-`BurnedRegister` is shielded. A live codespace run is still pending (PROGRESS.md).
+`BurnedRegister` is shielded. First live run (30 Nov): the node is reachable through the
+forward, but shielded registration through the link fails (REAL_MODE.md, Known issues).
 
 ## Parity check (built)
 

@@ -358,3 +358,26 @@ Nothing needs Docker on the laptop. The "any Docker host" alternative is `LNL_RE
 
 **Not yet done:** a live codespace run. This laptop's gh token lacks the `codespace` scope, and
 adding it needs the user's browser approval.
+
+---
+
+## D11. Real-mode devcontainer after the first live run (2026-11-30; amends D10)
+
+**Changed.** D10's devcontainer was a bare base image next to the localnet, reachable only
+through compose networking. That passed the Dev Containers CLI check in CI, but not
+Codespaces:
+
+- Codespaces' port forwarding runs `node` inside the dev container ("exec: node: executable
+  file not found").
+- `gh codespace ssh` and `gh codespace logs` need sshd.
+
+The workspace container now has the Node.js feature (the binary only; with the feature's
+apt extras the build took 18 minutes, without them 44 s) and the sshd feature. The localnet
+also publishes 9944/9945 on the codespace VM's loopback.
+
+`lnl up --real` restarts the `gh` forwarder while the node is still starting, because the
+forwarder exits on the first refused connection.
+
+**Learned.** The chain starts from genesis whenever the codespace starts. Shielded
+registration through the laptop-to-codespace link failed in all 20 attempts; that's open
+(REAL_MODE.md, Known issues). Evidence: `docs/evidence/real_mode_live_2026-11-30.md`.

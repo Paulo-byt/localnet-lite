@@ -97,7 +97,8 @@ jobs:
       - name: The image is the captured digest
         run: |
           WANT=$(python3 -c "import json; print(json.load(open('src/localnet_lite/defaults/localnet_capture.json'))['image']['digest'])")
-          docker ps --format '{{.Image}}' | tee images.txt
+          # the configured reference (docker ps shows only a short id for digest pins)
+          docker ps -q | xargs docker inspect --format '{{.Config.Image}}' | tee images.txt
           grep -qxF "$WANT" images.txt
       - name: Stop
         if: always()

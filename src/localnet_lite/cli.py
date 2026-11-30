@@ -198,7 +198,7 @@ def _load_scenario(path: str):
     try:
         return load(path)
     except ScenarioError as e:
-        Console().print(f"[red]{e}[/]")
+        typer.echo(str(e))  # plain: a long file path must not be wrapped mid-message
         raise typer.Exit(2) from None
 
 

@@ -25,6 +25,7 @@ REGISTER_ATTEMPTS = 10
 TRANSIENT_SHIELD_ERRORS = (
     "shielded inner expiration is not yet finalized",  # capture 3
     "The pool marked the extrinsic invalid after submission",  # capture 5
+    "AncientBirthBlock",  # parity CI run 46405369378: a retry after a dropped attempt
 )
 
 

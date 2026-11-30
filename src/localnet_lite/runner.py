@@ -43,6 +43,7 @@ REGISTER_ATTEMPTS = 10
 TRANSIENT_SHIELD_ERRORS = (
     "shielded inner expiration is not yet finalized",
     "The pool marked the extrinsic invalid after submission",
+    "AncientBirthBlock",  # parity CI run 46405369378: a retry after a dropped attempt
 )
 NEURON_FIELDS = ("uid", "hotkey", "axon", "validator_permit", "active")
 APPROX_FIELDS = ("incentive", "dividends", "rank", "trust", "consensus")

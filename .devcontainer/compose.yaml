@@ -4,6 +4,11 @@ services:
   localnet:
     image: ghcr.io/raofoundation/subtensor-localnet@sha256:90eaa14cfa40ce0d5cf383ee8377acc91defdaf6b5d3982a7db1cf04148ffae8
     restart: unless-stopped
+    # Also published on the codespace VM's loopback (not the internet): Codespaces port
+    # forwarding can reach a port from the host side (live run, 30 Nov: refused for 13 min).
+    ports:
+      - "127.0.0.1:9944:9944"
+      - "127.0.0.1:9945:9945"
     # no command: the image's own entrypoint starts the default fast-block localnet,
     # exactly as `docker run <image>` does in the capture and drift CI jobs
 

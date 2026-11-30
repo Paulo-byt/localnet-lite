@@ -37,6 +37,11 @@ def test_devcontainer_runs_the_captured_image_digest() -> None:
     assert compose["services"]["localnet"]["image"] == digest
     assert "command" not in compose["services"]["localnet"]  # the image's own entrypoint
     assert compose["services"]["workspace"]["network_mode"] == "service:localnet"
+    # published on the codespace VM's loopback only, never on all interfaces
+    assert compose["services"]["localnet"]["ports"] == [
+        "127.0.0.1:9944:9944",
+        "127.0.0.1:9945:9945",
+    ]
 
 
 def test_devcontainer_forwards_9944_and_9945() -> None:
@@ -45,6 +50,9 @@ def test_devcontainer_forwards_9944_and_9945() -> None:
     cfg = json.loads(body)
     assert cfg["forwardPorts"] == [9944, 9945]
     assert cfg["dockerComposeFile"] == "compose.yaml" and cfg["service"] == "workspace"
+    # Codespaces' forwarding runs node in the container; gh codespace ssh/logs need sshd
+    assert "ghcr.io/devcontainers/features/node:1" in cfg["features"]
+    assert "ghcr.io/devcontainers/features/sshd:1" in cfg["features"]
     assert real.DEVCONTAINER == ".devcontainer/devcontainer.json"
 
 

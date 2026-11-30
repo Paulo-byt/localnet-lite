@@ -94,6 +94,15 @@ jobs:
             exit 1'
           echo
           echo "RPC answered $(( $(date +%s) - start )) s after the container was up" | tee -a "$GITHUB_STEP_SUMMARY"
+      # Codespaces forwarding needs both (live run, 30 Nov): node in the workspace
+      # container, and the port reachable from the host side.
+      - name: Node in the workspace container; the RPC port from the host
+        run: |
+          npx --yes @devcontainers/cli@0.91.0 exec --workspace-folder . node --version
+          npx --yes @devcontainers/cli@0.91.0 exec --workspace-folder . bash -c 'command -v sshd || ls /usr/sbin/sshd'
+          curl -fsS -H 'Content-Type: application/json' \
+            -d '{"id":1,"jsonrpc":"2.0","method":"chain_getHeader","params":[]}' \
+            http://127.0.0.1:9944 | grep -q '"number"'
       - name: The image is the captured digest
         run: |
           WANT=$(python3 -c "import json; print(json.load(open('src/localnet_lite/defaults/localnet_capture.json'))['image']['digest'])")

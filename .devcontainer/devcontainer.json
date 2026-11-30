@@ -15,6 +15,12 @@
     "9944": { "label": "localnet RPC/WS", "onAutoForward": "silent" },
     "9945": { "label": "localnet node 2", "onAutoForward": "silent" }
   },
+  // Codespaces' port forwarding runs `node` inside this container (live run, 30 Nov:
+  // "exec: node: executable file not found"), and `gh codespace ssh`/`logs` need sshd.
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "lts" },
+    "ghcr.io/devcontainers/features/sshd:1": {}
+  },
   "hostRequirements": { "cpus": 2 },
   "customizations": {
     "codespaces": { "openFiles": ["docs/REAL_MODE.md"] }

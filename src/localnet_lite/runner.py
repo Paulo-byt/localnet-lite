@@ -63,6 +63,8 @@ class StepResult:
     error: str | None = None
     message: str = ""
     attempts: int = 1
+    # each retried attempt's failure, "<error name>: <message>" (Real-mode evidence)
+    retry_errors: list[str] = field(default_factory=list)
     waited_blocks: int = 0
     seconds: float = 0.0
 
@@ -258,6 +260,7 @@ class Runner:
             )
             if not transient:
                 break
+            res.retry_errors.append(f"{res.error}: {res.message}"[:300])
             self.uids.pop(role, None)
             if await self._uid(role) is not None:  # it landed after all
                 res.success, res.error, res.message = True, None, "registered (after a retry)"

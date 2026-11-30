@@ -132,6 +132,27 @@ def test_activity_depends_on_timing_so_it_is_expected() -> None:
     assert "depends on block timing" in text and "not Yuma" in text
 
 
+def test_retry_errors_are_counted_by_kind() -> None:
+    errors = [
+        "None: shielded inner expiration is not yet finalized",
+        "AncientBirthBlock: Transaction has an ancient birth block",
+        "BadProof: The signature does not match the extrinsic payload.",
+        "None: The pool marked the extrinsic invalid after submission",
+        "Mystery: something new",
+    ]
+    assert parity.retry_kinds(errors) == {
+        "shield flake": 2,
+        "AncientBirthBlock": 1,
+        "BadProof": 1,
+        "other": 1,
+    }
+    lite, real = run("lite"), run("real")
+    real["steps"][1].update(attempts=3, retry_errors=errors[:2])
+    rep = parity.compare(lite, real)
+    note = next(n for n in rep.notes if "3 attempts" in n)
+    assert "shield flake x1" in note and "AncientBirthBlock x1" in note
+
+
 def test_environment_noise_becomes_notes() -> None:
     lite, real = run("lite"), copy.deepcopy(run("real"))
     real["netuid"] = 7

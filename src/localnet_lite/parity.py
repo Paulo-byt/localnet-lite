@@ -100,6 +100,23 @@ def _fmt(v: Any) -> str:
     return "-" if v is None else str(v)
 
 
+RETRY_KINDS = (
+    ("AncientBirthBlock", "AncientBirthBlock"),
+    ("BadProof", "BadProof"),
+    ("shielded inner expiration is not yet finalized", "shield flake"),
+    ("The pool marked the extrinsic invalid after submission", "shield flake"),
+)
+
+
+def retry_kinds(errors: list[str]) -> dict[str, int]:
+    """Count retried registration failures by kind (D10's evidence categories)."""
+    counts: dict[str, int] = {}
+    for e in errors:
+        kind = next((k for marker, k in RETRY_KINDS if marker in e), "other")
+        counts[kind] = counts.get(kind, 0) + 1
+    return counts
+
+
 def compare(lite: dict, real: dict) -> Report:
     """Compare two RunResult.to_dict() outputs (Lite first, then Real)."""
     rep = Report(lite["scenario"], lite["endpoint"], real["endpoint"])
@@ -142,9 +159,12 @@ def compare(lite: dict, real: dict) -> Report:
         )
         put(f"{label} ({ref['call']})", _outcome(a), _outcome(b))
         if b is not None and b.get("attempts", 1) > 1:
+            kinds = retry_kinds(b.get("retry_errors") or [])
+            why = ", ".join(f"{k} x{n}" for k, n in kinds.items())
             rep.notes.append(
-                f"{label}: Real needed {b['attempts']} attempts (shielded registration on "
-                "0.25 s blocks is retried; Lite lands it first time)"
+                f"{label}: Real needed {b['attempts']} attempts"
+                + (f" (retried after: {why})" if why else "")
+                + "; Lite lands it first time"
             )
 
     if lite.get("netuid") != real.get("netuid"):

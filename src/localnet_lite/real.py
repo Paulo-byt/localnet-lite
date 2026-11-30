@@ -38,6 +38,7 @@ DEVCONTAINER = ".devcontainer/devcontainer.json"
 REMOTE_PORTS = (9944, 9945)
 SCOPE_HINT = "gh auth refresh -h github.com -s codespace"
 STOPPED = frozenset({"Shutdown", "ShuttingDown"})
+CREATE_TIMEOUT = 1200.0  # seconds
 
 Gh = Callable[[list[str]], str]  # runs `gh <args>`, returns stdout, raises RealModeError
 
@@ -283,6 +284,9 @@ def up(
     say: Callable[[str], None] = lambda _m: None,
 ) -> RealRun:
     """Create or resume the codespace, forward its ports, wait until the node answers."""
+    # gh codespace create waits while the codespace is provisioned (minutes on a cold
+    # build), so it gets a longer timeout than the quick list/start/stop calls.
+    slow_gh = gh or make_gh(timeout=CREATE_TIMEOUT)
     gh = gh or make_gh()
     exe = exe or gh_path()
     repo_name = repo()
@@ -320,7 +324,7 @@ def up(
     else:
         machine = smallest_machine(gh, repo_name)
         say(f"creating codespace on {repo_name} ({machine}, idle timeout {IDLE_TIMEOUT})")
-        name = create(gh, repo_name, machine)
+        name = create(slow_gh, repo_name, machine)
         created = True
     wait_available(gh, repo_name, name)
     t_available = time.monotonic() - t0

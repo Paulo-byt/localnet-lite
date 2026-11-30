@@ -136,6 +136,28 @@ def test_up_creates_one_codespace_on_the_smallest_machine(tmp_path, forwarder) -
     assert real.read_state(tmp_path) == run
 
 
+def test_create_gets_the_long_timeout(tmp_path, forwarder, monkeypatch) -> None:
+    """`gh codespace create` waits through provisioning; the quick calls keep 120 s."""
+    shared = FakeGh()
+    made: dict[float, FakeGh] = {}
+
+    def make_gh(timeout: float = 120.0):
+        made[timeout] = shared
+
+        def gh(args):
+            out = shared(args)
+            if args[:2] == ["codespace", "create"]:
+                assert timeout == real.CREATE_TIMEOUT, "create ran with the short timeout"
+            return out
+
+        return gh
+
+    monkeypatch.setattr(real, "make_gh", make_gh)
+    real.up(tmp_path, exe="gh", port_free=free)
+    assert real.CREATE_TIMEOUT in made and 120.0 in made
+    assert shared.did("codespace", "create")
+
+
 def test_up_resumes_a_stopped_codespace_instead_of_creating(tmp_path, forwarder) -> None:
     gh = FakeGh(
         [

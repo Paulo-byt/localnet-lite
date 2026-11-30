@@ -1,0 +1,271 @@
+"""`lnl parity`: run one scenario on Lite and on Real, then report what differs.
+
+Three kinds of finding:
+
+- **match**: the same on both chains (a step's outcome, a neuron's uid, hotkey, axon or
+  validator permit, a stored weights row, ...);
+- **difference**: not the same, and it should be: a Lite fidelity bug or a behaviour Lite
+  doesn't model yet;
+- **expected difference**: a field Lite approximates on purpose. Emissions are a
+  simplified model, not Yuma (LITE_CHAIN_SPEC.md §7), so incentive, dividends, rank,
+  trust, consensus, emission and stake are shown side by side but never count as a
+  difference. Block numbers, the netuid and registration retries depend on the chain's
+  history and timing, so they're reported as notes.
+
+`compare()` and `render()` are pure (no SDK, no network), so they're tested on every OS.
+`run_lite()` / `run_real()` need the `sdk` extra.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+EXACT_NEURON = ("uid", "hotkey", "axon", "validator_permit", "active")
+APPROX_NEURON = (
+    "incentive",
+    "dividends",
+    "rank",
+    "trust",
+    "consensus",
+    "emission_rao",
+    "alpha_stake_rao",
+)
+APPROX_REASON = "approximate in Lite: emissions are a simplified model, not Yuma"
+
+
+@dataclass
+class Finding:
+    what: str
+    lite: str
+    real: str
+    note: str = ""
+
+
+@dataclass
+class Report:
+    scenario: str
+    lite_endpoint: str
+    real_endpoint: str
+    matches: list[Finding] = field(default_factory=list)
+    differences: list[Finding] = field(default_factory=list)
+    expected: list[Finding] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    steps: list[dict] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.differences
+
+    def to_dict(self) -> dict:
+        def rows(xs: list[Finding]) -> list[dict]:
+            return [vars(x) for x in xs]
+
+        return {
+            "scenario": self.scenario,
+            "lite_endpoint": self.lite_endpoint,
+            "real_endpoint": self.real_endpoint,
+            "ok": self.ok,
+            "steps": self.steps,
+            "matches": rows(self.matches),
+            "differences": rows(self.differences),
+            "expected_differences": rows(self.expected),
+            "notes": self.notes,
+        }
+
+
+def _outcome(step: dict | None) -> str:
+    if step is None:
+        return "not run"
+    return "ok" if step["success"] else f"failed: {step['error']}"
+
+
+def _fmt(v: Any) -> str:
+    if isinstance(v, float):
+        return f"{v:.4f}"
+    if isinstance(v, dict):
+        return ", ".join(f"{k}={_fmt(x)}" for k, x in sorted(v.items())) or "{}"
+    return "-" if v is None else str(v)
+
+
+def compare(lite: dict, real: dict) -> Report:
+    """Compare two RunResult.to_dict() outputs (Lite first, then Real)."""
+    rep = Report(lite["scenario"], lite["endpoint"], real["endpoint"])
+
+    def put(what: str, a: Any, b: Any, note: str = "") -> None:
+        f = Finding(what, _fmt(a), _fmt(b), note)
+        (rep.matches if a == b else rep.differences).append(f)
+
+    for side, run in (("Lite", lite), ("Real", real)):
+        if run.get("fatal"):
+            rep.notes.append(f"{side} stopped with an error: {run['fatal']}")
+        for s in run.get("setup") or []:
+            if not s.get("ok"):
+                rep.notes.append(f"{side} setup failed: {s['what']}: {s.get('error')}")
+    if real.get("setup"):
+        rep.notes.append(
+            "Real-only setup (not compared): " + "; ".join(s["what"] for s in real["setup"])
+        )
+
+    ls, rs = lite.get("steps") or [], real.get("steps") or []
+    for i in range(max(len(ls), len(rs))):
+        a = ls[i] if i < len(ls) else None
+        b = rs[i] if i < len(rs) else None
+        ref = a or b
+        label = f"step {ref['index']} {ref['action']}" + (
+            f" as {ref['role']}" if ref["role"] else ""
+        )
+        expect = ref["expected_error"]
+        rep.steps.append(
+            {
+                "index": ref["index"],
+                "action": ref["action"],
+                "role": ref["role"],
+                "call": ref["call"],
+                "expect": f"error {expect}" if expect else "ok",
+                "lite": _outcome(a),
+                "real": _outcome(b),
+                "match": _outcome(a) == _outcome(b),
+            }
+        )
+        put(f"{label} ({ref['call']})", _outcome(a), _outcome(b))
+        if b is not None and b.get("attempts", 1) > 1:
+            rep.notes.append(
+                f"{label}: Real needed {b['attempts']} attempts (shielded registration on "
+                "0.25 s blocks is retried; Lite lands it first time)"
+            )
+
+    if lite.get("netuid") != real.get("netuid"):
+        rep.notes.append(
+            f"netuid: Lite {lite.get('netuid')}, Real {real.get('netuid')} (the next free "
+            "netuid depends on the chain's history; not a difference)"
+        )
+
+    lo, ro = lite.get("observed") or {}, real.get("observed") or {}
+    if not lo or not ro:
+        if lo or ro:
+            rep.notes.append("chain state was observed on only one side, so it isn't compared")
+        return rep
+    put("subnet: number of neurons", lo.get("num_uids"), ro.get("num_uids"))
+    put("subnet: tempo", lo.get("tempo"), ro.get("tempo"))
+    put(
+        "subnet: commit-reveal weights enabled",
+        lo.get("commit_reveal_weights_enabled"),
+        ro.get("commit_reveal_weights_enabled"),
+    )
+    ln, rn = lo.get("neurons") or {}, ro.get("neurons") or {}
+    for who in sorted(set(ln) | set(rn)):
+        a, b = ln.get(who), rn.get(who)
+        if a is None or b is None:
+            put(f"{who}: registered", a is not None, b is not None)
+            continue
+        for f in EXACT_NEURON:
+            put(f"{who}.{f}", a.get(f), b.get(f))
+        for f in APPROX_NEURON:
+            rep.expected.append(
+                Finding(f"{who}.{f}", _fmt(a.get(f)), _fmt(b.get(f)), APPROX_REASON)
+            )
+    lw, rw = lo.get("weights") or {}, ro.get("weights") or {}
+    for who in sorted(set(lw) | set(rw)):
+        put(f"weights set by {who} (u16)", lw.get(who), rw.get(who))
+    return rep
+
+
+def render(rep: Report) -> str:
+    """A plain-text report (terminal, CI logs and the job summary alike)."""
+    out = [
+        f"lnl parity: scenario {rep.scenario!r}",
+        f"  Lite: {rep.lite_endpoint}",
+        f"  Real: {rep.real_endpoint}",
+        "",
+        "Steps (one chain call each)",
+    ]
+    w = max([len(f"{s['index']}. {s['action']} as {s['role']}") for s in rep.steps] + [10])
+    for s in rep.steps:
+        head = f"{s['index']}. {s['action']}" + (f" as {s['role']}" if s["role"] else "")
+        mark = "match" if s["match"] else "DIFFERS"
+        out.append(
+            f"  {head:<{w}}  expect {s['expect']:<28} lite {s['lite']:<28} "
+            f"real {s['real']:<28} {mark}"
+        )
+    out += ["", f"Differences ({len(rep.differences)})"]
+    out += [f"  {f.what}: lite {f.lite} | real {f.real}" for f in rep.differences] or ["  none"]
+    out += ["", f"Expected differences ({len(rep.expected)}; {APPROX_REASON})"]
+    out += [f"  {f.what}: lite {f.lite} | real {f.real}" for f in rep.expected] or ["  none"]
+    state = [f for f in rep.matches if not f.what.startswith("step ")]
+    out += ["", f"Matching chain state ({len(state)})"]
+    out += [f"  {f.what}: {f.lite}" for f in state] or ["  none"]
+    if rep.notes:
+        out += ["", "Notes"] + [f"  - {n}" for n in rep.notes]
+    out += [
+        "",
+        f"Result: {len(rep.matches)} matching, {len(rep.differences)} differing, "
+        f"{len(rep.expected)} expected differences -> "
+        + ("PARITY" if rep.ok else "DIFFERENCES FOUND"),
+    ]
+    return "\n".join(out)
+
+
+# --- running each side (needs the sdk extra) ----------------------------------------------
+
+
+def _local_symbol_cache(d: Path) -> None:
+    # The SDK caches token symbols in ~/.bittensor on connect; keep it in a temp dir.
+    os.environ.setdefault("BTCLI_TOKEN_SYMBOLS_CACHE", str(d / "token_symbols.json"))
+
+
+def run_lite(scenario, *, block_time: float | None = None, attach: bool = False) -> dict:
+    """Run on a private Lite chain started for this run and stopped afterwards (rule b),
+    or, with attach=True, on the chain `lnl up` started."""
+    import asyncio
+
+    import bittensor as bt
+
+    from ._connect import lite_address
+    from .lite import service
+    from .lite.client import LiteSubstrate
+    from .lite.server import LITE_NETWORK
+    from .runner import run_scenario
+
+    with tempfile.TemporaryDirectory(prefix="lnl-scenario-", ignore_cleanup_errors=True) as tmp:
+        home = Path(tmp)
+        _local_symbol_cache(home)
+        if attach:
+            host, port = lite_address()
+            started = False
+        else:
+            run, _ = service.up(home, block_time)
+            host, port, started = run.host, run.port, True
+        try:
+            client = bt.Client(LITE_NETWORK, substrate=LiteSubstrate(host, port))
+            endpoint = f"{LITE_NETWORK} (lnl-state {host}:{port})"
+            result = asyncio.run(run_scenario(client, scenario, "lite", endpoint))
+        finally:
+            if started:
+                service.down(home)
+    return result.to_dict()
+
+
+def run_real(scenario, endpoint: str) -> dict:
+    import asyncio
+
+    import bittensor as bt
+
+    from .runner import run_scenario
+
+    with tempfile.TemporaryDirectory(prefix="lnl-parity-", ignore_cleanup_errors=True) as tmp:
+        _local_symbol_cache(Path(tmp))
+        client = bt.Client(endpoint, fallback_endpoints=[], archive_endpoints=[])
+        result = asyncio.run(run_scenario(client, scenario, "real", endpoint))
+    return result.to_dict()
+
+
+def save(rep: Report, lite: dict, real: dict, path: Path) -> None:
+    path.write_text(
+        json.dumps({"report": rep.to_dict(), "lite": lite, "real": real}, indent=2, default=str),
+        encoding="utf-8",
+    )

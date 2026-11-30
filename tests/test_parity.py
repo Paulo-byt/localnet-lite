@@ -1,0 +1,169 @@
+"""`lnl parity`'s comparison and report, on synthetic run results (no SDK, no chain)."""
+
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+
+from typer.testing import CliRunner
+
+from localnet_lite import parity
+from localnet_lite.cli import app
+
+runner = CliRunner()
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def step(i, action, role, success=True, error=None, expected=None, attempts=1) -> dict:
+    return {
+        "index": i,
+        "action": action,
+        "role": role,
+        "call": f"SubtensorModule.{action}",
+        "expected_error": expected,
+        "success": success,
+        "error": error,
+        "message": "",
+        "attempts": attempts,
+        "waited_blocks": 0,
+        "seconds": 0.1,
+    }
+
+
+def neuron(uid, hotkey, *, permit, incentive=0.0, emission=0) -> dict:
+    return {
+        "uid": uid,
+        "hotkey": hotkey,
+        "axon": None if uid == 0 else "127.0.0.2:8091",
+        "validator_permit": permit,
+        "active": True,
+        "incentive": incentive,
+        "dividends": 0.0,
+        "rank": incentive,
+        "trust": incentive,
+        "consensus": incentive,
+        "emission_rao": emission,
+        "alpha_stake_rao": emission,
+        "last_update": 100 + uid,
+        "block_at_registration": 3 + uid,
+    }
+
+
+def run(backend: str) -> dict:
+    return {
+        "scenario": "basic",
+        "backend": backend,
+        "endpoint": f"{backend}-endpoint",
+        "steps": [
+            step(1, "register_subnet", "owner"),
+            step(2, "register", "miner"),
+            step(
+                3,
+                "set_weights",
+                "miner",
+                False,
+                "NeuronNoValidatorPermit",
+                "NeuronNoValidatorPermit",
+            ),
+        ],
+        "setup": [],
+        "netuid": 2,
+        "observed": {
+            "num_uids": 2,
+            "tempo": 10,
+            "commit_reveal_weights_enabled": False,
+            "neurons": {
+                "owner": neuron(0, "5Owner", permit=True),
+                "miner": neuron(1, "5Miner", permit=False, incentive=1.0, emission=10),
+            },
+            "weights": {"owner": {"miner": 65535}},
+        },
+        "fatal": None,
+        "stopped_at": None,
+        "passed": True,
+    }
+
+
+def test_identical_runs_are_parity() -> None:
+    rep = parity.compare(run("lite"), run("real"))
+    assert rep.ok and not rep.differences
+    assert any(f.what.startswith("step 3 set_weights") for f in rep.matches)
+    assert any(f.what == "weights set by owner (u16)" for f in rep.matches)
+    # approximate fields are listed, never counted as differences
+    assert {f.what for f in rep.expected} >= {"miner.incentive", "miner.emission_rao"}
+    text = parity.render(rep)
+    assert "PARITY" in text and "Differences (0)" in text and "Expected differences" in text
+
+
+def test_differences_are_reported() -> None:
+    lite, real = run("lite"), run("real")
+    real["steps"][2] = step(3, "set_weights", "miner", True, None, "NeuronNoValidatorPermit")
+    real["observed"]["neurons"]["miner"]["validator_permit"] = True
+    real["observed"]["weights"]["miner"] = {"owner": 65535}
+    rep = parity.compare(lite, real)
+    assert not rep.ok
+    whats = {f.what for f in rep.differences}
+    assert "step 3 set_weights as miner (SubtensorModule.set_weights)" in whats
+    assert "miner.validator_permit" in whats
+    assert "weights set by miner (u16)" in whats
+    text = parity.render(rep)
+    assert "DIFFERENCES FOUND" in text and "DIFFERS" in text
+
+
+def test_emission_values_alone_never_break_parity() -> None:
+    lite, real = run("lite"), run("real")
+    real["observed"]["neurons"]["miner"].update(incentive=0.5, emission_rao=999, rank=0.1)
+    rep = parity.compare(lite, real)
+    assert rep.ok
+    inc = next(f for f in rep.expected if f.what == "miner.incentive")
+    assert (inc.lite, inc.real) == ("1.0000", "0.5000") and "not Yuma" in inc.note
+
+
+def test_environment_noise_becomes_notes() -> None:
+    lite, real = run("lite"), copy.deepcopy(run("real"))
+    real["netuid"] = 7
+    real["steps"][1]["attempts"] = 3
+    real["setup"] = [{"what": "fund owner (charlie) with 1100 TAO from //Alice", "ok": True}]
+    for n in real["observed"]["neurons"].values():
+        n["last_update"] += 500
+    rep = parity.compare(lite, real)
+    assert rep.ok
+    notes = " ".join(rep.notes)
+    assert "netuid: Lite 2, Real 7" in notes
+    assert "3 attempts" in notes and "Real-only setup" in notes
+
+
+def test_a_side_that_stopped_early() -> None:
+    lite, real = run("lite"), run("real")
+    real["steps"] = real["steps"][:1]
+    real["fatal"] = "TimeoutError: no block"
+    real["observed"] = {}
+    rep = parity.compare(lite, real)
+    assert not rep.ok
+    row = next(s for s in rep.steps if s["index"] == 2)
+    assert row["real"] == "not run" and not row["match"]
+    assert any("Real stopped with an error" in n for n in rep.notes)
+
+
+def test_report_round_trips_to_json(tmp_path) -> None:
+    rep = parity.compare(run("lite"), run("real"))
+    out = tmp_path / "parity.json"
+    parity.save(rep, run("lite"), run("real"), out)
+    import json
+
+    d = json.loads(out.read_text(encoding="utf-8"))
+    assert d["report"]["ok"] is True and d["report"]["expected_differences"]
+
+
+def test_cli_parity_refuses_without_a_real_node(monkeypatch, tmp_path) -> None:
+    import localnet_lite.cli as cli
+
+    monkeypatch.setattr(cli, "_require_sdk", lambda: None)
+    monkeypatch.setattr("localnet_lite.real.rpc_ready", lambda *_a, **_k: False)
+    monkeypatch.setenv("LNL_HOME", str(tmp_path))
+    r = runner.invoke(
+        app,
+        ["parity", str(ROOT / "scenarios" / "basic.yaml"), "--real-endpoint", "ws://127.0.0.1:1"],
+        env={"COLUMNS": "200"},
+    )
+    assert r.exit_code == 2 and "No Real-mode node answers" in r.output

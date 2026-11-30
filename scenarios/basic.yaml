@@ -1,0 +1,23 @@
+# The reference workload's chain actions (examples/reference_subnet/workload.py), in the
+# same order: the owner creates the subnet, the miner registers, the owner activates it
+# (StartCall, commit-reveal off), the miner publishes its ip:port, and the owner, who
+# validates (on a new subnet only the owner's uid holds a validator permit), sets weights.
+# The reference validator's signed HTTP query to the miner happens off-chain, so it isn't
+# a step here.
+#
+#   lnl scenario run scenarios/basic.yaml        # on Lite
+#   lnl parity scenarios/basic.yaml              # on Lite and on Real, compared
+name: basic
+description: Reference workload; owner validates, one miner.
+roles:
+  owner: charlie
+  miner: bob
+steps:
+  - {action: register_subnet, as: owner}
+  - {action: register, as: miner}
+  - {action: start_call, as: owner}
+  - {action: set_hyperparameter, as: owner, name: commit_reveal_weights_enabled, value: false}
+  - {action: serve_axon, as: miner, port: 8091}
+  # waits out WeightsSetRateLimit first: it runs from registration (100 blocks on localnet)
+  - {action: set_weights, as: owner, weights: {miner: 1.0}}
+  - {action: wait_blocks, blocks: 1}

@@ -188,6 +188,124 @@ def down(
     console.print("Lite chain stopped." if stopped else "Lite chain was not running.")
 
 
+scenario_app = typer.Typer(help="Scenario files (scenarios/*.yaml).", no_args_is_help=True)
+app.add_typer(scenario_app, name="scenario")
+
+
+def _load_scenario(path: str):
+    from localnet_lite.scenario import ScenarioError, load
+
+    try:
+        return load(path)
+    except ScenarioError as e:
+        Console().print(f"[red]{e}[/]")
+        raise typer.Exit(2) from None
+
+
+def _require_sdk() -> None:
+    import importlib.util
+
+    if importlib.util.find_spec("bittensor") is None:
+        Console().print(
+            "[red]This needs the bittensor SDK:[/] uv sync --extra sdk "
+            "(on Windows, see the README's install section)."
+        )
+        raise typer.Exit(2)
+
+
+@scenario_app.command("check")
+def scenario_check(file: Annotated[str, typer.Argument(help="A scenario YAML file.")]) -> None:
+    """Validate a scenario file (no chain needed)."""
+    sc = _load_scenario(file)
+    Console().print(f"{file}: valid ({sc.name}: {len(sc.roles)} roles, {len(sc.steps)} steps)")
+
+
+@scenario_app.command("run")
+def scenario_run(
+    file: Annotated[str, typer.Argument(help="A scenario YAML file.")],
+    block_time: Annotated[
+        float | None,
+        typer.Option(help="Seconds per block for the private chain (default: 0.25 s)."),
+    ] = None,
+    attach: Annotated[
+        bool, typer.Option(help="Use the chain `lnl up` started instead of a private one.")
+    ] = False,
+) -> None:
+    """Run a scenario on Lite: a private chain started for the run and stopped after it."""
+    sc = _load_scenario(file)
+    _require_sdk()
+    from localnet_lite import parity
+
+    console = Console()
+    try:
+        result = parity.run_lite(sc, block_time=block_time, attach=attach)
+    except RuntimeError as e:
+        console.print(f"[red]{e}[/]")
+        raise typer.Exit(1) from None
+    for s in result["steps"]:
+        ok = s["success"] and s["expected_error"] is None
+        hit = not s["success"] and s["error"] == s["expected_error"]
+        mark = "[green]ok[/]" if (ok or hit) else "[red]UNEXPECTED[/]"
+        got = "ok" if s["success"] else f"failed: {s['error']}"
+        want = f"expect {s['expected_error']}" if s["expected_error"] else ""
+        who = f" as {s['role']}" if s["role"] else ""
+        console.print(f"  {s['index']:>2}. {s['action']}{who}: {got} {want} {mark}".rstrip())
+    if result["fatal"]:
+        console.print(f"[red]stopped: {result['fatal']}[/]")
+    verdict = "[green]passed[/]" if result["passed"] else "[red]FAILED[/]"
+    console.print(
+        f"scenario {sc.name} {verdict} on Lite (netuid {result['netuid']}, {result['seconds']} s)"
+    )
+    if not result["passed"]:
+        raise typer.Exit(1)
+
+
+@app.command()
+def parity(
+    file: Annotated[str, typer.Argument(help="A scenario YAML file.")],
+    real_endpoint: Annotated[
+        str | None,
+        typer.Option(
+            help="The Real-mode node (default: $LNL_REAL_ENDPOINT, else the port "
+            "`lnl up --real` forwarded, else ws://127.0.0.1:9944)."
+        ),
+    ] = None,
+    block_time: Annotated[
+        float | None, typer.Option(help="Seconds per block on Lite (default: 0.25 s, as Real).")
+    ] = None,
+    json_out: Annotated[
+        str | None, typer.Option("--json", help="Also write the full results to this file.")
+    ] = None,
+) -> None:
+    """Run a scenario on Lite and on Real, then report matches and differences."""
+    from pathlib import Path
+
+    sc = _load_scenario(file)
+    _require_sdk()
+    from localnet_lite import parity as parity_mod
+    from localnet_lite import real
+    from localnet_lite._connect import real_endpoint as default_endpoint
+
+    console = Console()
+    endpoint = real_endpoint or default_endpoint()
+    if not real.rpc_ready(endpoint):
+        console.print(
+            f"[red]No Real-mode node answers at {endpoint}.[/] Start one with `lnl up --real`, "
+            "or pass --real-endpoint (any host running the official localnet image)."
+        )
+        raise typer.Exit(2)
+    console.print(f"running {sc.name} on Lite ...")
+    lite_res = parity_mod.run_lite(sc, block_time=block_time)
+    console.print(f"running {sc.name} on Real ({endpoint}) ...")
+    real_res = parity_mod.run_real(sc, endpoint)
+    rep = parity_mod.compare(lite_res, real_res)
+    print(parity_mod.render(rep))
+    if json_out:
+        parity_mod.save(rep, lite_res, real_res, Path(json_out))
+    if not rep.ok:
+        raise typer.Exit(1)
+
+
 @app.command()
 def top(
     interval: Annotated[float, typer.Option(help="Seconds between refreshes.")] = 1.0,

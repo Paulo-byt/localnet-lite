@@ -1,0 +1,347 @@
+"""Run a scenario (localnet_lite.scenario) against one chain through the SDK.
+
+The same code drives Lite and Real: only the `bt.Client` differs. Needs the `sdk` extra.
+
+On Real (the official localnet) two things happen first, as **setup**, and are reported
+separately from the scenario's own steps:
+
+- each role's coldkey is topped up from //Alice (the only funded account on localnet);
+- just before the first `set_hyperparameter`, root (//Alice) sets AdminFreezeWindow to 0
+  if it isn't already (with tempo 10 the default 10-block window rejects owner
+  hyperparameter calls in all but the epoch block; Lite already uses 0: DECISIONS.md D8).
+  It runs after the registrations because that order is the one that worked in the
+  capture runs.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import socket
+import time
+from dataclasses import asdict, dataclass, field
+
+import bittensor as bt
+
+from .dev_keys import dev_wallet
+from .scenario import (
+    CALLS,
+    Register,
+    RegisterSubnet,
+    Scenario,
+    ServeAxon,
+    SetHyperparameter,
+    SetWeights,
+    StartCall,
+    WaitBlocks,
+)
+
+S = bt.storage.SubtensorModule
+RAO = 10**9
+# The official localnet's 0.25 s blocks occasionally drop a shielded registration; the
+# reference subnet retries the same two errors (examples/reference_subnet/chain.py).
+REGISTER_ATTEMPTS = 10
+TRANSIENT_SHIELD_ERRORS = (
+    "shielded inner expiration is not yet finalized",
+    "The pool marked the extrinsic invalid after submission",
+)
+NEURON_FIELDS = ("uid", "hotkey", "axon", "validator_permit", "active")
+APPROX_FIELDS = ("incentive", "dividends", "rank", "trust", "consensus")
+
+
+@dataclass
+class StepResult:
+    index: int
+    action: str
+    role: str | None
+    call: str
+    expected_error: str | None
+    success: bool
+    error: str | None = None
+    message: str = ""
+    attempts: int = 1
+    waited_blocks: int = 0
+    seconds: float = 0.0
+
+    @property
+    def as_expected(self) -> bool:
+        if self.expected_error is None:
+            return self.success
+        return not self.success and self.error == self.expected_error
+
+
+@dataclass
+class RunResult:
+    scenario: str
+    backend: str  # "lite" or "real"
+    endpoint: str
+    steps: list[StepResult] = field(default_factory=list)
+    setup: list[dict] = field(default_factory=list)
+    netuid: int | None = None
+    observed: dict = field(default_factory=dict)
+    seconds: float = 0.0
+    stopped_at: int | None = None  # the 1-based step that didn't go as expected
+    fatal: str | None = None
+
+    @property
+    def passed(self) -> bool:
+        return self.fatal is None and self.stopped_at is None
+
+    def to_dict(self) -> dict:
+        d = asdict(self)
+        d["passed"] = self.passed
+        return d
+
+
+def publishable_host() -> str:
+    """A local address the chain accepts in ServeAxon (it rejects exactly 127.0.0.1).
+
+    127.0.0.2 routes to loopback on Linux and Windows; macOS configures only 127.0.0.1, so
+    there the machine's primary IPv4 is used (found without sending a packet).
+    """
+    with contextlib.suppress(OSError), socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.2", 0))
+        return "127.0.0.2"
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("192.0.2.1", 9))  # TEST-NET-1: a UDP connect only picks a route
+        return s.getsockname()[0]
+
+
+def _error_of(r: bt.ExtrinsicResult) -> str | None:
+    if r.success:
+        return None
+    return getattr(r.error, "name", None) or (r.message or "unknown error")
+
+
+async def _execute(client: bt.Client, intent, wallet) -> tuple[bool, str | None, str]:
+    try:
+        r = await client.execute(intent, wallet)
+    except bt.ChainError as e:
+        return False, e.name or str(e), str(e)
+    return r.success, _error_of(r), r.message or ""
+
+
+class Runner:
+    def __init__(self, client: bt.Client, scenario: Scenario, backend: str, endpoint: str):
+        if backend not in ("lite", "real"):
+            raise ValueError(f"backend must be 'lite' or 'real', not {backend!r}")
+        self.client = client
+        self.sc = scenario
+        self.backend = backend
+        # Dev keys (public secrets) are fine here: a scenario only ever runs on Lite or on
+        # the Real-mode localnet, which is what dev_wallet()'s LNL_MODE check guards.
+        self.wallets = {
+            role: dev_wallet(name, allow_any_network=True) for role, name in scenario.roles.items()
+        }
+        self.result = RunResult(scenario.name, backend, endpoint)
+        self.uids: dict[str, int] = {}
+        self._window_opened = False
+
+    # -- setup (Real only) ----------------------------------------------------------------
+    async def fund_roles(self) -> None:
+        """Top each role's coldkey up from //Alice: the owner to the lock cost + 100 TAO,
+        the others to 100 TAO."""
+        alice = dev_wallet("alice", allow_any_network=True)
+        lock = int(
+            await self.client.runtime(
+                bt.runtime_api.SubnetRegistrationRuntimeApi.get_network_registration_cost, []
+            )
+            or 0
+        )
+        for role, w in self.wallets.items():
+            if w.name == "alice":
+                continue
+            want = (lock if role == self.sc.owner else 0) + 100 * RAO
+            have = int((await self.client.balances.get(w.coldkey.ss58_address)).rao)
+            if have >= want:
+                continue
+            amount = (want - have) / RAO + 1
+            ok, err, _ = await _execute(
+                self.client, bt.Transfer(dest_ss58=w.coldkey.ss58_address, amount_tao=amount), alice
+            )
+            self.result.setup.append(
+                {"what": f"fund {role} ({w.name}) with {amount:.0f} TAO from //Alice", "ok": ok}
+                | ({"error": err} if err else {})
+            )
+            if not ok:
+                raise RuntimeError(f"setup: funding {role} failed: {err}")
+
+    async def open_admin_window(self) -> None:
+        if self._window_opened or self.backend != "real":
+            return
+        self._window_opened = True
+        if int(await self.client.query(S.AdminFreezeWindow) or 0) == 0:
+            return
+        alice = dev_wallet("alice", allow_any_network=True)
+        inner = await self.client.compose(bt.calls.AdminUtils.sudo_set_admin_freeze_window(0))
+        r = await self.client.submit_call(bt.calls.Sudo.sudo(call=inner), alice)
+        self.result.setup.append(
+            {"what": "root (//Alice): AdminFreezeWindow = 0", "ok": r.success}
+            | ({"error": _error_of(r)} if not r.success else {})
+        )
+
+    # -- helpers --------------------------------------------------------------------------
+    @property
+    def netuid(self) -> int:
+        assert self.result.netuid is not None
+        return self.result.netuid
+
+    async def _uid(self, role: str) -> int | None:
+        if role in self.uids:
+            return self.uids[role]
+        mg = await self.client.subnets.metagraph(self.netuid)
+        n = mg.by_hotkey(self.wallets[role].hotkey.ss58_address) if mg else None
+        if n is not None:
+            self.uids[role] = n.uid
+        return None if n is None else n.uid
+
+    async def _wait(self, blocks: int) -> None:
+        target = await self.client.block() + blocks
+        await self.client.wait_for_block(target, timeout=blocks * 30 + 60)
+
+    # -- steps ----------------------------------------------------------------------------
+    async def step(self, i: int, step) -> StepResult:
+        role = getattr(step, "as_", None)
+        res = StepResult(i, step.action, role, CALLS[step.action], step.expect.error, True)
+        w = self.wallets.get(role) if role else None
+        t0 = time.monotonic()
+        if isinstance(step, RegisterSubnet):
+            try:
+                r = await self.client.execute(bt.RegisterSubnet(), w)
+                res.success, res.error, res.message = r.success, _error_of(r), r.message or ""
+                if r.success:
+                    self.result.netuid = int((r.data or {}).get("netuid") or 0) or None
+                    if self.result.netuid is None:
+                        res.success, res.error = False, "no netuid in the RegisterSubnet result"
+            except bt.ChainError as e:
+                res.success, res.error, res.message = False, e.name or str(e), str(e)
+        elif isinstance(step, Register):
+            await self._register(res, w, role)
+        elif isinstance(step, StartCall):
+            res.success, res.error, res.message = await _execute(
+                self.client, bt.StartCall(netuid=self.netuid), w
+            )
+        elif isinstance(step, SetHyperparameter):
+            await self.open_admin_window()
+            res.success, res.error, res.message = await _execute(
+                self.client,
+                bt.SetHyperparameter(netuid=self.netuid, name=step.name, value=step.value),
+                w,
+            )
+        elif isinstance(step, ServeAxon):
+            ip = step.ip or publishable_host()
+            res.success, res.error, res.message = await _execute(
+                self.client, bt.ServeAxon(netuid=self.netuid, ip=ip, port=step.port), w
+            )
+        elif isinstance(step, SetWeights):
+            await self._set_weights(res, step, w, role)
+        elif isinstance(step, WaitBlocks):
+            await self._wait(step.blocks)
+            res.waited_blocks = step.blocks
+        res.seconds = round(time.monotonic() - t0, 2)
+        return res
+
+    async def _register(self, res: StepResult, w, role: str) -> None:
+        for attempt in range(1, REGISTER_ATTEMPTS + 1):
+            res.attempts = attempt
+            res.success, res.error, res.message = await _execute(
+                self.client, bt.BurnedRegister(netuid=self.netuid), w
+            )
+            transient = not res.success and any(
+                m in f"{res.error} {res.message}" for m in TRANSIENT_SHIELD_ERRORS
+            )
+            if not transient:
+                break
+            self.uids.pop(role, None)
+            if await self._uid(role) is not None:  # it landed after all
+                res.success, res.error, res.message = True, None, "registered (after a retry)"
+                break
+            if attempt < REGISTER_ATTEMPTS:
+                await self._wait(1)
+        if res.success:
+            self.uids.pop(role, None)
+            await self._uid(role)
+
+    async def _set_weights(self, res: StepResult, step: SetWeights, w, role: str) -> None:
+        uids: list[int] = []
+        for target in step.weights:
+            uid = await self._uid(target)
+            if uid is None:
+                res.success, res.error = False, f"role {target!r} is not registered"
+                return
+            uids.append(uid)
+        me = await self._uid(role)
+        if step.wait_rate_limit and me is not None:
+            limit = int(await self.client.query(S.WeightsSetRateLimit, [self.netuid]) or 0)
+            last = list(await self.client.query(S.LastUpdate, [self.netuid]) or [])
+            last_update = int(last[me]) if me < len(last) else 0
+            wait = max(0, last_update + limit - await self.client.block()) if last_update else 0
+            if wait:
+                await self._wait(wait)
+                res.waited_blocks = wait
+        res.success, res.error, res.message = await _execute(
+            self.client,
+            bt.SetWeights(netuid=self.netuid, uids=uids, weights=list(step.weights.values())),
+            w,
+        )
+
+    # -- what the chain shows afterwards ----------------------------------------------------
+    async def observe(self) -> dict:
+        if self.result.netuid is None:
+            return {}
+        mg = await self.client.subnets.metagraph(self.netuid)
+        if mg is None:
+            return {"exists": False}
+        by_hotkey = {w.hotkey.ss58_address: role for role, w in self.wallets.items()}
+        by_uid: dict[int, str] = {}
+        neurons: dict[str, dict] = {}
+        for n in mg.neurons:
+            label = by_hotkey.get(n.hotkey, f"uid{n.uid}")
+            by_uid[n.uid] = label
+            neurons[label] = {
+                **{f: getattr(n, f) for f in NEURON_FIELDS},
+                **{f: float(getattr(n, f) or 0) for f in APPROX_FIELDS},
+                "emission_rao": int(n.emission.rao),
+                "alpha_stake_rao": int(n.alpha_stake.rao),
+                "last_update": n.last_update,
+                "block_at_registration": n.block_at_registration,
+            }
+        weights: dict[str, dict[str, int]] = {}
+        for n in mg.neurons:
+            row = await self.client.query(S.Weights, [self.netuid, n.uid]) or []
+            if row:
+                weights[by_uid[n.uid]] = {
+                    by_uid.get(int(d), f"uid{int(d)}"): int(v) for d, v in (tuple(x) for x in row)
+                }
+        crv = await self.client.query(S.CommitRevealWeightsEnabled, [self.netuid])
+        return {
+            "num_uids": len(mg.neurons),
+            "neurons": neurons,
+            "weights": weights,
+            "commit_reveal_weights_enabled": bool(crv),
+            "tempo": mg.tempo,
+        }
+
+    async def run(self) -> RunResult:
+        t0 = time.monotonic()
+        try:
+            if self.backend == "real":
+                await self.fund_roles()
+            for i, step in enumerate(self.sc.steps, 1):
+                res = await self.step(i, step)
+                self.result.steps.append(res)
+                if not res.as_expected:
+                    self.result.stopped_at = i
+                    break
+            self.result.observed = await self.observe()
+        except Exception as e:  # report it; the caller decides the exit code
+            self.result.fatal = f"{type(e).__name__}: {e}"[:500]
+        self.result.seconds = round(time.monotonic() - t0, 1)
+        return self.result
+
+
+async def run_scenario(
+    client: bt.Client, scenario: Scenario, backend: str, endpoint: str
+) -> RunResult:
+    """Run every step in order, stopping at the first one that doesn't go as expected."""
+    async with client:
+        return await Runner(client, scenario, backend, endpoint).run()

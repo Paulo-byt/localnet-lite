@@ -1,6 +1,6 @@
 # Four miners serve and the owner weights them unequally; then two epochs pass so the
-# (approximate) emissions have something to show. Registrations stay under the localnet's
-# per-interval limit (TargetRegistrationsPerInterval 2, so at most 6 per 100 blocks).
+# (approximate) emissions have something to show. The official localnet accepted all four
+# registrations in a row (parity CI); Lite doesn't model registration-rate limits.
 name: many_miners
 description: Owner validates four miners with unequal weights, then two epochs pass.
 roles:

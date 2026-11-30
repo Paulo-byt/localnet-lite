@@ -73,18 +73,21 @@ Docker and Rust are allowed **inside the Codespace** (Real mode), never on the l
   already covers fidelity.
 - **Lifecycle:** `lnl up` / `lnl down` own the only long-lived process (rule b).
 
-## Real mode (outline)
+## Real mode (built; details in REAL_MODE.md)
 
-A devcontainer starts a **prebuilt** official localnet image in a Codespace. `lnl real up`
-runs `gh codespace ports forward 9944:9944 9945:9945` in the foreground, and the SDK uses its
-normal `RpcSubstrate` on `ws://127.0.0.1:9944`. The real localnet must have MEV Shield
-active, or `BurnedRegister` fails exactly as it did in Spike 2.
+A compose devcontainer runs the **prebuilt** official localnet image in a Codespace, pinned
+to the digest Lite's defaults were captured from. `lnl up --real` creates or resumes one
+codespace and runs `gh codespace ports forward 9944:9944 9945:9945` in the background (the
+only process it leaves running). `lnl down --real` stops both. The SDK uses its normal
+`RpcSubstrate` on the forwarded port. The real localnet has MEV Shield active, so
+`BurnedRegister` is shielded. A live codespace run is still pending (PROGRESS.md).
 
-## Parity check (outline)
+## Parity check (built)
 
-A scenario (create subnet → register → serve → set weights → advance N blocks → read
-metagraph) runs through the *same* SDK calls against `LiteSubstrate` and against
-`RpcSubstrate` (Real), and the `Metagraph`s and `ExtrinsicResult`s are diffed field by field.
+A scenario file (`scenarios/*.yaml`) runs through the *same* SDK calls against
+`LiteSubstrate` and against `RpcSubstrate` (Real). `lnl parity` then compares each step's
+outcome and the resulting chain state: neurons, axons, permits, activity and weights rows.
+Emission fields are listed as expected differences (DECISIONS.md D10).
 
 ## Decisions since the spikes, and what's still open
 

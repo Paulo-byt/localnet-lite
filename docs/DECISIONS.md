@@ -292,3 +292,69 @@ peak is the higher Windows figure, the sum of peaks, to stay conservative. On th
 
 **Caveat.** This is the reference workload (trivial miner work). A real subnet's model code
 adds its own memory on top; the headroom covers small workloads only.
+
+---
+
+## D10. Real mode, scenarios and parity; what parity found (2026-11-30)
+
+**Real mode.** A compose devcontainer runs the official localnet image **pinned by digest** to
+the image `localnet_capture.json` was captured from, with the image's own entrypoint. A small
+workspace container shares its network. Compose was chosen over Docker-in-Docker because there
+is no daemon to start, it uses less of the codespace, and the localnet runs exactly as
+`docker run <image>` does in the capture and drift jobs. `lnl up --real` uses only `gh`:
+
+- it finds or creates **one** codespace named `lnl-real`, on the machine type with the fewest
+  cores, with a 30-minute idle timeout;
+- it forwards 9944/9945 with `gh codespace ports forward`, the only process left running.
+
+Nothing needs Docker on the laptop. The "any Docker host" alternative is `LNL_REAL_ENDPOINT`.
+
+**Scenarios.** Plain YAML validated with pydantic:
+
+- Roles map to distinct dev accounts, and the first step creates the scenario's own subnet.
+- Steps are chain-level only. The reference validator's HTTP query is off-chain, so
+  `basic.yaml` reproduces the workload's chain actions, not its HTTP traffic.
+- A step may expect a named chain error. A run stops at the first step that doesn't go as
+  expected.
+- On Real, setup (reported separately, never compared) funds the roles from //Alice, and has
+  root set AdminFreezeWindow to 0 before the first owner hyperparameter call.
+
+**Parity report categories.**
+
+- *Differences* fail the command: step outcomes, uids, hotkeys, axons, permits, `active`,
+  weights rows and commit-reveal.
+- *Expected differences* never fail it: incentive, dividends, rank, trust, consensus,
+  emission and stake, which Lite approximates.
+- *Notes*: the netuid, Real's registration retries, and setup.
+
+**What the first CI parity run found** (run 46405369378, official image, pinned SDK):
+
+1. `no_permit_validator`: every step matched, including `NeuronNoValidatorPermit`.
+2. **`active` differed:** Lite always reported `True`. The runtime ignores the stored
+   `ActivityCutoff` (5000). At each epoch it marks a neuron inactive when
+   `last_update + factor x tempo / 1000 < current block`, with a default factor of 13889, which
+   is 138 blocks at tempo 10 (`utils/misc.rs get_activity_cutoff_blocks`; subtensor docs).
+   Applying that rule to the real run's blocks reproduces every observed value. **Fixed in
+   Lite:** `active` is recomputed at each epoch, and an inactive validator's weights don't
+   count in Lite's (approximate) emissions until it sets weights again. The default factor
+   isn't in the capture (only its bounds, 1000–50000), so it's a constant in `state.py`.
+   In the next run (46411341691) the rule, applied to Real's own block numbers, reproduced
+   every flag. The flags still differed between the sides because Real spends many more blocks
+   per run (registration retries). So `active` counts as a match when equal, and is an
+   *expected difference (block timing)* when not.
+3. **Retried shielded registrations fail in a second way.** Attempt 1 hits a shield flake,
+   then a later, re-signed attempt fails with `AncientBirthBlock` (run 46405369378) or
+   `BadProof`, "the signature does not match the extrinsic payload" (runs 46411341691 and
+   46414050051). It isn't the chain's age: letting it pass block 300 first didn't help, and the
+   failure then came at block ~800. Both are now retried: the SDK's own remedy for `BadProof`
+   is to re-sign and retry, each attempt re-signs, and the metagraph is re-checked first.
+   **Root cause open.** It's probably the same "signature does not match" that stopped the Q1
+   probe (D8).
+4. **Correction to D8: the other dev accounts are pre-funded too.** D8 says "only Alice is
+   pre-funded", but the capture only ever read Alice's balance. The Real-side setup now records
+   each role's balance before the scenario. On this image //Bob and //Charlie start with
+   1,000,000 TAO, and //Dave, //Eve and //Ferdie with 2,000 TAO (run 46414050051). D8's text
+   is left as written; this entry supersedes it.
+
+**Not yet done:** a live codespace run. This laptop's gh token lacks the `codespace` scope, and
+adding it needs the user's browser approval.

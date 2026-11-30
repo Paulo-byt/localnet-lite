@@ -10,6 +10,7 @@ import contextlib
 import platform
 import shutil
 import socket
+import subprocess
 import sys
 from dataclasses import dataclass
 from enum import StrEnum
@@ -92,6 +93,7 @@ class DoctorReport:
     reason: str
     # Filled only when Real mode is recommended because RAM is short.
     top_apps: tuple[AppMemory, ...] = ()
+    warnings: tuple[str, ...] = ()
 
     @property
     def busy_ports(self) -> list[int]:
@@ -113,6 +115,47 @@ def os_info() -> tuple[str, str]:
 
 def python_version() -> str:
     return platform.python_version()
+
+
+WALLET_FIX = "uv python install 3.13, then recreate the environment: uv venv --python 3.13"
+
+
+def wallet_python_warning(os_name: str, version: tuple[int, int], where: str) -> str | None:
+    """The SDK's keyfiles.py calls os.fchmod, which Windows only has from Python 3.13, so
+    wallet files can't be written on Windows with an older Python (UPSTREAM_ISSUE_FCHMOD.md)."""
+    if os_name != "Windows" or tuple(version) >= (3, 13):
+        return None
+    v = ".".join(map(str, version))
+    return (
+        f"{where} is Python {v}: on Windows the bittensor SDK can't write wallet files before "
+        f"Python 3.13 (it calls os.fchmod). Fix: {WALLET_FIX}"
+    )
+
+
+def path_python_version() -> tuple[int, int] | None:
+    """The version of the first `python` on PATH (what a miner is likely run with)."""
+    exe = shutil.which("python")
+    if exe is None:
+        return None
+    try:
+        out = subprocess.run(
+            [exe, "-c", "import sys; print(*sys.version_info[:2])"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            stdin=subprocess.DEVNULL,
+        ).stdout.split()
+        return int(out[0]), int(out[1])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return None
+
+
+def wallet_warnings(os_name: str) -> tuple[str, ...]:
+    found = [wallet_python_warning(os_name, tuple(sys.version_info[:2]), "This Python")]
+    on_path = path_python_version()
+    if on_path is not None and on_path != tuple(sys.version_info[:2]):
+        found.append(wallet_python_warning(os_name, on_path, "`python` on your PATH"))
+    return tuple(w for w in found if w)
 
 
 def memory() -> tuple[int, int]:
@@ -225,4 +268,5 @@ def run_checks() -> DoctorReport:
         mode=mode,
         reason=reason,
         top_apps=top_apps() if mode is Mode.REAL else (),
+        warnings=wallet_warnings(os_name),
     )

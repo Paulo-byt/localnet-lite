@@ -8,6 +8,8 @@ Importing this package stays light (no bittensor import) so `lnl doctor` keeps i
 
 from importlib.metadata import PackageNotFoundError, version
 
+from .errors import LiteUnsupportedError
+
 try:
     __version__ = version("localnet-lite")
 except PackageNotFoundError:  # running from a source tree without an install
@@ -28,4 +30,4 @@ def connect_blocking(network=None, **kw):
     return _connect_blocking(network, **kw)
 
 
-__all__ = ["__version__", "connect", "connect_blocking"]
+__all__ = ["LiteUnsupportedError", "__version__", "connect", "connect_blocking"]

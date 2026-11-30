@@ -341,3 +341,23 @@ def test_forwarder_is_restarted_while_the_node_starts(tmp_path, forwarder, monke
     run = real.up(tmp_path, gh=FakeGh(), exe="gh", port_free=free, sleep=lambda _s: None)
     assert run.forward_restarts == 2 and run.forward_pid == 5002
     assert real.read_state(tmp_path).forward_restarts == 2
+
+
+def test_cli_up_real_says_the_chain_starts_from_block_0(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("LNL_HOME", str(tmp_path))
+    run = real.RealRun(
+        codespace="cs",
+        repo="o/r",
+        endpoint="ws://127.0.0.1:9944",
+        forward_pid=1,
+        local_ports=(9944, 9945),
+        machine="basicLinux32gb",
+        created=False,
+        started_at=0.0,
+        seconds_to_rpc=80.0,
+    )
+    monkeypatch.setattr(real, "up", lambda *_a, **_k: run)
+    monkeypatch.setattr(real, "forwarder_rss_mb", lambda _pid: 38.0)
+    r = runner.invoke(app, ["up", "--real"], env={"COLUMNS": "300"})
+    assert r.exit_code == 0, r.output
+    assert "starts from block 0 every time the codespace starts" in r.output

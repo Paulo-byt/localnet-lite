@@ -82,10 +82,12 @@ def _keep_sdk_cache_local() -> None:
 
 def _kwargs(mode: str, network: str | None, kw: dict[str, Any]) -> tuple[tuple, dict]:
     if mode == "lite":
+        from .errors import install_unsupported_hook
         from .lite.client import LiteSubstrate
         from .lite.server import LITE_NETWORK
 
         _keep_sdk_cache_local()
+        install_unsupported_hook()
         return (LITE_NETWORK,), {**kw, "substrate": LiteSubstrate(*lite_address())}
     if mode == "real":
         _keep_sdk_cache_local()

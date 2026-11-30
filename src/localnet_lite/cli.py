@@ -70,6 +70,9 @@ def doctor() -> None:
             f"[yellow]Note:[/] port(s) {ports} are in use. Another chain node may be running."
         )
 
+    for warning in report.warnings:
+        console.print(f"[yellow]Warning:[/] {warning}")
+
     console.print(f"[bold]Recommendation: {report.mode.value} mode.[/] {report.reason}")
 
     if report.top_apps:
@@ -108,6 +111,8 @@ def _up_real(port: int) -> None:
         f"{rss if rss is not None else '?'} MB."
     )
     console.print(
+        "Note: the Real chain starts from block 0 every time the codespace starts, so subnets "
+        "and registrations from earlier sessions are gone (the official image; by design).\n"
         "Use it with: [bold]LNL_MODE=real[/] and localnet_lite.connect(). The codespace stops "
         f"itself after {real.IDLE_TIMEOUT} idle. Stop it now with: lnl down --real"
     )

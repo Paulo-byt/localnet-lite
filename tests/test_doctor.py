@@ -57,6 +57,7 @@ def fake_env(
         doctor, "is_port_free", lambda port, host="127.0.0.1": port not in busy_ports
     )
     monkeypatch.setattr(doctor, "find_docker", lambda: docker)
+    monkeypatch.setattr(doctor, "path_python_version", lambda: None)
 
 
 # --- recommend() --------------------------------------------------------------
@@ -156,3 +157,59 @@ def test_cli_doctor_recommends_real_and_flags_busy_ports(monkeypatch: pytest.Mon
 def test_cli_without_args_shows_help() -> None:
     result = runner.invoke(app, [])
     assert "doctor" in result.output
+
+
+# --- the SDK's os.fchmod wallet bug (Windows, Python < 3.13) ----------------------
+
+
+@pytest.mark.parametrize(
+    ("os_name", "version", "warns"),
+    [
+        ("Windows", (3, 12), True),
+        ("Windows", (3, 11), True),
+        ("Windows", (3, 13), False),
+        ("Windows", (3, 14), False),
+        ("Linux", (3, 12), False),
+        ("Darwin", (3, 12), False),
+    ],
+)
+def test_wallet_python_warning(os_name, version, warns) -> None:
+    w = doctor.wallet_python_warning(os_name, version, "This Python")
+    assert (w is not None) is warns
+    if warns:
+        assert "os.fchmod" in w and "3.13" in w and doctor.WALLET_FIX in w
+
+
+def test_wallet_warnings_check_this_python_and_path_python(monkeypatch) -> None:
+    class FakeSys:
+        version_info = (3, 13, 0)
+
+    monkeypatch.setattr(doctor, "sys", FakeSys)
+    monkeypatch.setattr(doctor, "path_python_version", lambda: (3, 12))
+    (w,) = doctor.wallet_warnings("Windows")
+    assert w.startswith("`python` on your PATH is Python 3.12")
+    monkeypatch.setattr(doctor, "path_python_version", lambda: None)
+    assert doctor.wallet_warnings("Windows") == ()
+
+
+def test_path_python_version_handles_a_missing_or_broken_python(monkeypatch) -> None:
+    monkeypatch.setattr(doctor.shutil, "which", lambda _n: None)
+    assert doctor.path_python_version() is None
+
+    def broken(*_a, **_k):
+        raise OSError("not executable")
+
+    monkeypatch.setattr(doctor.shutil, "which", lambda _n: "python")
+    monkeypatch.setattr(doctor.subprocess, "run", broken)
+    assert doctor.path_python_version() is None
+
+
+def test_cli_doctor_prints_the_wallet_warning(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_env(monkeypatch, total_gib=8, available_gib=4)
+    monkeypatch.setattr(doctor, "os_info", lambda: ("Windows", "11"))
+    monkeypatch.setattr(doctor, "path_python_version", lambda: (3, 12))
+    r = runner.invoke(app, ["doctor"], env={"COLUMNS": "200"})
+    assert r.exit_code == 0
+    assert (
+        "Warning:" in r.output and "Python 3.12" in r.output and "uv venv --python 3.13" in r.output
+    )

@@ -29,6 +29,7 @@ from typing import Any
 
 import bittensor as bt
 
+from ..errors import LiteUnsupportedError
 from . import wire
 
 MAGIC = b"LNL\x01"
@@ -137,7 +138,7 @@ class LiteSubstrate:
         if resp.get("ok"):
             return resp.get("result")
         if resp.get("chain_error") == "LiteUnsupported":
-            raise NotImplementedError(resp.get("error"))
+            raise LiteUnsupportedError(str(resp.get("error"))) from None
         if resp.get("chain_error"):
             raise chain_error(resp["chain_error"], resp.get("error", ""))
         raise bt.RpcConnectionError(f"lnl-state error: {resp.get('error')}")
@@ -318,7 +319,7 @@ class LiteSubstrate:
 
     # -- not used by the reference workload (LITE_CHAIN_SPEC.md §4) ------------------------
     def _unsupported(self, name: str):
-        raise NotImplementedError(f"LiteSubstrate does not support {name} yet")
+        raise LiteUnsupportedError(f"the SDK method {name}")
 
     async def storage_exists(self, *a, **k):
         self._unsupported("storage_exists")

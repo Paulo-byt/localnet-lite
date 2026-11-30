@@ -18,7 +18,14 @@
   // Codespaces' port forwarding runs `node` inside this container (live run, 30 Nov:
   // "exec: node: executable file not found"), and `gh codespace ssh`/`logs` need sshd.
   "features": {
-    "ghcr.io/devcontainers/features/node:1": { "version": "lts" },
+    // only the node binary: no apt build tools, Yarn or pnpm (those took ~13 min of apt
+    // in CI run 46426129406)
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "lts",
+      "nodeGypDependencies": false,
+      "installYarnUsingApt": false,
+      "pnpmVersion": "none"
+    },
     "ghcr.io/devcontainers/features/sshd:1": {}
   },
   "hostRequirements": { "cpus": 2 },

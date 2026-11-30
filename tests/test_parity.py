@@ -86,13 +86,18 @@ def run(backend: str) -> dict:
 
 def test_identical_runs_are_parity() -> None:
     rep = parity.compare(run("lite"), run("real"))
-    assert rep.ok and not rep.differences
+    assert rep.ok and not rep.differences and not rep.expected
     assert any(f.what.startswith("step 3 set_weights") for f in rep.matches)
-    assert any(f.what == "weights set by owner (u16)" for f in rep.matches)
-    # approximate fields are listed, never counted as differences
-    assert {f.what for f in rep.expected} >= {"miner.incentive", "miner.emission_rao"}
+    assert any(f.what == "weights of owner (u16)" for f in rep.matches)
+    # the Yuma outputs are compared exactly (D12)
+    assert {f.what for f in rep.matches} >= {
+        "miner.incentive",
+        "miner.consensus",
+        "owner.dividends",
+        "miner.emission_rao",
+    }
     text = parity.render(rep)
-    assert "PARITY" in text and "Differences (0)" in text and "Expected differences" in text
+    assert "PARITY" in text and "Differences (0)" in text
 
 
 def test_differences_are_reported() -> None:
@@ -105,31 +110,40 @@ def test_differences_are_reported() -> None:
     whats = {f.what for f in rep.differences}
     assert "step 3 set_weights as miner (SubtensorModule.set_weights)" in whats
     assert "miner.validator_permit" in whats
-    assert "weights set by miner (u16)" in whats
+    assert "weights of miner (u16)" in whats
     text = parity.render(rep)
     assert "DIFFERENCES FOUND" in text and "DIFFERS" in text
 
 
-def test_emission_values_alone_never_break_parity() -> None:
+def test_yuma_outputs_and_bonds_are_compared_exactly() -> None:
+    """No tolerance: one rao of emission or one u16 step of incentive is a difference."""
     lite, real = run("lite"), run("real")
-    real["observed"]["neurons"]["miner"].update(incentive=0.5, emission_rao=999, rank=0.1)
+    real["observed"]["neurons"]["miner"].update(incentive=0.5, emission_rao=11)
+    real["observed"]["bonds"] = {"owner": {"miner": 65534}}
+    lite["observed"]["bonds"] = {"owner": {"miner": 65535}}
     rep = parity.compare(lite, real)
-    assert rep.ok
-    inc = next(f for f in rep.expected if f.what == "miner.incentive")
-    assert (inc.lite, inc.real) == ("1.0000", "0.5000") and "not Yuma" in inc.note
+    assert not rep.ok
+    whats = {f.what for f in rep.differences}
+    assert {"miner.incentive", "miner.emission_rao", "bonds of owner (u16)"} <= whats
 
 
-def test_activity_depends_on_timing_so_it_is_expected() -> None:
+def test_stake_and_activity_depend_on_timing_so_they_are_expected() -> None:
     lite, real = run("lite"), run("real")
     real["observed"]["neurons"]["miner"].update(active=False, last_update=237)
+    real["observed"]["neurons"]["owner"]["alpha_stake_rao"] = 999
     rep = parity.compare(lite, real)
     assert rep.ok
     act = next(f for f in rep.expected if f.what == "miner.active")
     assert act.lite == "True (last_update 101)" and act.real == "False (last_update 237)"
     assert "block timing" in act.note
+    stake = next(f for f in rep.expected if f.what == "owner.alpha_stake_rao")
+    assert "since start_call" in stake.note
     assert any(f.what == "owner.active" for f in rep.matches)  # equal values still match
     text = parity.render(rep)
-    assert "depends on block timing" in text and "not Yuma" in text
+    head = text.split("Steps (one chain call each)")[0]
+    assert "Expected differences, by cause" in head  # one line per cause, at the top
+    assert "1 field: depends on block timing: inactive" in head
+    assert "1 field: depends on block timing: stake accumulates" in head
 
 
 def test_retry_errors_are_counted_by_kind() -> None:
@@ -186,7 +200,7 @@ def test_report_round_trips_to_json(tmp_path) -> None:
     import json
 
     d = json.loads(out.read_text(encoding="utf-8"))
-    assert d["report"]["ok"] is True and d["report"]["expected_differences"]
+    assert d["report"]["ok"] is True and "expected_differences" in d["report"]
 
 
 def test_cli_parity_refuses_without_a_real_node(monkeypatch, tmp_path) -> None:

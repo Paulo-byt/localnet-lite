@@ -42,6 +42,7 @@ def test_basic_follows_the_reference_workload() -> None:
         "serve_axon",
         "set_weights",
         "wait_blocks",
+        "wait_epochs",
     ]
     assert sc.owner == "owner" and sc.roles == {"owner": "charlie", "miner": "bob"}
 

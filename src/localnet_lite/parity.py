@@ -6,12 +6,12 @@ Three kinds of finding:
   validator permit, a stored weights row, ...);
 - **difference**: not the same, and it should be: a Lite fidelity bug or a behaviour Lite
   doesn't model yet;
-- **expected difference**: a field Lite approximates on purpose. Emissions are a
-  simplified model, not Yuma (LITE_CHAIN_SPEC.md §7), so incentive, dividends, rank,
-  trust, consensus, emission and stake are shown side by side but never count as a
-  difference. So does a differing `active` flag: both chains use the same activity rule,
-  but it depends on how many blocks each run took. Block numbers, the netuid and
-  registration retries depend on the chain's history and timing, so they're notes.
+- **expected difference**: a field that legitimately depends on block timing, each with
+  its cause. Lite ports Yuma and the coinbase from the runtime (D12), so consensus,
+  incentive, dividends, emission and bonds are compared exactly. Only two fields can
+  differ by timing: `active` (same activity rule, but each run takes a different number
+  of blocks) and alpha stake (it accumulates every epoch since start_call). Block
+  numbers, the netuid and registration retries are notes.
 
 `compare()` and `render()` are pure (no SDK, no network), so they're tested on every OS.
 `run_lite()` / `run_real()` need the `sdk` extra.
@@ -26,17 +26,24 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-EXACT_NEURON = ("uid", "hotkey", "axon", "validator_permit")
-APPROX_NEURON = (
+# Lite ports Yuma and the coinbase from the runtime (D12), so the epoch's outputs are
+# compared exactly: no tolerance (the u16 values and rao amounts are integers on both).
+EXACT_NEURON = (
+    "uid",
+    "hotkey",
+    "axon",
+    "validator_permit",
+    "consensus",
     "incentive",
     "dividends",
     "rank",
     "trust",
-    "consensus",
     "emission_rao",
-    "alpha_stake_rao",
 )
-APPROX_REASON = "approximate in Lite: emissions are a simplified model, not Yuma"
+STAKE_REASON = (
+    "depends on block timing: stake accumulates every epoch since start_call, and the "
+    "number of epochs depends on how many blocks each run took"
+)
 # Both chains apply the same rule (an epoch marks a neuron inactive once last_update +
 # 138 blocks has passed, D10), but Real spends more blocks on each step (registration
 # retries), so the flag can legitimately differ. Equal values still count as a match.
@@ -194,24 +201,19 @@ def compare(lite: dict, real: dict) -> Report:
             continue
         for f in EXACT_NEURON:
             put(f"{who}.{f}", a.get(f), b.get(f))
-        if a.get("active") == b.get("active"):
-            put(f"{who}.active", a.get("active"), b.get("active"))
-        else:
-            rep.expected.append(
-                Finding(
-                    f"{who}.active",
-                    f"{a.get('active')} (last_update {a.get('last_update')})",
-                    f"{b.get('active')} (last_update {b.get('last_update')})",
-                    TIMING_REASON,
-                )
-            )
-        for f in APPROX_NEURON:
-            rep.expected.append(
-                Finding(f"{who}.{f}", _fmt(a.get(f)), _fmt(b.get(f)), APPROX_REASON)
-            )
-    lw, rw = lo.get("weights") or {}, ro.get("weights") or {}
-    for who in sorted(set(lw) | set(rw)):
-        put(f"weights set by {who} (u16)", lw.get(who), rw.get(who))
+        for f, reason in (("active", TIMING_REASON), ("alpha_stake_rao", STAKE_REASON)):
+            if a.get(f) == b.get(f):
+                put(f"{who}.{f}", a.get(f), b.get(f))
+                continue
+            la, lb = _fmt(a.get(f)), _fmt(b.get(f))
+            if f == "active":
+                la += f" (last_update {a.get('last_update')})"
+                lb += f" (last_update {b.get('last_update')})"
+            rep.expected.append(Finding(f"{who}.{f}", la, lb, reason))
+    for kind in ("weights", "bonds"):
+        lw, rw = lo.get(kind) or {}, ro.get(kind) or {}
+        for who in sorted(set(lw) | set(rw)):
+            put(f"{kind} of {who} (u16)", lw.get(who), rw.get(who))
     return rep
 
 
@@ -221,9 +223,13 @@ def render(rep: Report) -> str:
         f"lnl parity: scenario {rep.scenario!r}",
         f"  Lite: {rep.lite_endpoint}",
         f"  Real: {rep.real_endpoint}",
-        "",
-        "Steps (one chain call each)",
     ]
+    if rep.expected:
+        out += ["", "Expected differences, by cause (details below)"]
+        for reason in dict.fromkeys(f.note for f in rep.expected):
+            count = sum(1 for f in rep.expected if f.note == reason)
+            out.append(f"  - {count} field{'s' if count != 1 else ''}: {reason}")
+    out += ["", "Steps (one chain call each)"]
     w = max([len(f"{s['index']}. {s['action']} as {s['role']}") for s in rep.steps] + [10])
     for s in rep.steps:
         head = f"{s['index']}. {s['action']}" + (f" as {s['role']}" if s["role"] else "")

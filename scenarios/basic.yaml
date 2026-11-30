@@ -21,3 +21,5 @@ steps:
   # waits out WeightsSetRateLimit first: it runs from registration (100 blocks on localnet)
   - {action: set_weights, as: owner, weights: {miner: 1.0}}
   - {action: wait_blocks, blocks: 1}
+  # observe both chains after the same two epochs (Yuma outputs are compared exactly)
+  - {action: wait_epochs, epochs: 2}

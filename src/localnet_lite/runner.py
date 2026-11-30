@@ -33,6 +33,7 @@ from .scenario import (
     SetWeights,
     StartCall,
     WaitBlocks,
+    WaitEpochs,
 )
 
 S = bt.storage.SubtensorModule
@@ -49,7 +50,9 @@ TRANSIENT_SHIELD_ERRORS = (
     "BadProof",
 )
 NEURON_FIELDS = ("uid", "hotkey", "axon", "validator_permit", "active")
-APPROX_FIELDS = ("incentive", "dividends", "rank", "trust", "consensus")
+# Yuma outputs as the SDK reports them (u16 / 65535); rank and trust are empty on the
+# runtime (the SDK shows 0), consensus/incentive/dividends are computed each epoch.
+YUMA_FIELDS = ("incentive", "dividends", "rank", "trust", "consensus")
 
 
 @dataclass
@@ -246,6 +249,13 @@ class Runner:
         elif isinstance(step, WaitBlocks):
             await self._wait(step.blocks)
             res.waited_blocks = step.blocks
+        elif isinstance(step, WaitEpochs):
+            mg = await self.client.subnets.metagraph(self.netuid)
+            # an epoch runs once `tempo` blocks have passed since the last one
+            target = int(mg.last_step) + step.epochs * int(mg.tempo) + 1
+            wait = max(1, target - await self.client.block())
+            await self._wait(wait)
+            res.waited_blocks = wait
         res.seconds = round(time.monotonic() - t0, 2)
         return res
 
@@ -309,25 +319,29 @@ class Runner:
             by_uid[n.uid] = label
             neurons[label] = {
                 **{f: getattr(n, f) for f in NEURON_FIELDS},
-                **{f: float(getattr(n, f) or 0) for f in APPROX_FIELDS},
+                **{f: float(getattr(n, f) or 0) for f in YUMA_FIELDS},
                 "emission_rao": int(n.emission.rao),
                 "alpha_stake_rao": int(n.alpha_stake.rao),
                 "last_update": n.last_update,
                 "block_at_registration": n.block_at_registration,
             }
         weights: dict[str, dict[str, int]] = {}
+        bonds: dict[str, dict[str, int]] = {}
         for n in mg.neurons:
-            row = await self.client.query(S.Weights, [self.netuid, n.uid]) or []
-            if row:
-                weights[by_uid[n.uid]] = {
-                    by_uid.get(int(d), f"uid{int(d)}"): int(v) for d, v in (tuple(x) for x in row)
-                }
+            for item, into in ((S.Weights, weights), (S.Bonds, bonds)):
+                row = await self.client.query(item, [self.netuid, n.uid]) or []
+                if row:
+                    into[by_uid[n.uid]] = {
+                        by_uid.get(int(d), f"uid{int(d)}"): int(v)
+                        for d, v in (tuple(x) for x in row)
+                    }
         crv = await self.client.query(S.CommitRevealWeightsEnabled, [self.netuid])
         return {
             "block": mg.block,
             "num_uids": len(mg.neurons),
             "neurons": neurons,
             "weights": weights,
+            "bonds": bonds,
             "commit_reveal_weights_enabled": bool(crv),
             "tempo": mg.tempo,
         }

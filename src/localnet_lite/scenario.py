@@ -39,6 +39,7 @@ CALLS = {
     "serve_axon": "SubtensorModule.serve_axon",
     "set_weights": "SubtensorModule.set_mechanism_weights",
     "wait_blocks": "(wait)",
+    "wait_epochs": "(wait)",
 }
 
 
@@ -106,8 +107,23 @@ class WaitBlocks(_Step):
     blocks: Annotated[int, Field(ge=1, le=10_000)]
 
 
+class WaitEpochs(_Step):
+    """Wait until `epochs` more epochs have run (from the subnet's last epoch), so both
+    chains are observed after the same number of epochs whatever their block timing."""
+
+    action: Literal["wait_epochs"]
+    epochs: Annotated[int, Field(ge=1, le=20)]
+
+
 Step = Annotated[
-    RegisterSubnet | Register | StartCall | SetHyperparameter | ServeAxon | SetWeights | WaitBlocks,
+    RegisterSubnet
+    | Register
+    | StartCall
+    | SetHyperparameter
+    | ServeAxon
+    | SetWeights
+    | WaitBlocks
+    | WaitEpochs,
     Field(discriminator="action"),
 ]
 

@@ -1,6 +1,7 @@
 # Four miners serve and the owner weights them unequally; then two epochs pass so the
-# (approximate) emissions have something to show. The official localnet accepted all four
-# registrations in a row (parity CI); Lite doesn't model registration-rate limits.
+# emissions (Yuma, ported from the runtime) have something to show. The official localnet
+# accepted all four registrations in a row (parity CI); Lite doesn't model registration-rate
+# limits.
 name: many_miners
 description: Owner validates four miners with unequal weights, then two epochs pass.
 roles:
@@ -22,4 +23,4 @@ steps:
   - {action: serve_axon, as: m3, port: 8093}
   - {action: serve_axon, as: m4, port: 8094}
   - {action: set_weights, as: owner, weights: {m1: 4.0, m2: 3.0, m3: 2.0, m4: 1.0}}
-  - {action: wait_blocks, blocks: 22}  # two epochs at tempo 10
+  - {action: wait_epochs, epochs: 2}

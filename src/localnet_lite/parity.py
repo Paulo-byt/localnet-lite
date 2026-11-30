@@ -9,8 +9,9 @@ Three kinds of finding:
 - **expected difference**: a field Lite approximates on purpose. Emissions are a
   simplified model, not Yuma (LITE_CHAIN_SPEC.md §7), so incentive, dividends, rank,
   trust, consensus, emission and stake are shown side by side but never count as a
-  difference. Block numbers, the netuid and registration retries depend on the chain's
-  history and timing, so they're reported as notes.
+  difference. So does a differing `active` flag: both chains use the same activity rule,
+  but it depends on how many blocks each run took. Block numbers, the netuid and
+  registration retries depend on the chain's history and timing, so they're notes.
 
 `compare()` and `render()` are pure (no SDK, no network), so they're tested on every OS.
 `run_lite()` / `run_real()` need the `sdk` extra.
@@ -25,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-EXACT_NEURON = ("uid", "hotkey", "axon", "validator_permit", "active")
+EXACT_NEURON = ("uid", "hotkey", "axon", "validator_permit")
 APPROX_NEURON = (
     "incentive",
     "dividends",
@@ -36,6 +37,13 @@ APPROX_NEURON = (
     "alpha_stake_rao",
 )
 APPROX_REASON = "approximate in Lite: emissions are a simplified model, not Yuma"
+# Both chains apply the same rule (an epoch marks a neuron inactive once last_update +
+# 138 blocks has passed, D10), but Real spends more blocks on each step (registration
+# retries), so the flag can legitimately differ. Equal values still count as a match.
+TIMING_REASON = (
+    "depends on block timing: inactive once last_update + 138 blocks has passed at an epoch "
+    "(same rule on both; Real spends more blocks, e.g. on registration retries)"
+)
 
 
 @dataclass
@@ -150,6 +158,7 @@ def compare(lite: dict, real: dict) -> Report:
         if lo or ro:
             rep.notes.append("chain state was observed on only one side, so it isn't compared")
         return rep
+    rep.notes.append(f"chain state read at block: Lite {lo.get('block')}, Real {ro.get('block')}")
     put("subnet: number of neurons", lo.get("num_uids"), ro.get("num_uids"))
     put("subnet: tempo", lo.get("tempo"), ro.get("tempo"))
     put(
@@ -165,6 +174,17 @@ def compare(lite: dict, real: dict) -> Report:
             continue
         for f in EXACT_NEURON:
             put(f"{who}.{f}", a.get(f), b.get(f))
+        if a.get("active") == b.get("active"):
+            put(f"{who}.active", a.get("active"), b.get("active"))
+        else:
+            rep.expected.append(
+                Finding(
+                    f"{who}.active",
+                    f"{a.get('active')} (last_update {a.get('last_update')})",
+                    f"{b.get('active')} (last_update {b.get('last_update')})",
+                    TIMING_REASON,
+                )
+            )
         for f in APPROX_NEURON:
             rep.expected.append(
                 Finding(f"{who}.{f}", _fmt(a.get(f)), _fmt(b.get(f)), APPROX_REASON)
@@ -194,8 +214,14 @@ def render(rep: Report) -> str:
         )
     out += ["", f"Differences ({len(rep.differences)})"]
     out += [f"  {f.what}: lite {f.lite} | real {f.real}" for f in rep.differences] or ["  none"]
-    out += ["", f"Expected differences ({len(rep.expected)}; {APPROX_REASON})"]
-    out += [f"  {f.what}: lite {f.lite} | real {f.real}" for f in rep.expected] or ["  none"]
+    out += ["", f"Expected differences ({len(rep.expected)})"]
+    if not rep.expected:
+        out.append("  none")
+    for reason in dict.fromkeys(f.note for f in rep.expected):
+        out.append(f"  {reason}:")
+        out += [
+            f"    {f.what}: lite {f.lite} | real {f.real}" for f in rep.expected if f.note == reason
+        ]
     state = [f for f in rep.matches if not f.what.startswith("step ")]
     out += ["", f"Matching chain state ({len(state)})"]
     out += [f"  {f.what}: {f.lite}" for f in state] or ["  none"]

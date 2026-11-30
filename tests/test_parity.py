@@ -119,6 +119,19 @@ def test_emission_values_alone_never_break_parity() -> None:
     assert (inc.lite, inc.real) == ("1.0000", "0.5000") and "not Yuma" in inc.note
 
 
+def test_activity_depends_on_timing_so_it_is_expected() -> None:
+    lite, real = run("lite"), run("real")
+    real["observed"]["neurons"]["miner"].update(active=False, last_update=237)
+    rep = parity.compare(lite, real)
+    assert rep.ok
+    act = next(f for f in rep.expected if f.what == "miner.active")
+    assert act.lite == "True (last_update 101)" and act.real == "False (last_update 237)"
+    assert "block timing" in act.note
+    assert any(f.what == "owner.active" for f in rep.matches)  # equal values still match
+    text = parity.render(rep)
+    assert "depends on block timing" in text and "not Yuma" in text
+
+
 def test_environment_noise_becomes_notes() -> None:
     lite, real = run("lite"), copy.deepcopy(run("real"))
     real["netuid"] = 7

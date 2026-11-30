@@ -40,6 +40,19 @@ jobs:
           done
           docker logs --tail 80 local_chain; exit 1
       - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      # Runs 46405369378 and 46411341691: the first scenario's retried shielded registration
+      # failed at block ~90 (AncientBirthBlock, then BadProof) and never later in the chain's
+      # life. Hypothesis under test (D10): it's the chain's young age, not the scenario.
+      - name: Let the chain pass block 300 (about 75 s at 0.25 s blocks)
+        run: |
+          for i in $(seq 1 120); do
+            n=$(curl -fsS -H 'Content-Type: application/json' \
+                 -d '{"id":1,"jsonrpc":"2.0","method":"chain_getHeader","params":[]}' \
+                 http://127.0.0.1:9944 | python3 -c "import json,sys; print(int(json.load(sys.stdin)['result']['number'], 16))")
+            if [ "$n" -ge 300 ]; then echo "head $n"; exit 0; fi
+            sleep 2
+          done
+          exit 1
       - name: lnl parity, every scenario
         run: |
           status=0

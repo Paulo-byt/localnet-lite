@@ -154,6 +154,9 @@ class Runner:
             want = (lock if role == self.sc.owner else 0) + 100 * RAO
             have = int((await self.client.balances.get(w.coldkey.ss58_address)).rao)
             if have >= want:
+                self.result.setup.append(
+                    {"what": f"{role} ({w.name}) already holds {have / RAO:,.0f} TAO", "ok": True}
+                )
                 continue
             amount = (want - have) / RAO + 1
             ok, err, _ = await _execute(
@@ -315,6 +318,7 @@ class Runner:
                 }
         crv = await self.client.query(S.CommitRevealWeightsEnabled, [self.netuid])
         return {
+            "block": mg.block,
             "num_uids": len(mg.neurons),
             "neurons": neurons,
             "weights": weights,

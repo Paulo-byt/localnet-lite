@@ -88,6 +88,7 @@ jobs:
         run: scripts/ci_start_localnet.sh True
       - name: lnl parity basic through a 150 ms delay proxy
         run: |
+          set -o pipefail
           uv run python tools/delay_proxy.py --listen 19944 --target 127.0.0.1:9944 --delay-ms 150 > proxy.log 2>&1 &
           sleep 2
           uv run lnl parity scenarios/basic.yaml --real-endpoint ws://127.0.0.1:19944 \

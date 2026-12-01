@@ -40,6 +40,11 @@ EXACT_NEURON = (
     "trust",
     "emission_rao",
 )
+ROUNDING_REASON = (
+    "fixed-point rounding: this neuron's stake differs by block timing, so the I32F32 "
+    "normalization of active stake truncates differently; allowed only up to one I32F32 "
+    "unit of the epoch budget (budget / 2^32, rounded up)"
+)
 STAKE_REASON = (
     "depends on block timing: stake accumulates every epoch since start_call, and the "
     "number of epochs depends on how many blocks each run took"
@@ -197,13 +202,35 @@ def compare(lite: dict, real: dict) -> Report:
     for name in sorted(set(ls) | set(rs)):
         put(f"subnet: {name}", ls.get(name), rs.get(name))
     ln, rn = lo.get("neurons") or {}, ro.get("neurons") or {}
+    # One I32F32 unit (2^-32) of the epoch's emission budget, in rao, rounded up: the
+    # largest emission difference that fixed-point truncation alone can cause when the
+    # stakes feeding the epoch differ (D12). Exact equality is required otherwise.
+    budget = sum(int(n.get("emission_rao") or 0) for n in ln.values())
+    rounding_bound = -(-budget // 2**32)
     for who in sorted(set(ln) | set(rn)):
         a, b = ln.get(who), rn.get(who)
         if a is None or b is None:
             put(f"{who}: registered", a is not None, b is not None)
             continue
+        stake_differs = a.get("alpha_stake_rao") != b.get("alpha_stake_rao")
         for f in EXACT_NEURON:
-            put(f"{who}.{f}", a.get(f), b.get(f))
+            ea, eb = a.get(f), b.get(f)
+            if (
+                f == "emission_rao"
+                and ea != eb
+                and stake_differs
+                and abs(int(ea or 0) - int(eb or 0)) <= rounding_bound
+            ):
+                rep.expected.append(
+                    Finding(
+                        f"{who}.{f}",
+                        _fmt(ea),
+                        _fmt(eb),
+                        f"{ROUNDING_REASON} (here {rounding_bound} rao)",
+                    )
+                )
+                continue
+            put(f"{who}.{f}", ea, eb)
         for f, reason in (("active", TIMING_REASON), ("alpha_stake_rao", STAKE_REASON)):
             if a.get(f) == b.get(f):
                 put(f"{who}.{f}", a.get(f), b.get(f))

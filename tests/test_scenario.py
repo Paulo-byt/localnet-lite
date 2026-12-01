@@ -150,3 +150,15 @@ def test_cli_scenario_check(tmp_path) -> None:
     bad.write_text("name: x\nroles: {}\nsteps: []\n", encoding="utf-8")
     r = runner.invoke(app, ["scenario", "check", str(bad)])
     assert r.exit_code == 2 and "invalid scenario" in r.output
+
+
+def test_epoch_target_counts_from_the_weights_block() -> None:
+    from localnet_lite.scenario import epoch_target
+
+    # epochs at ..., 100, 110, 120, ...; weights landed at 103 -> next epochs 110, 120
+    assert epoch_target(100, 10, 103, 1) == 110
+    assert epoch_target(100, 10, 103, 2) == 120
+    # weights in an epoch block count from the next epoch (the epoch runs first)
+    assert epoch_target(100, 10, 110, 1) == 120
+    # the chain may already be past several epochs since `last` was read
+    assert epoch_target(80, 10, 103, 2) == 120

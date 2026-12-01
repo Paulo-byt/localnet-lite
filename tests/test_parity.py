@@ -127,6 +127,24 @@ def test_yuma_outputs_and_bonds_are_compared_exactly() -> None:
     assert {"miner.incentive", "miner.emission_rao", "bonds of owner (u16)"} <= whats
 
 
+def test_emission_rounding_only_within_one_fixed_point_unit_with_stake_drift() -> None:
+    """budget = 10 + 10 = 20 rao here, so one I32F32 unit of it rounds up to 1 rao."""
+    lite, real = run("lite"), run("real")
+    lite["observed"]["neurons"]["miner"]["emission_rao"] = 10
+    lite["observed"]["neurons"]["owner"]["emission_rao"] = 10
+    real["observed"]["neurons"]["owner"]["emission_rao"] = 10
+    real["observed"]["neurons"]["miner"]["emission_rao"] = 11  # 1 rao off
+    rep = parity.compare(lite, real)
+    assert any(f.what == "miner.emission_rao" for f in rep.differences)  # same stake: exact
+    real["observed"]["neurons"]["miner"]["alpha_stake_rao"] = 12345  # stake drifted by timing
+    rep = parity.compare(lite, real)
+    exp = next(f for f in rep.expected if f.what == "miner.emission_rao")
+    assert "fixed-point rounding" in exp.note and "(here 1 rao)" in exp.note
+    real["observed"]["neurons"]["miner"]["emission_rao"] = 12  # 2 rao: beyond the bound
+    rep = parity.compare(lite, real)
+    assert any(f.what == "miner.emission_rao" for f in rep.differences)
+
+
 def test_stake_and_activity_depend_on_timing_so_they_are_expected() -> None:
     lite, real = run("lite"), run("real")
     real["observed"]["neurons"]["miner"].update(active=False, last_update=237)

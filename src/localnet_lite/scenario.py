@@ -163,6 +163,14 @@ class Scenario(BaseModel):
         return self.steps[0].as_  # type: ignore[union-attr]
 
 
+def epoch_target(last_epoch: int, tempo: int, ref_block: int, epochs: int) -> int:
+    """The block of the `epochs`-th epoch strictly after `ref_block`, when epochs run every
+    `tempo` blocks from `last_epoch`. An epoch runs at the start of its block, so weights
+    landing in an epoch block count from the next one."""
+    first = last_epoch + ((ref_block - last_epoch) // tempo + 1) * tempo
+    return first + (epochs - 1) * tempo
+
+
 class ScenarioError(ValueError):
     """A scenario file that can't be read or doesn't validate (message is user-facing)."""
 

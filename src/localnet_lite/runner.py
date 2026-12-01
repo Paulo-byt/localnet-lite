@@ -35,6 +35,7 @@ from .scenario import (
     StartCall,
     WaitBlocks,
     WaitEpochs,
+    epoch_target,
 )
 
 S = bt.storage.SubtensorModule
@@ -122,6 +123,14 @@ def _error_of(r: bt.ExtrinsicResult) -> str | None:
     return getattr(r.error, "name", None) or (r.message or "unknown error")
 
 
+def _inclusion_block(r: bt.ExtrinsicResult) -> int | None:
+    """The block an extrinsic landed in, from its id ("<block>-<index>")."""
+    try:
+        return int(str(r.extrinsic_id).split("-", 1)[0])
+    except (TypeError, ValueError):
+        return None
+
+
 async def _execute(client: bt.Client, intent, wallet) -> tuple[bool, str | None, str]:
     try:
         r = await client.execute(intent, wallet)
@@ -144,6 +153,7 @@ class Runner:
         }
         self.result = RunResult(scenario.name, backend, endpoint)
         self.uids: dict[str, int] = {}
+        self.weights_block: int | None = None  # block the last set_weights landed in
         self._window_opened = False
 
     # -- setup (Real only) ----------------------------------------------------------------
@@ -251,10 +261,18 @@ class Runner:
             await self._wait(step.blocks)
             res.waited_blocks = step.blocks
         elif isinstance(step, WaitEpochs):
+            # Epochs run every `tempo` blocks from the last one (L + kT). Count them from
+            # the block the last weights landed in, not from when this step starts: over a
+            # slow link an epoch can pass in between, and bonds would then see one more
+            # EMA step on one chain than on the other.
             mg = await self.client.subnets.metagraph(self.netuid)
-            # an epoch runs once `tempo` blocks have passed since the last one
-            target = int(mg.last_step) + step.epochs * int(mg.tempo) + 1
-            wait = max(1, target - await self.client.block())
+            last, tempo, now = int(mg.last_step), int(mg.tempo), await self.client.block()
+            ref = self.weights_block if self.weights_block is not None else now
+            target = epoch_target(last, tempo, ref, step.epochs)
+
+            if now > target:
+                res.message = f"already {now - target} blocks past the target epoch"
+            wait = max(1, target + 1 - now)
             await self._wait(wait)
             res.waited_blocks = wait
         res.seconds = round(time.monotonic() - t0, 2)
@@ -301,11 +319,17 @@ class Runner:
             if wait:
                 await self._wait(wait)
                 res.waited_blocks = wait
-        res.success, res.error, res.message = await _execute(
-            self.client,
-            bt.SetWeights(netuid=self.netuid, uids=uids, weights=list(step.weights.values())),
-            w,
-        )
+        try:
+            r = await self.client.execute(
+                bt.SetWeights(netuid=self.netuid, uids=uids, weights=list(step.weights.values())),
+                w,
+            )
+        except bt.ChainError as e:
+            res.success, res.error, res.message = False, e.name or str(e), str(e)
+            return
+        res.success, res.error, res.message = r.success, _error_of(r), r.message or ""
+        if r.success:
+            self.weights_block = _inclusion_block(r)
 
     # -- what the chain shows afterwards ----------------------------------------------------
     async def observe(self) -> dict:

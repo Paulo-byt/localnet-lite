@@ -15,17 +15,16 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
-
-import bittensor as bt
+from typing import Any
 
 from .dev_keys import dev_wallet
 
-S = bt.storage.SubtensorModule
 
-
-async def open_admin_window(client: bt.Client) -> dict:
+async def open_admin_window(client: Any) -> dict:
     """Set AdminFreezeWindow to 0 as root if it isn't already; returns what was done."""
-    before = int(await client.query(S.AdminFreezeWindow) or 0)
+    import bittensor as bt  # here, so the LNL_MODE guard in main() works without the SDK
+
+    before = int(await client.query(bt.storage.SubtensorModule.AdminFreezeWindow) or 0)
     if before == 0:
         return {"what": "AdminFreezeWindow is already 0", "ok": True}
     alice = dev_wallet("alice", allow_any_network=True)

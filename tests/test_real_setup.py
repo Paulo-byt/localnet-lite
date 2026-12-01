@@ -4,6 +4,7 @@ open_admin_window does nothing when the window is already 0 and reports a failed
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 from types import SimpleNamespace
 
 import pytest
@@ -22,6 +23,11 @@ def test_refuses_outside_real_mode(mode, monkeypatch, capsys) -> None:
     assert "only runs with LNL_MODE=real" in capsys.readouterr().out
 
 
+needs_sdk = pytest.mark.skipif(
+    importlib.util.find_spec("bittensor") is None, reason="needs the sdk extra"
+)
+
+
 class FakeClient:
     def __init__(self, window: int, success: bool = True) -> None:
         self.window, self.success, self.submitted = window, success, []
@@ -38,6 +44,7 @@ class FakeClient:
         return SimpleNamespace(success=self.success, error=err, message="nope")
 
 
+@needs_sdk
 def test_already_open_submits_nothing() -> None:
     c = FakeClient(0)
     out = asyncio.run(real_setup.open_admin_window(c))
@@ -45,6 +52,7 @@ def test_already_open_submits_nothing() -> None:
     assert c.submitted == []
 
 
+@needs_sdk
 def test_sets_window_to_zero_as_root(monkeypatch) -> None:
     monkeypatch.setattr(real_setup, "dev_wallet", lambda name, **kw: f"wallet:{name}")
     c = FakeClient(10)
@@ -53,6 +61,7 @@ def test_sets_window_to_zero_as_root(monkeypatch) -> None:
     assert c.submitted[0][1] == "wallet:alice"
 
 
+@needs_sdk
 def test_failed_sudo_is_reported(monkeypatch) -> None:
     monkeypatch.setattr(real_setup, "dev_wallet", lambda name, **kw: name)
     out = asyncio.run(real_setup.open_admin_window(FakeClient(10, success=False)))

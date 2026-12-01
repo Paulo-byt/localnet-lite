@@ -101,6 +101,29 @@ def chain_error(name: str, fallback: str = "") -> bt.ChainError:
     return bt.ChainError(_DOCS.get(name) or fallback or name, name)
 
 
+# lnl-state ops with no side effects: resent once on a new connection if one drops.
+READ_ONLY_OPS = frozenset(
+    {
+        "hello",
+        "info",
+        "block_hash",
+        "header",
+        "nonce",
+        "mev_key",
+        "query",
+        "query_map",
+        "runtime_call",
+        "constant",
+        "fee",
+        "find_extrinsic",
+        "wait_block",
+        "block_time",
+        "stats",
+        "clients",
+    }
+)
+
+
 class LiteSubstrate:
     def __init__(self, host: str, port: int) -> None:
         self.host, self.port = host, int(port)
@@ -123,15 +146,27 @@ class LiteSubstrate:
             ) from e
 
     async def _call(self, op: str, **args: Any) -> Any:
-        if self._rw is None:
-            await self.connect()
-        assert self._lock is not None and self._rw is not None
-        async with self._lock:
-            reader, writer = self._rw
-            self._next_id += 1
-            writer.write(wire.encode({"id": self._next_id, "op": op, "args": args}))
-            await writer.drain()
-            line = await reader.readline()
+        for attempt in (1, 2):
+            if self._rw is None:
+                await self.connect()
+            assert self._lock is not None and self._rw is not None
+            try:
+                async with self._lock:
+                    reader, writer = self._rw
+                    self._next_id += 1
+                    writer.write(wire.encode({"id": self._next_id, "op": op, "args": args}))
+                    await writer.drain()
+                    line = await reader.readline()
+                break
+            except (ConnectionError, OSError) as e:
+                # The OS can drop a local connection (live run, 30 Nov: Windows
+                # "WinError 64" during a long wait). A read is safe to resend on a new
+                # connection; a write might already have been applied, so it isn't.
+                self._drop()
+                if op not in READ_ONLY_OPS or attempt == 2:
+                    raise bt.RpcConnectionError(
+                        f"lost the connection to the Lite chain during {op!r}: {e}"
+                    ) from e
         if not line:
             raise bt.RpcConnectionError("Lite chain closed the connection (was `lnl down` run?)")
         resp = wire.decode(line)
@@ -157,6 +192,14 @@ class LiteSubstrate:
         await self._call("hello", pid=os.getpid(), name=Path(sys.argv[0] or "python").stem)
         info = await self._call("info")
         self._spec_version = int(info["spec_version"])
+
+    def _drop(self) -> None:
+        """Forget a broken connection without waiting on it; the next call reconnects."""
+        if self._rw is not None:
+            _, writer = self._rw
+            self._rw = None
+            with contextlib.suppress(Exception):
+                writer.transport.abort()
 
     async def close(self) -> None:
         if self._rw is not None:

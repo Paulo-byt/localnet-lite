@@ -71,6 +71,26 @@ def test_connect_clock_and_hashes(chain) -> None:
     go(body())
 
 
+def test_a_dropped_connection_is_retried_for_reads_only(chain) -> None:
+    """Live run (30 Nov): Windows dropped the local lnl-state connection mid-wait
+    ("WinError 64"). Reads reconnect and resend once; a write might already have been
+    applied, so it raises instead of resending."""
+
+    async def body():
+        sub = lite(chain)
+        await sub.connect()
+        head = await sub.block_number()
+        sub._rw[1].transport.abort()  # the OS drops the connection
+        assert await sub.block_number() >= head  # read: reconnected transparently
+        sub._rw[1].transport.abort()
+        with pytest.raises(bt.RpcConnectionError, match=r"lost the connection.*'advance'"):
+            await sub._call("advance", n=1)
+        assert await sub.block_number() >= head  # and it recovers afterwards
+        await sub.close()
+
+    go(body())
+
+
 def test_blocks_stream_is_endless(chain) -> None:
     async def body():
         sub = lite(chain)

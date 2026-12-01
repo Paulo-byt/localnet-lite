@@ -40,6 +40,8 @@ CALLS = {
     "set_weights": "SubtensorModule.set_mechanism_weights",
     "wait_blocks": "(wait)",
     "wait_epochs": "(wait)",
+    "add_stake": "SubtensorModule.add_stake_limit",
+    "remove_stake": "SubtensorModule.remove_stake",
 }
 
 
@@ -107,6 +109,23 @@ class WaitBlocks(_Step):
     blocks: Annotated[int, Field(ge=1, le=10_000)]
 
 
+class AddStake(_ByRole):
+    """Stake TAO from this role's coldkey onto a hotkey (default: its own), through the
+    subnet's pool. Slippage-protected by default (5%), as the SDK's AddStake is."""
+
+    action: Literal["add_stake"]
+    amount_tao: Annotated[float, Field(gt=0)]
+    hotkey: Role | None = Field(default=None, description="whose hotkey; default: own")
+    slippage_protection: bool = True
+
+
+class RemoveStake(_ByRole):
+    action: Literal["remove_stake"]
+    amount_alpha: Annotated[float, Field(gt=0)] | Literal["all"]
+    hotkey: Role | None = None
+    slippage_protection: bool = False
+
+
 class WaitEpochs(_Step):
     """Wait until `epochs` more epochs have run (from the subnet's last epoch), so both
     chains are observed after the same number of epochs whatever their block timing."""
@@ -123,7 +142,9 @@ Step = Annotated[
     | ServeAxon
     | SetWeights
     | WaitBlocks
-    | WaitEpochs,
+    | WaitEpochs
+    | AddStake
+    | RemoveStake,
     Field(discriminator="action"),
 ]
 
@@ -147,7 +168,7 @@ class Scenario(BaseModel):
         for i, step in enumerate(self.steps, 1):
             if i > 1 and isinstance(step, RegisterSubnet):
                 raise ValueError(f"step {i}: only one `register_subnet` per scenario")
-            used = [getattr(step, "as_", None)]
+            used = [getattr(step, "as_", None), getattr(step, "hotkey", None)]
             if isinstance(step, SetWeights):
                 used += list(step.weights)
             for role in filter(None, used):

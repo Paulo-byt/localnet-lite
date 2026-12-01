@@ -1,0 +1,27 @@
+# Validator permits follow stake, as on the real chain. A non-owner validator is refused
+# (NeuronNoValidatorPermit) until it stakes. Permits are recomputed at each epoch from stake
+# (the top MaxAllowedValidators with stake > 0, plus the owner), so after staking and one
+# epoch it may set weights. 20 TAO stays inside the default 5% slippage limit on a new
+# subnet's 1000 TAO pool; 200 TAO wouldn't.
+name: staking
+description: A validator earns its permit by staking, then sets weights.
+roles:
+  owner: charlie
+  miner: bob
+  validator: dave
+steps:
+  - {action: register_subnet, as: owner}
+  - {action: register, as: miner}
+  - {action: register, as: validator}
+  - {action: start_call, as: owner}
+  - {action: set_hyperparameter, as: owner, name: commit_reveal_weights_enabled, value: false}
+  - {action: serve_axon, as: miner, port: 8091}
+  - action: set_weights
+    as: validator
+    weights: {miner: 1.0}
+    expect: {error: NeuronNoValidatorPermit}
+  - {action: add_stake, as: validator, amount_tao: 20}
+  - {action: wait_epochs, epochs: 1}
+  - {action: set_weights, as: validator, weights: {miner: 1.0}, wait_rate_limit: false}
+  - {action: set_weights, as: owner, weights: {miner: 1.0}}
+  - {action: wait_epochs, epochs: 2}

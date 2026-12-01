@@ -107,3 +107,13 @@ def test_cli_scenario_run() -> None:
     )
     assert r.exit_code == 0, r.output
     assert "NeuronNoValidatorPermit" in r.output and "passed on Lite" in r.output
+
+
+def test_staking_earns_a_validator_permit() -> None:
+    r = run("staking")
+    assert r["passed"], r
+    steps = {(s["index"], s["action"], s["role"]): s for s in r["steps"]}
+    assert steps[(7, "set_weights", "validator")]["error"] == "NeuronNoValidatorPermit"
+    assert steps[(10, "set_weights", "validator")]["success"]
+    v = r["observed"]["neurons"]["validator"]
+    assert v["validator_permit"] and v["alpha_stake_rao"] > 0 and v["dividends"] > 0

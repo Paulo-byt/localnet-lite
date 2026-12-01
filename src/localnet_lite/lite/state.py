@@ -72,6 +72,54 @@ SUDO = DEV_COLDKEYS["alice"]  # as on localnet: //Alice is root
 GREEK = "αβγδεζηθικλμνξοπρστυφχψω"
 
 
+# Swap (pallets/swap at 24e1fc7b; D14). A new subnet's pool holds the lock in TAO and the
+# same amount of alpha, with balancer weights 0.5/0.5, for which the balancer is plain
+# constant product. The fee is FeeRate/65535 of the input (default 33, about 0.05%).
+# Not modelled: the runtime's per-block TAO/alpha injection into the pool, which drifts
+# the reserves and weights over time (LIMITATIONS.md).
+SWAP_FEE_RATE = 33
+RAO = 1_000_000_000
+MIN_STAKE_RAO = 2_000_000  # DefaultMinStake (capture: InitialMinStake)
+
+
+def swap_fee(amount: int) -> int:
+    return amount * SWAP_FEE_RATE // 65_535
+
+
+def pool_price_rao(sn) -> int:
+    """Rao of TAO per alpha (current_alpha_price): tao_in / alpha_in at equal weights."""
+    return sn.tao_in * RAO // sn.alpha_in if sn.alpha_in else 0
+
+
+def alpha_for_tao(sn, tao: int) -> int:
+    """alpha_reserve x (1 - tao_reserve / (tao_reserve + tao))."""
+    return sn.alpha_in * tao // (sn.tao_in + tao) if tao > 0 else 0
+
+
+def tao_for_alpha(sn, alpha: int) -> int:
+    return sn.tao_in * alpha // (sn.alpha_in + alpha) if alpha > 0 else 0
+
+
+def max_tao_in(sn, limit_price_rao: int) -> int:
+    """Largest TAO input (fee included) that keeps the price at or below the limit."""
+    if limit_price_rao <= pool_price_rao(sn):
+        return 0
+    target = math.isqrt(sn.tao_in * sn.alpha_in * limit_price_rao // RAO)
+    net = max(0, target - sn.tao_in)
+    return net * 65_535 // (65_535 - SWAP_FEE_RATE)
+
+
+def max_alpha_in(sn, limit_price_rao: int) -> int:
+    """Largest alpha input (fee included) that keeps the price at or above the limit."""
+    if limit_price_rao <= 0:
+        return 2**64 - 1
+    if limit_price_rao >= pool_price_rao(sn):
+        return 0
+    target = math.isqrt(sn.tao_in * sn.alpha_in * RAO // limit_price_rao)
+    net = max(0, target - sn.alpha_in)
+    return net * 65_535 // (65_535 - SWAP_FEE_RATE)
+
+
 class LiteError(Exception):
     """A chain-side failure, named exactly as the pallet names it."""
 
@@ -160,8 +208,9 @@ class Subnet:
     pending_validator: int = 0  # PendingValidatorEmission
     pending_owner_cut: int = 0  # PendingOwnerCut
     alpha_out_issued: int = 0  # alpha emitted to participants so far
-    tao_in: int = 0
-    alpha_in: int = 0
+    tao_in: int = 0  # pool TAO reserve (rao); starts at the lock, as on the real chain
+    alpha_in: int = 0  # pool alpha reserve
+    stakes: dict[tuple[str, str], int] = field(default_factory=dict)  # (hotkey, coldkey) -> alpha
 
     def uid_of(self, hotkey: str) -> int | None:
         return next((n.uid for n in self.neurons if n.hotkey == hotkey), None)
@@ -238,7 +287,41 @@ class Chain:
             return None if sn is None else self.metagraph(sn)
         if (api, method) == ("SubnetRegistrationRuntimeApi", "get_network_registration_cost"):
             return self.d.network_lock_cost_rao
+        if (api, method) == ("SwapRuntimeApi", "current_alpha_price"):
+            sn = self.subnets.get(int(p[0]))
+            return RAO if sn is None or sn.netuid == 0 else pool_price_rao(sn)
+        if (api, method) == ("StakeInfoRuntimeApi", "get_stake_info_for_hotkey_coldkey_netuid"):
+            hotkey, coldkey, netuid = str(p[0]), str(p[1]), int(p[2])
+            sn = self.subnets.get(netuid)
+            alpha = sn.stakes.get((hotkey, coldkey), 0) if sn else 0
+            return self._stake_info(hotkey, coldkey, netuid) if alpha else None
+        if (api, method) == ("StakeInfoRuntimeApi", "get_stake_info_for_coldkey"):
+            return self._stake_infos(str(p[0]))
+        if (api, method) == ("StakeInfoRuntimeApi", "get_stake_info_for_coldkeys"):
+            return [[ck, self._stake_infos(str(ck))] for ck in p[0]]
         raise Unsupported(f"runtime API {api}.{method}")
+
+    def _stake_info(self, hotkey: str, coldkey: str, netuid: int) -> dict:
+        sn = self.subnets[netuid]
+        return {
+            "hotkey": hotkey,
+            "coldkey": coldkey,
+            "netuid": netuid,
+            "stake": sn.stakes.get((hotkey, coldkey), 0),
+            "locked": 0,
+            "emission": 0,
+            "tao_emission": 0,
+            "drain": 0,
+            "is_registered": sn.uid_of(hotkey) is not None,
+        }
+
+    def _stake_infos(self, coldkey: str) -> list[dict]:
+        return [
+            self._stake_info(hk, ck, netuid)
+            for netuid, sn in sorted(self.subnets.items())
+            for (hk, ck), alpha in sorted(sn.stakes.items())
+            if ck == coldkey and alpha > 0
+        ]
 
     def op_constant(self, module: str, name: str) -> Any:
         key = f"{module}.{name}"
@@ -545,6 +628,107 @@ class Chain:
             _event("SubtensorModule", "FirstEmissionBlockNumberSet", [int(netuid), self.head + 1])
         ]
 
+    # -- staking (staking/stake_utils.rs validate_add_stake / validate_remove_stake) ----------
+    def _add_alpha(self, sn: Subnet, hotkey: str, coldkey: str, alpha: int) -> None:
+        """Credit alpha to a (hotkey, coldkey) position; a neuron's alpha_stake is its
+        hotkey's total on the subnet (TotalHotkeyAlpha)."""
+        if alpha <= 0:
+            return
+        sn.stakes[(hotkey, coldkey)] = sn.stakes.get((hotkey, coldkey), 0) + alpha
+        uid = sn.uid_of(hotkey)
+        if uid is not None:
+            sn.neurons[uid].alpha_stake += alpha
+
+    def _add_stake(
+        self, coldkey: str, hotkey: str, netuid: int, amount: int, max_amount: int
+    ) -> list:
+        netuid, amount = int(netuid), int(amount)
+        sn = self._subnet(netuid)
+        _ensure(sn.subtoken_enabled, "SubtokenDisabled")
+        _ensure(amount >= MIN_STAKE_RAO + swap_fee(MIN_STAKE_RAO), "AmountTooLow")
+        _ensure(amount <= max_amount, "SlippageTooHigh")
+        keep_alive = self.free.get(coldkey, 0) - self.d.existential_deposit_rao
+        _ensure(keep_alive >= amount, "NotEnoughBalanceToStake")
+        _ensure(hotkey in self.owner_of, "HotKeyAccountNotExists")
+        fee = swap_fee(amount)
+        alpha_out = alpha_for_tao(sn, amount - fee)
+        _ensure(amount - fee + fee >= MIN_STAKE_RAO, "AmountTooLow")
+        _ensure(alpha_out > 0, "InsufficientLiquidity")
+        self.free[coldkey] -= amount
+        sn.tao_in += amount - fee
+        sn.alpha_in -= alpha_out
+        self._add_alpha(sn, hotkey, coldkey, alpha_out)
+        return [
+            _event("SubtensorModule", "StakeAdded", [coldkey, hotkey, amount, alpha_out, netuid])
+        ]
+
+    def _remove_stake(
+        self, coldkey: str, hotkey: str, netuid: int, alpha: int, max_amount: int
+    ) -> list:
+        netuid, alpha = int(netuid), int(alpha)
+        sn = self._subnet(netuid)
+        _ensure(alpha > 0, "AmountTooLow")
+        held = sn.stakes.get((hotkey, coldkey), 0)
+        _ensure(alpha <= held, "NotEnoughStakeToWithdraw")
+        fee = swap_fee(alpha)
+        tao_out = tao_for_alpha(sn, alpha - fee)
+        if held - alpha:
+            _ensure(tao_out >= MIN_STAKE_RAO, "AmountTooLow")
+        _ensure(alpha <= max_amount, "SlippageTooHigh")
+        _ensure(hotkey in self.owner_of, "HotKeyAccountNotExists")
+        sn.stakes[(hotkey, coldkey)] = held - alpha
+        uid = sn.uid_of(hotkey)
+        if uid is not None:
+            sn.neurons[uid].alpha_stake -= alpha
+        sn.alpha_in += alpha - fee
+        sn.tao_in -= tao_out
+        self.free[coldkey] = self.free.get(coldkey, 0) + tao_out
+        return [
+            _event("SubtensorModule", "StakeRemoved", [coldkey, hotkey, tao_out, alpha, netuid])
+        ]
+
+    def _tx_SubtensorModule_add_stake(
+        self, coldkey: str, hotkey: str, netuid: int, amount_staked: int
+    ) -> list:
+        return self._add_stake(coldkey, hotkey, netuid, amount_staked, 2**64 - 1)
+
+    def _tx_SubtensorModule_add_stake_limit(
+        self,
+        coldkey: str,
+        hotkey: str,
+        netuid: int,
+        amount_staked: int,
+        limit_price: int,
+        allow_partial: bool,
+    ) -> list:
+        sn = self._subnet(netuid)
+        max_amount = max_tao_in(sn, int(limit_price))
+        amount = int(amount_staked)
+        if allow_partial:
+            amount = min(amount, max_amount)
+        return self._add_stake(coldkey, hotkey, netuid, amount, max_amount)
+
+    def _tx_SubtensorModule_remove_stake(
+        self, coldkey: str, hotkey: str, netuid: int, amount_unstaked: int
+    ) -> list:
+        return self._remove_stake(coldkey, hotkey, netuid, amount_unstaked, 2**64 - 1)
+
+    def _tx_SubtensorModule_remove_stake_limit(
+        self,
+        coldkey: str,
+        hotkey: str,
+        netuid: int,
+        amount_unstaked: int,
+        limit_price: int,
+        allow_partial: bool,
+    ) -> list:
+        sn = self._subnet(netuid)
+        max_amount = max_alpha_in(sn, int(limit_price))
+        amount = int(amount_unstaked)
+        if allow_partial:
+            amount = min(amount, max_amount)
+        return self._remove_stake(coldkey, hotkey, netuid, amount, max_amount)
+
     def _tx_AdminUtils_sudo_set_commit_reveal_weights_enabled(
         self, signer: str, netuid: int, enabled: bool
     ) -> list:
@@ -636,11 +820,11 @@ class Chain:
         # distribute_dividends_and_incentives
         owner_uid = sn.owner_uid
         if owner_uid is not None:
-            ns[owner_uid].alpha_stake += owner_cut
+            self._add_alpha(sn, sn.owner_hotkey, sn.owner_coldkey, owner_cut)
         owner_hotkeys = {n.uid for n in ns if n.coldkey == sn.owner_coldkey}
         for n in ns:
             if out.server_emission[n.uid] and n.uid not in owner_hotkeys:
-                n.alpha_stake += out.server_emission[n.uid]
+                self._add_alpha(sn, n.hotkey, n.coldkey, out.server_emission[n.uid])
         pool = validator if sum(out.server_emission) else validator + server
         total_divs = sum(out.validator_emission)
         if total_divs:
@@ -649,7 +833,7 @@ class Chain:
                 share = fixed.div(
                     fixed.from_int(out.validator_emission[n.uid]), fixed.from_int(total_divs)
                 )
-                n.alpha_stake += fixed.to_int(fixed.mul(pool_fx, share))
+                self._add_alpha(sn, n.hotkey, n.coldkey, fixed.to_int(fixed.mul(pool_fx, share)))
         sn.last_step = self.head
 
     @staticmethod

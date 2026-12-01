@@ -145,6 +145,16 @@ def test_emission_rounding_only_within_one_fixed_point_unit_with_stake_drift() -
     assert any(f.what == "miner.emission_rao" for f in rep.differences)
 
 
+def test_staked_runs_name_the_pool_as_a_stake_cause() -> None:
+    lite, real = run("lite"), run("real")
+    for side in (lite, real):
+        side["steps"].append(step(4, "add_stake", "miner"))
+    real["observed"]["neurons"]["miner"]["alpha_stake_rao"] = 777
+    rep = parity.compare(lite, real)
+    note = next(f.note for f in rep.expected if f.what == "miner.alpha_stake_rao")
+    assert "per-block liquidity injection" in note
+
+
 def test_stake_and_activity_depend_on_timing_so_they_are_expected() -> None:
     lite, real = run("lite"), run("real")
     real["observed"]["neurons"]["miner"].update(active=False, last_update=237)

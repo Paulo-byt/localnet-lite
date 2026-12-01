@@ -26,8 +26,10 @@ from .dev_keys import dev_wallet
 from .registration import burned_register
 from .scenario import (
     CALLS,
+    AddStake,
     Register,
     RegisterSubnet,
+    RemoveStake,
     Scenario,
     ServeAxon,
     SetHyperparameter,
@@ -261,6 +263,26 @@ class Runner:
         elif isinstance(step, WaitBlocks):
             await self._wait(step.blocks)
             res.waited_blocks = step.blocks
+        elif isinstance(step, AddStake | RemoveStake):
+            hotkey = self.wallets[step.hotkey or role].hotkey.ss58_address
+            if isinstance(step, AddStake):
+                intent = bt.AddStake(
+                    hotkey_ss58=hotkey,
+                    netuid=self.netuid,
+                    amount_tao=step.amount_tao,
+                    slippage_protection=step.slippage_protection,
+                )
+            else:
+                intent = bt.RemoveStake(
+                    hotkey_ss58=hotkey,
+                    netuid=self.netuid,
+                    amount_alpha=step.amount_alpha,
+                    slippage_protection=step.slippage_protection,
+                )
+            try:
+                res.success, res.error, res.message = await _execute(self.client, intent, w)
+            except bt.BittensorError as e:  # e.g. "nothing to unstake"
+                res.success, res.error, res.message = False, type(e).__name__, str(e)
         elif isinstance(step, WaitEpochs):
             # Epochs run every `tempo` blocks from the last one (L + kT). Count them from
             # the block the last weights landed in, not from when this step starts: over a

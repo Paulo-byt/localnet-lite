@@ -40,6 +40,11 @@ EXACT_NEURON = (
     "trust",
     "emission_rao",
 )
+POOL_REASON = (
+    "depends on block timing and on the pool: stake accumulates every epoch since "
+    "start_call, and stake bought through the pool differs because Lite's pool omits the "
+    "runtime's per-block liquidity injection (LIMITATIONS.md)"
+)
 ROUNDING_REASON = (
     "fixed-point rounding: this neuron's stake differs by block timing, so the I32F32 "
     "normalization of active stake truncates differently; allowed only up to one I32F32 "
@@ -205,6 +210,8 @@ def compare(lite: dict, real: dict) -> Report:
     # One I32F32 unit (2^-32) of the epoch's emission budget, in rao, rounded up: the
     # largest emission difference that fixed-point truncation alone can cause when the
     # stakes feeding the epoch differ (D12). Exact equality is required otherwise.
+    staked = any(s.get("action") in ("add_stake", "remove_stake") for s in lite.get("steps") or [])
+    stake_reason = POOL_REASON if staked else STAKE_REASON
     budget = sum(int(n.get("emission_rao") or 0) for n in ln.values())
     rounding_bound = -(-budget // 2**32)
     for who in sorted(set(ln) | set(rn)):
@@ -231,7 +238,7 @@ def compare(lite: dict, real: dict) -> Report:
                 )
                 continue
             put(f"{who}.{f}", ea, eb)
-        for f, reason in (("active", TIMING_REASON), ("alpha_stake_rao", STAKE_REASON)):
+        for f, reason in (("active", TIMING_REASON), ("alpha_stake_rao", stake_reason)):
             if a.get(f) == b.get(f):
                 put(f"{who}.{f}", a.get(f), b.get(f))
                 continue

@@ -430,8 +430,8 @@ def test_unsupported_is_explicit(chain) -> None:
         chain.op_query("SubtensorModule", "NoSuchItem", [1])
     with pytest.raises(Unsupported):
         chain.op_runtime_call("NoApi", "x", [])
-    r = submit(chain, "SubtensorModule", "add_stake", C)
-    assert err(r) == "LiteUnsupported" and "add_stake" in r["message"]
+    r = submit(chain, "SubtensorModule", "swap_stake", C)
+    assert err(r) == "LiteUnsupported" and "swap_stake" in r["message"]
     assert isinstance(Unsupported("x"), LiteError)
 
 
@@ -458,3 +458,119 @@ def test_mev_key_is_format_valid(chain) -> None:
 
     key = chain.op_mev_key()
     assert len(key) == EK_BYTES and is_format_valid(key)
+
+
+# --- staking (A3) ------------------------------------------------------------------------
+
+TAO = 1_000_000_000
+
+
+def stake(ch: Chain, netuid: int, amount_tao: float, cold=D, hot=HOT_D, limit=None) -> dict:
+    if limit is None:
+        return submit(
+            ch,
+            "SubtensorModule",
+            "add_stake",
+            cold,
+            hotkey=hot,
+            netuid=netuid,
+            amount_staked=int(amount_tao * TAO),
+        )
+    return submit(
+        ch,
+        "SubtensorModule",
+        "add_stake_limit",
+        cold,
+        hotkey=hot,
+        netuid=netuid,
+        amount_staked=int(amount_tao * TAO),
+        limit_price=limit,
+        allow_partial=False,
+    )
+
+
+def test_staking_needs_start_call_and_a_known_hotkey(chain) -> None:
+    n = new_subnet(chain)
+    register(chain, n, cold=D, hot=HOT_D)
+    assert err(stake(chain, n, 1)) == "SubtokenDisabled"
+    submit(chain, "SubtensorModule", "start_call", C, netuid=n)
+    assert err(stake(chain, n, 0.001)) == "AmountTooLow"  # below 0.002 TAO + fee
+    assert err(stake(chain, n, 1, hot="hot-nobody")) == "HotKeyAccountNotExists"
+    assert err(stake(chain, n, 10**9)) == "NotEnoughBalanceToStake"
+
+
+def test_stake_swaps_through_a_constant_product_pool_with_the_fee(chain) -> None:
+    n = new_subnet(chain)
+    register(chain, n, cold=D, hot=HOT_D)
+    submit(chain, "SubtensorModule", "start_call", C, netuid=n)
+    sn = chain.subnets[n]
+    assert (sn.tao_in, sn.alpha_in) == (1000 * TAO, 1000 * TAO)  # the lock, as captured
+    free_before = chain.free[D]
+    assert stake(chain, n, 10)["success"]
+    net = 10 * TAO - 10 * TAO * 33 // 65_535  # 0.05% fee
+    expected_alpha = 1000 * TAO * net // (1000 * TAO + net)
+    assert sn.stakes[(HOT_D, D)] == expected_alpha
+    assert sn.neurons[sn.uid_of(HOT_D)].alpha_stake == expected_alpha
+    assert chain.free[D] == free_before - 10 * TAO
+    assert (sn.tao_in, sn.alpha_in) == (1000 * TAO + net, 1000 * TAO - expected_alpha)
+
+
+def test_slippage_limit(chain) -> None:
+    """The capture's Q1 probe: 100 TAO with the SDK's default 5% limit failed on a new
+    subnet with SlippageTooHigh. Constant product on a 1000 TAO pool: +21% for 100 TAO."""
+    n = new_subnet(chain)
+    register(chain, n, cold=D, hot=HOT_D)
+    submit(chain, "SubtensorModule", "start_call", C, netuid=n)
+    limit = int(TAO * 1.05)  # current price is 1 TAO per alpha
+    assert err(stake(chain, n, 100, limit=limit)) == "SlippageTooHigh"
+    assert stake(chain, n, 20, limit=limit)["success"]  # +4%: inside the limit
+
+
+def test_unstake_returns_tao_and_checks_the_position(chain) -> None:
+    n = new_subnet(chain)
+    register(chain, n, cold=D, hot=HOT_D)
+    submit(chain, "SubtensorModule", "start_call", C, netuid=n)
+    stake(chain, n, 10)
+    sn = chain.subnets[n]
+    held = sn.stakes[(HOT_D, D)]
+
+    def unstake(alpha):
+        return submit(
+            chain,
+            "SubtensorModule",
+            "remove_stake",
+            D,
+            hotkey=HOT_D,
+            netuid=n,
+            amount_unstaked=alpha,
+        )
+
+    assert err(unstake(held + 1)) == "NotEnoughStakeToWithdraw"
+    assert err(unstake(0)) == "AmountTooLow"
+    free_before = chain.free[D]
+    assert unstake(held)["success"]
+    assert sn.stakes[(HOT_D, D)] == 0 and chain.free[D] > free_before
+    assert (
+        chain.op_runtime_call(
+            "StakeInfoRuntimeApi", "get_stake_info_for_hotkey_coldkey_netuid", [HOT_D, D, n]
+        )
+        is None
+    )
+
+
+def test_a_validator_earns_its_permit_by_staking(chain) -> None:
+    """Permits: top MaxAllowedValidators by stake > 0, plus the owner, at each epoch."""
+    n = _subnet_with_miner(chain)
+    register(chain, n, cold=D, hot=HOT_D)
+    submit(chain, "SubtensorModule", "start_call", C, netuid=n)
+    sn = chain.subnets[n]
+    chain.op_advance(sn.params["WeightsSetRateLimit"])
+    assert err(weights(chain, n, HOT_D, [1], [1])) == "NeuronNoValidatorPermit"
+    assert stake(chain, n, 20)["success"]
+    chain.op_advance(int(sn.params["Tempo"]) + 1)  # an epoch recomputes permits
+    assert sn.neurons[sn.uid_of(HOT_D)].validator_permit
+    assert weights(chain, n, HOT_D, [1], [1])["success"]
+    info = chain.op_runtime_call("StakeInfoRuntimeApi", "get_stake_info_for_coldkey", [D])
+    assert info and info[0]["hotkey"] == HOT_D and info[0]["is_registered"]
+    price = chain.op_runtime_call("SwapRuntimeApi", "current_alpha_price", [n])
+    assert price > TAO  # staking TAO in pushed the alpha price up

@@ -1,0 +1,50 @@
+"""The miner and validator talk signed HTTP (btauth/1): in-memory dev keys, no chain."""
+
+import urllib.error
+import urllib.request
+
+import pytest
+
+from __PACKAGE__ import protocol
+
+
+@pytest.fixture
+def env(monkeypatch, tmp_path):
+    bt = pytest.importorskip("bittensor")
+    monkeypatch.setenv("LNL_MODE", "lite")  # dev keys are only allowed on a local chain
+    monkeypatch.setenv("BTCLI_TOKEN_SYMBOLS_CACHE", str(tmp_path / "symbols.json"))
+    from localnet_lite.dev_keys import dev_wallet
+
+    from __PACKAGE__ import miner, validator
+
+    alice, bob, charlie = dev_wallet("alice"), dev_wallet("bob"), dev_wallet("charlie")
+    server = miner.MinerServer(bob.hotkey.ss58_address).start()
+    server.trust({alice.hotkey.ss58_address})
+    yield {"bt": bt, "validator": validator, "server": server, "alice": alice, "bob": bob,
+           "charlie": charlie}
+    server.stop()
+
+
+def test_validator_query_gets_a_sorted_answer(env) -> None:
+    bob = env["bob"].hotkey.ss58_address
+    values = [5, -2, 9, 0]
+    answer, latency = env["validator"].query(
+        env["alice"], f"127.0.0.1:{env['server'].port}", bob, values
+    )
+    assert answer == sorted(values)
+    assert protocol.score(values, answer, latency) > 0.1
+
+
+def test_unregistered_sender_is_rejected(env) -> None:
+    body = protocol.encode({"values": [2, 1]})
+    headers = env["bt"].http_auth.sign(
+        env["charlie"], method="POST", path=protocol.PATH, body=body,
+        receiver_ss58=env["bob"].hotkey.ss58_address,
+    )
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{env['server'].port}{protocol.PATH}", data=body, method="POST",
+        headers=headers,
+    )
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(req, timeout=5)
+    assert e.value.code == 401

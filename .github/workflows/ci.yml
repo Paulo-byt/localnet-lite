@@ -33,7 +33,12 @@ jobs:
       # One command per step: on Windows (pwsh) only the last line's exit code counts.
       - run: uv run lnl --version
       - run: uv run lnl doctor
-      - name: Spike 3 (cross-process state) RAM numbers for this OS
+      - name: lnl new subnet - scaffold, then the project's own tests (offline)
+        shell: bash
+        run: |
+          uv run lnl new subnet ci-subnet --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/ci-subnet"
+          uv run --project "$GITHUB_WORKSPACE" python -m pytest -q -p no:cacheprovider      - name: Spike 3 (cross-process state) RAM numbers for this OS
         shell: bash
         run: |
           { echo "## Spike 3 on ${{ matrix.os }}"; uv run python spikes/state_server/run_spike.py --count 1000; } | tee -a "$GITHUB_STEP_SUMMARY"
@@ -56,6 +61,13 @@ jobs:
       # The full suite with the SDK installed: tests that skip without it (dev keys, Lite
       # client, end to end, trace parity) run here. Windows: the sdk-windows job.
       - run: uv run pytest -rs
+      - name: lnl new subnet - scaffold, its tests, its scenario (Lite)
+        shell: bash
+        run: |
+          uv run lnl new subnet ci-subnet --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/ci-subnet"
+          uv run --project "$GITHUB_WORKSPACE" --no-sync python -m pytest -q -p no:cacheprovider
+          uv run --project "$GITHUB_WORKSPACE" --no-sync lnl scenario run scenario.yaml --block-time 0.05
       - name: lnl scenario run, every scenario (Lite)
         shell: bash
         run: for f in scenarios/*.yaml; do uv run lnl scenario run "$f" --block-time 0.05 || exit 1; done
@@ -101,6 +113,13 @@ jobs:
           uv export --extra sdk --no-hashes --no-emit-project --quiet -o sdk-requirements.txt
           uv pip install --only-binary :all: --find-links wheels -r sdk-requirements.txt
       - run: uv run pytest -rs
+      - name: lnl new subnet - scaffold, its tests, its scenario (Lite)
+        shell: bash
+        run: |
+          uv run lnl new subnet ci-subnet --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/ci-subnet"
+          uv run --project "$GITHUB_WORKSPACE" --no-sync python -m pytest -q -p no:cacheprovider
+          uv run --project "$GITHUB_WORKSPACE" --no-sync lnl scenario run scenario.yaml --block-time 0.05
       - name: lnl scenario run, every scenario (Lite)
         shell: bash
         run: for f in scenarios/*.yaml; do uv run lnl scenario run "$f" --block-time 0.05 || exit 1; done

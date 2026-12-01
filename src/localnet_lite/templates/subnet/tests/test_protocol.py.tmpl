@@ -1,0 +1,19 @@
+"""The subnet's task: scoring and challenges (no chain, no SDK)."""
+
+import random
+
+from __PACKAGE__ import protocol
+
+
+def test_score_correct_fast_slow_wrong() -> None:
+    c = [3, 1, 2]
+    assert protocol.score(c, [1, 2, 3], 0.0) == 1.0
+    assert protocol.score(c, [1, 2, 3], protocol.TIMEOUT_S * 10) == 0.1
+    assert protocol.score(c, [3, 2, 1], 0.0) == 0.0
+    assert protocol.score(c, None, 0.0) == 0.0
+
+
+def test_challenge_is_deterministic_per_seed() -> None:
+    a = protocol.make_challenge(random.Random(1))
+    assert a == protocol.make_challenge(random.Random(1))
+    assert len(a) == protocol.CHALLENGE_LEN

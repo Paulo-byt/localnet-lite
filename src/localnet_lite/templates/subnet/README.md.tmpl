@@ -1,0 +1,39 @@
+# __NAME__
+
+A Bittensor subnet scaffolded by `lnl new subnet` from Localnet Lite's reference subnet:
+
+- `__PACKAGE__/protocol.py`: the task. Validators send a list of numbers; miners sort it.
+  Replace `make_challenge`, `solve` and `score` with your subnet's work.
+- `__PACKAGE__/miner.py`: registers, publishes its ip:port, and serves signed (btauth/1)
+  HTTP requests from hotkeys registered on the subnet.
+- `__PACKAGE__/validator.py`: queries every miner, scores the answers, sets weights.
+- `__PACKAGE__/owner.py`: creates and activates the subnet.
+- `__PACKAGE__/chain.py`: one line picks the chain: `localnet_lite.connect()`.
+- `scenario.yaml`: the subnet's chain actions as a Localnet Lite scenario.
+- `tests/`: the protocol and the miner/validator HTTP exchange.
+
+## Run it on Lite (no Docker, no Rust; works offline)
+
+Four terminals, in this folder (PowerShell: `$env:LNL_MODE="lite"`; bash: `export LNL_MODE=lite`):
+
+```
+lnl up                                    # the Lite chain
+python -m __PACKAGE__.owner               # prints the netuid (2 on a fresh chain)
+python -m __PACKAGE__.miner --port 8091
+python -m __PACKAGE__.validator --rounds 3
+```
+
+Then `lnl top` shows the subnet, both neurons and the weights; `lnl down` stops the chain.
+
+## Test it
+
+```
+python -m pytest                          # protocol + signed HTTP exchange
+lnl scenario run scenario.yaml            # the chain actions, on a private Lite chain
+```
+
+## On the real chain
+
+`lnl up --real` starts the official localnet in a GitHub Codespace; set `LNL_MODE=real` and
+run the same commands. `lnl parity scenario.yaml` compares Lite and Real. See Localnet
+Lite's docs/REAL_MODE.md.

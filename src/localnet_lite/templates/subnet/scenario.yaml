@@ -1,0 +1,18 @@
+# This subnet's chain actions as a Localnet Lite scenario: owner creates and activates the
+# subnet, the miner registers and serves, the owner (who validates) sets weights.
+#
+#   lnl scenario run scenario.yaml        # on a private Lite chain
+#   lnl parity scenario.yaml              # Lite vs Real (needs lnl up --real)
+name: __NAME__
+description: __NAME__ - owner validates one miner.
+roles:
+  owner: charlie
+  miner: bob
+steps:
+  - {action: register_subnet, as: owner}
+  - {action: register, as: miner}
+  - {action: start_call, as: owner}
+  - {action: set_hyperparameter, as: owner, name: commit_reveal_weights_enabled, value: false}
+  - {action: serve_axon, as: miner, port: 8091}
+  - {action: set_weights, as: owner, weights: {miner: 1.0}}
+  - {action: wait_epochs, epochs: 2}

@@ -193,6 +193,43 @@ def down(
     console.print("Lite chain stopped." if stopped else "Lite chain was not running.")
 
 
+new_app = typer.Typer(help="Create a new project from a template.", no_args_is_help=True)
+app.add_typer(new_app, name="new")
+
+
+@new_app.command("subnet")
+def new_subnet(
+    name: Annotated[str, typer.Argument(help="Project folder and subnet name, e.g. my-subnet.")],
+    directory: Annotated[
+        str, typer.Option("--dir", help="Where to create it (default: the current folder).")
+    ] = ".",
+) -> None:
+    """Scaffold a ready-to-run subnet (miner, validator, protocol, scenario, tests) from the
+    reference subnet. Works offline, on Lite, with no edits."""
+    from pathlib import Path
+
+    from localnet_lite.scaffold import ScaffoldError
+    from localnet_lite.scaffold import new_subnet as scaffold
+
+    try:
+        root = scaffold(name, Path(directory))
+    except ScaffoldError as e:
+        typer.echo(str(e))
+        raise typer.Exit(2) from None
+    pkg = next(p.name for p in root.iterdir() if p.is_dir() and p.name != "tests")
+    Console().print(f"[green]Created[/] {root}")
+    typer.echo(
+        f"Next, in {root}:\n"
+        "  lnl up\n"
+        f"  python -m {pkg}.owner        (with LNL_MODE=lite)\n"
+        f"  python -m {pkg}.miner --port 8091\n"
+        f"  python -m {pkg}.validator --rounds 3\n"
+        "  python -m pytest\n"
+        "  lnl scenario run scenario.yaml\n"
+        "See README.md."
+    )
+
+
 scenario_app = typer.Typer(help="Scenario files (scenarios/*.yaml).", no_args_is_help=True)
 app.add_typer(scenario_app, name="scenario")
 

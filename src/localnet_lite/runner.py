@@ -154,6 +154,7 @@ class Runner:
         self.result = RunResult(scenario.name, backend, endpoint)
         self.uids: dict[str, int] = {}
         self.weights_block: int | None = None  # block the last set_weights landed in
+        self.observe_at: int | None = None  # pin observation reads to this block
         self._window_opened = False
 
     # -- setup (Real only) ----------------------------------------------------------------
@@ -275,6 +276,7 @@ class Runner:
             wait = max(1, target + 1 - now)
             await self._wait(wait)
             res.waited_blocks = wait
+            self.observe_at = target + 1  # read the state right after that epoch
         res.seconds = round(time.monotonic() - t0, 2)
         return res
 
@@ -335,7 +337,10 @@ class Runner:
     async def observe(self) -> dict:
         if self.result.netuid is None:
             return {}
-        mg = await self.client.subnets.metagraph(self.netuid)
+        # Every read below is pinned to one block: over a slow link the reads span several
+        # blocks, and an epoch passing mid-way would mix two states.
+        at = self.observe_at if self.observe_at is not None else await self.client.block()
+        mg = await self.client.subnets.metagraph(self.netuid, at)
         if mg is None:
             return {"exists": False}
         by_hotkey = {w.hotkey.ss58_address: role for role, w in self.wallets.items()}
@@ -356,16 +361,16 @@ class Runner:
         bonds: dict[str, dict[str, int]] = {}
         for n in mg.neurons:
             for item, into in ((S.Weights, weights), (S.Bonds, bonds)):
-                row = await self.client.query(item, [self.netuid, n.uid]) or []
+                row = await self.client.query(item, [self.netuid, n.uid], block=at) or []
                 if row:
                     into[by_uid[n.uid]] = {
                         by_uid.get(int(d), f"uid{int(d)}"): int(v)
                         for d, v in (tuple(x) for x in row)
                     }
-        crv = await self.client.query(S.CommitRevealWeightsEnabled, [self.netuid])
+        crv = await self.client.query(S.CommitRevealWeightsEnabled, [self.netuid], block=at)
         settings = {}
         for name in ("Yuma3On", "LiquidAlphaOn", "BondsPenalty", "Kappa", "BondsMovingAverage"):
-            value = await self.client.query(getattr(S, name), [self.netuid])
+            value = await self.client.query(getattr(S, name), [self.netuid], block=at)
             settings[name] = value if isinstance(value, bool) else int(value or 0)
         return {
             "block": mg.block,

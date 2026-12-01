@@ -44,6 +44,48 @@ def test_workflow_has_no_duplicate_keys(path) -> None:
             assert "uses" in step or "run" in step, (name, step)
 
 
+def load(path: Path) -> dict:
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=StrictLoader)
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
+def test_every_action_is_pinned_to_a_full_sha_with_its_version(path) -> None:
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if re.match(r"\s*(- )?uses:", line):
+            assert re.search(r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*$", line), (
+                f"{path.name}:{n}: {line.strip()}"
+            )
+
+
+# Write scopes are allowed only on the jobs that need them.
+WRITE_SCOPES = {
+    ("pages.yml", "deploy"): {"pages", "id-token"},
+    ("publish-pypi.yml", "publish"): {"id-token"},
+    ("windows-wheel.yml", "build"): {"id-token", "attestations"},
+    ("windows-wheel.yml", "release"): {"contents"},
+}
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
+def test_permissions_are_minimal(path) -> None:
+    doc = load(path)
+    top = doc.get("permissions")
+    assert top is not None, f"{path.name}: no top-level permissions"
+    assert all(v in ("read", "none") for v in (top or {}).values()), (path.name, top)
+    for name, job in doc["jobs"].items():
+        writes = {k for k, v in (job.get("permissions") or {}).items() if v == "write"}
+        assert writes <= WRITE_SCOPES.get((path.name, name), set()), (path.name, name, writes)
+
+
+def test_publish_runs_only_by_hand_and_defaults_to_testpypi() -> None:
+    doc = load(Path(WORKFLOWS[0]).parent / "publish-pypi.yml")
+    on = doc[True]  # YAML 1.1 reads the key `on` as True
+    assert list(on) == ["workflow_dispatch"]
+    assert on["workflow_dispatch"]["inputs"]["index"]["default"] == "testpypi"
+    assert doc["jobs"]["publish"]["needs"] == "build"
+    assert doc["jobs"]["publish"]["environment"]["name"] == "${{ inputs.index }}"
+
+
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
 def test_no_step_fused_onto_a_previous_line(path) -> None:
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):

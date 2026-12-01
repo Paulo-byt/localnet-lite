@@ -38,7 +38,8 @@ jobs:
         run: |
           uv run lnl new subnet ci-subnet --dir "$RUNNER_TEMP"
           cd "$RUNNER_TEMP/ci-subnet"
-          uv run --project "$GITHUB_WORKSPACE" python -m pytest -q -p no:cacheprovider      - name: Spike 3 (cross-process state) RAM numbers for this OS
+          uv run --project "$GITHUB_WORKSPACE" python -m pytest -q -p no:cacheprovider
+      - name: Spike 3 (cross-process state) RAM numbers for this OS
         shell: bash
         run: |
           { echo "## Spike 3 on ${{ matrix.os }}"; uv run python spikes/state_server/run_spike.py --count 1000; } | tee -a "$GITHUB_STEP_SUMMARY"

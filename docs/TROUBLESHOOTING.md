@@ -71,7 +71,7 @@ the same order as the official localnet.
 | `the first step must be register_subnet (the scenario's subnet)` / `only one register_subnet per scenario` | A scenario creates exactly one subnet, first. | Start the steps with `{action: register_subnet, as: owner}`. |
 | `unknown role ...; declared roles: ...` / `each role needs its own dev account; shared: ...` | A step uses an undeclared role, or two roles share an account. | Declare the role under `roles:` with a distinct dev account. |
 | `not valid YAML` / `expected a mapping with name, roles and steps` | The file isn't a scenario. | Compare with [scenarios/basic.yaml](../scenarios/basic.yaml). |
-| `UNEXPECTED` next to a step, then `scenario NAME FAILED on Lite` | A step's outcome didn't match its `expect:` (success by default). | Read the error shown on that step. |
+| `failed: ERROR - UNEXPECTED, expected OUTCOME` next to a step, then `scenario NAME FAILED on Lite` | A step's outcome didn't match its `expect:` (success by default). | Read the error shown on that step. |
 | `stopped: ...` | The run hit an error outside the steps (for example the chain stopped). | Read the message; check `lnl status`. |
 | `DIFFERENCES FOUND` (from `lnl parity`) | Lite and Real disagree on something that should match: a Lite fidelity bug, or a behaviour Lite doesn't model. | The report lists each difference. Check [LIMITATIONS.md](LIMITATIONS.md) and open an issue with the report. |
 | `Known gap (documented in the scenario): ...` | This scenario's differences are a documented limitation (`parity_known_gap`), e.g. staking (B12). | Nothing to fix; it's listed in LIMITATIONS.md. |

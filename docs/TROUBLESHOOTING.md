@@ -1,0 +1,86 @@
+# Troubleshooting
+
+Every message Localnet Lite can print, what it means, and the fix. Search this page for the
+words in your message. (`tests/test_docs.py` checks that each error the code can raise
+appears here.)
+
+## Setup and the SDK
+
+| Message | Meaning | Fix |
+|---|---|---|
+| `This needs the bittensor SDK: uv sync --extra sdk` | `lnl scenario run`, `lnl parity` and the reference subnet use the SDK, which is an optional extra. | macOS/Linux: `uv sync --extra sdk`. Windows: the install block in [QUICKSTART.md](QUICKSTART.md). |
+| `Warning: This Python is Python 3.12: on Windows the bittensor SDK can't write wallet files before Python 3.13` (or ``` `python` on your PATH is Python 3.x ```) | The SDK's `keyfiles.py` calls `os.fchmod`, which Windows only has from Python 3.13 (LIMITATIONS U2). | `uv python install 3.13`, then recreate the environment: `uv venv --python 3.13`. |
+| `unknown LNL_MODE=...: use 'lite' or 'real', or unset it for the normal SDK client` | `LNL_MODE` has a typo. It never falls back to mainnet silently. | Set `LNL_MODE=lite` or `LNL_MODE=real`, or unset it. |
+| `dev keys (//Alice, ...) have public secrets and are only allowed with LNL_MODE=lite or LNL_MODE=real` | `dev_wallet()` refuses outside a local chain, because anyone can sign with these keys. | Set `LNL_MODE=lite` (or `real`). On public networks use a real wallet. |
+| `unknown dev account ...; choose one of alice, bob, charlie, dave, eve, ferdie` | Only the standard Substrate dev accounts exist. | Use one of those names. |
+
+## The Lite chain (`lnl up`, `lnl down`, `lnl status`, `lnl top`)
+
+| Message | Meaning | Fix |
+|---|---|---|
+| `Lite chain not running (no .lnl/state.json): start it with lnl up, or set LNL_LITE_ADDR` | `connect()` in Lite mode found no running chain in this folder's state directory. | Run `uv run lnl up` in the same folder (or set `LNL_HOME` to the folder `lnl up` used). |
+| `Lite chain not running at 127.0.0.1:PORT: start it with lnl up` | The chain recorded in `state.json` isn't answering (it stopped, or the machine restarted). | `uv run lnl up` starts a new one. |
+| `Lite chain is not running. Start it with: lnl up` / `Lite chain was not running.` | `lnl status` / `lnl down` found nothing to report or stop. | Nothing to fix; `lnl up` starts it. |
+| `lnl-state exited with N; see .lnl/lnl-state.log` | The chain process failed at start. | Read `.lnl/lnl-state.log`. A common cause is an incomplete install: run `uv sync`. |
+| `lnl-state did not start within 15s` | The chain didn't answer in time; usually a very busy or low-memory machine. | Run `uv run lnl doctor`, close memory-heavy apps, and retry. |
+| `Lite chain closed the connection (was lnl down run?)` | The chain stopped while your process was using it. | Start it again with `lnl up`. |
+| `lost the connection to the Lite chain during 'OP'` | The OS dropped the local connection during a request that changes state (reads are retried automatically). | Check with `lnl status`, then retry the step. |
+| `lnl-state error: ...` / `unknown op ...` | The chain received a request it couldn't handle. Usually mismatched versions of the tool and the running chain. | `lnl down`, then `lnl up` from the same environment. |
+| `localnet-lite: Lite doesn't support <X> yet. Run it against the real chain instead: LNL_MODE=real` | Your code (or the SDK on its behalf) used a call, storage item or runtime API that Lite doesn't model (LIMITATIONS B8). | Use Real mode for that part, or file an issue with the call's name. |
+| `Lite does not support commit-reveal weights (drand timelock) yet` | Lite has plain weights only (LIMITATIONS B1). | Turn commit-reveal off for the subnet (the reference owner does), or use Real mode. |
+
+## Chain errors you'll meet in development
+
+These come from the chain itself, with the pallet's own name. Lite raises the same names in
+the same order as the official localnet.
+
+| Error | Meaning | Fix |
+|---|---|---|
+| `SettingWeightsTooFast` | A neuron may set weights once every `WeightsSetRateLimit` blocks (100 on localnet), counted from registration too. | Wait; the reference validator does this for you (`blocks_until_weights_allowed`). |
+| `NeuronNoValidatorPermit` | Only neurons with a validator permit may set weights. On a new subnet only the owner has one; others earn one through stake, at the next epoch. | Validate with the owner's hotkey, or stake first ([staking.yaml](../scenarios/staking.yaml)). |
+| `InvalidIpAddress` | The chain rejects exactly `127.0.0.1` in `serve_axon` (LIMITATIONS U6). | Publish `127.0.0.2`, or your machine's IPv4. The reference miner picks one for you. |
+| `HotKeyAlreadyRegisteredInSubNet` | That hotkey already has a uid on the subnet. | Nothing to do, or use another hotkey. |
+| `AdminActionProhibitedDuringWeightsWindow` | On the official localnet, owner hyperparameter calls are blocked near each epoch (AdminFreezeWindow 10 at tempo 10). Lite uses 0. | Real mode's runner sets it to 0 as root first; by hand: `Sudo.sudo(AdminUtils.sudo_set_admin_freeze_window(0))` signed by //Alice. |
+| `SlippageTooHigh` | A stake would move the pool price beyond the limit (default 5%). A new subnet's pool holds 1000 TAO. | Stake less, raise `rate_tolerance`, or pass `slippage_protection=False`. |
+| `SubtokenDisabled` | The subnet hasn't been activated. | The owner calls `start_call` first. |
+| `NotEnoughBalanceToStake` / `CannotAffordLockCost` | Not enough free TAO. On Lite every dev account starts with 10,000 TAO; on Real, //Alice has the most. | Fund the account (Real: transfer from //Alice). |
+| `BadProof`, `AncientBirthBlock`, `ShieldInnerExpired` on registration through Real mode | MEV-shielded registration can't land through a remote link on 0.25 s blocks ([investigation](evidence/registration_investigation.md)). | Use `localnet_lite.registration.burned_register(client, wallet, netuid)`, which registers in the clear in Real mode (D13). |
+
+## Real mode (`lnl up --real`, `lnl down --real`)
+
+| Message | Meaning | Fix |
+|---|---|---|
+| `Real mode needs the GitHub CLI: install it from https://cli.github.com, then run gh auth login and gh auth refresh ...` (shown as `Real mode failed: ...`) | `gh` isn't installed or isn't on PATH. | Install it, then `gh auth login`. |
+| `your gh token lacks the codespace scope; run: gh auth refresh -h github.com -s codespace` | The token can't manage codespaces. | Run that command (it asks you to approve in a browser). |
+| ``` `gh codespace ...` failed: ... ``` / ``` `gh ...` timed out after Ns ``` | `gh` returned an error, such as quota or billing, or a network problem. | Read gh's message. For quota see [REAL_MODE.md](REAL_MODE.md#costs-and-quota). Retry after a network glitch. |
+| `GitHub offers no codespace machine types for OWNER/REPO` | Codespaces isn't available for that repository or account. | Use your fork (`LNL_REAL_REPO=you/localnet-lite`) or [any Docker host](REAL_MODE.md#the-alternative-the-same-image-on-any-docker-host). |
+| `gh codespace create printed no codespace name` | `gh` changed its output, or creation failed quietly. | Check `gh codespace list`; retry `lnl up --real`. |
+| `codespace NAME is Failed` / `still Starting after 900s` | The codespace didn't come up. | Retry. If it repeats, see the codespace's log: `gh codespace logs -c NAME`. |
+| `local port(s) 9944 in use (another node or lnl up --real?); free them or pick others with --port` | Something already listens on 9944/9945. | Stop it, or run `lnl up --real --port 19944`. |
+| `the localnet didn't answer on ws://127.0.0.1:PORT in 600s` | The codespace is up, but the node never answered through the forward. | `lnl down --real`, then `lnl up --real`. To diagnose, `gh codespace ssh -c NAME` and check the `localnet` container. |
+| `No Real-mode node answers at ws://...` (from `lnl parity`); in `lnl down --real`, errors start with `Real mode:` | Parity needs a running Real node. | `lnl up --real`, or `--real-endpoint` for any host running the official image. |
+| `--delete only applies to --real.` | `lnl down --delete` without `--real`. | `lnl down --real --delete`. |
+| `Note: the Real chain starts from block 0 every time the codespace starts` | Informational: the official image is a fresh dev chain each start (LIMITATIONS B10). | Re-create subnets after `lnl up --real`; scenarios do this themselves. |
+| `setup: funding ROLE failed: ...` (parity on Real) | //Alice couldn't top a role up. | Check //Alice's balance on the node; restart the codespace for a fresh chain. |
+
+## Scenarios, parity and `lnl new subnet`
+
+| Message | Meaning | Fix |
+|---|---|---|
+| `FILE: invalid scenario` followed by `field: reason` lines | The scenario doesn't validate. The lines name each field. | Fix those fields; `lnl scenario check FILE` re-checks without a chain. |
+| `the first step must be register_subnet (the scenario's subnet)` / `only one register_subnet per scenario` | A scenario creates exactly one subnet, first. | Start the steps with `{action: register_subnet, as: owner}`. |
+| `unknown role ...; declared roles: ...` / `each role needs its own dev account; shared: ...` | A step uses an undeclared role, or two roles share an account. | Declare the role under `roles:` with a distinct dev account. |
+| `not valid YAML` / `expected a mapping with name, roles and steps` | The file isn't a scenario. | Compare with [scenarios/basic.yaml](../scenarios/basic.yaml). |
+| `UNEXPECTED` next to a step, then `scenario NAME FAILED on Lite` | A step's outcome didn't match its `expect:` (success by default). | Read the error shown on that step. |
+| `stopped: ...` | The run hit an error outside the steps (for example the chain stopped). | Read the message; check `lnl status`. |
+| `DIFFERENCES FOUND` (from `lnl parity`) | Lite and Real disagree on something that should match: a Lite fidelity bug, or a behaviour Lite doesn't model. | The report lists each difference. Check [LIMITATIONS.md](LIMITATIONS.md) and open an issue with the report. |
+| `Known gap (documented in the scenario): ...` | This scenario's differences are a documented limitation (`parity_known_gap`), e.g. staking (B12). | Nothing to fix; it's listed in LIMITATIONS.md. |
+| `invalid subnet name ...` / `... would shadow a Python name` / `... already exists and isn't empty; pick another name or folder` | `lnl new subnet` can't use that name or folder. | Pick another name or `--dir`. |
+
+## The reference subnet (`examples/reference_subnet`, and projects from `lnl new subnet`)
+
+| Message | Meaning | Fix |
+|---|---|---|
+| `subnet N does not exist (run owner.py first)` | The miner or validator started before the owner created the subnet, or `LNL_NETUID` points at another subnet. | Run the owner first and use the netuid it prints (`LNL_NETUID`). |
+| `registered HOTKEY but it is not in the metagraph` | The registration was accepted but the neuron didn't appear (it was pruned, or another subnet). | Check `LNL_NETUID`; re-run the miner. |
+| `registration attempt N failed, retrying: ...` | A transient registration error (on the official localnet's fast blocks); it retries up to 10 times. | Nothing, unless it gives up; then see the chain errors above. |

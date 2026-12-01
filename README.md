@@ -1,63 +1,67 @@
 # Localnet Lite
 
-Test a Bittensor subnet on an ordinary laptop, including 8 GB Windows machines, without Docker
-and without building the Rust chain locally.
+[![CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml/badge.svg)](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)
+[![Parity with the official localnet](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml/badge.svg)](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml)
+[![Docs run as written](https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml/badge.svg)](https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Paulo-byt/localnet-lite)
 
-> Status: **Lite mode works** on Windows, macOS and Linux: `lnl up` / `lnl top` / `lnl down`,
-> `localnet_lite.connect()`, and a reference subnet that runs end to end (about 168 MB for
-> chain + miner + validator). Scenario files, `lnl scenario run` and `lnl parity` work; parity
-> runs in CI against the official localnet image. `lnl up --real` (Codespaces) starts and the node is reachable from the laptop
-> (130 s cold, 84 s warm), but registering a neuron through the codespace link doesn't work
-> yet, so the reference subnet hasn't completed on a live codespace ([docs/REAL_MODE.md](docs/REAL_MODE.md)). A step-by-step demo:
-> [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md). Built for the 2026 Bittensor Global Hackathon,
-> Developer Tools & Infrastructure track.
-
-## Modes
-
-| Mode | What runs where | Goal |
-|------|-----------------|------|
-| **Lite** | A small simulated chain on your laptop, shared by your miner and validator processes | chain + 1 miner + 1 validator under 1.5 GB RAM, starting in under 10 s |
-| **Real** | The official local chain (subtensor) in GitHub Codespaces, tunnelled to your laptop | real chain behaviour without running it locally |
-| **Parity** | The same scenario run on Lite and Real, with the differences reported | evidence that Lite mode can be trusted |
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design draft and
-[docs/DECISIONS.md](docs/DECISIONS.md) for recorded decisions.
+Test a Bittensor subnet on an ordinary laptop, including 8 GB Windows machines, without
+Docker and without building the Rust chain locally.
 
 ## Quick start
 
-Requires [uv](https://docs.astral.sh/uv/). uv installs Python 3.13 for you if you don't have it.
+You need [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/) (uv
+installs Python 3.13 for you):
 
-```sh
-git clone <this repo> && cd localnet-lite
-uv sync
-uv run lnl --version
-uv run lnl doctor
-uv run lnl up        # start the Lite chain (dev accounts funded)
-uv run lnl top       # live view: blocks, subnets, neurons, weights, RAM per process
-uv run lnl down      # stop it; nothing is left running
+```sh readme
+git clone https://github.com/Paulo-byt/localnet-lite
+cd localnet-lite
+uv run lnl up
 ```
 
-Your code connects with one line: `client = localnet_lite.connect()` (set `LNL_MODE=lite`).
-The reference miner and validator need the SDK installed (below).
+That starts the Lite chain with the dev accounts funded. `uv run lnl top` shows it live, and
+`uv run lnl down` stops it. To run a miner and a validator against it and create your own
+subnet, follow **[docs/QUICKSTART.md](docs/QUICKSTART.md)** (about 5 minutes; Windows first,
+then macOS/Linux). CI runs both of these on all three OSes exactly as written.
 
-`lnl doctor` reports your OS, Python version, total and available RAM, whether ports 9944 and
-9945 are free, and whether Docker is present. It then recommends Lite or Real mode. If RAM is
-short, it also lists the apps using the most memory.
+## What it does
 
-### Scenarios, parity and Real mode (need the SDK)
+| Mode | What runs where |
+|---|---|
+| **Lite** | A small simulated chain on your laptop, shared by your miner and validator processes. Yuma consensus and emissions are ported from the official runtime. |
+| **Real** | The official subtensor localnet in a GitHub Codespace, forwarded to your laptop (`lnl up --real`). |
+| **Parity** | The same scenario on Lite and on Real, with every difference reported (`lnl parity`). |
 
-```sh
-uv run lnl scenario run scenarios/basic.yaml      # on a private Lite chain, stopped afterwards
-uv run lnl up --real                              # one GitHub Codespace running the official localnet
-uv run lnl parity scenarios/basic.yaml            # the same scenario on Lite and Real, compared
-uv run lnl down --real                            # stop the codespace (--delete removes it)
-```
+Your code connects with one line, `client = localnet_lite.connect()`. `LNL_MODE` picks Lite,
+Real, or (unset) the normal SDK client.
 
-[`scenarios/`](scenarios/) holds `basic.yaml` (the reference workload's chain actions),
-`many_miners.yaml` and `no_permit_validator.yaml`. `lnl parity` lists matching calls and
-state, differences, and the fields Lite only approximates (emissions), which are labelled as
-expected differences. Real mode needs `gh` with the `codespace` scope. Its costs, and how to
-use any Docker host instead, are in [docs/REAL_MODE.md](docs/REAL_MODE.md).
+| Command | |
+|---|---|
+| `lnl doctor` | Checks RAM, ports and Python, and recommends Lite or Real mode |
+| `lnl up` / `lnl down` / `lnl status` / `lnl top` | Starts, stops, inspects and watches the Lite chain |
+| `lnl up --real` / `lnl down --real` | Real mode in one GitHub Codespace ([REAL_MODE.md](docs/REAL_MODE.md)) |
+| `lnl scenario run <file>` | Runs a scenario ([scenarios/](scenarios/)) on a private Lite chain |
+| `lnl parity <file>` | Runs it on Lite and Real, and reports matches and differences |
+| `lnl new subnet <name>` | Scaffolds a ready-to-run subnet project from the reference subnet |
+
+## Proof
+
+Each claim links to the run or file that shows it.
+
+| Claim | Evidence |
+|---|---|
+| Lite and the official localnet agree on every step, and on Yuma's consensus, incentive, dividends, emission (to the rao) and bonds | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](docs/evidence/parity_live_basic.txt) |
+| Real mode works end to end on a live codespace: node ready in about 80 s warm and 130 s cold; the `gh` forwarder uses about 40 MB on the laptop | [live run, 1 Dec](docs/evidence/real_mode_live_2026-12-01.md), [first run, 30 Nov](docs/evidence/real_mode_live_2026-11-30.md) |
+| Neuron registration through a remote link was fixed after a root-cause investigation | [investigation](docs/evidence/registration_investigation.md); a permanent CI test runs parity through a 300 ms-RTT proxy |
+| Chain + miner + validator use about 170 MB of RAM | [DECISIONS.md D9](docs/DECISIONS.md), re-measured in Phase 6 ([PROGRESS.md](docs/PROGRESS.md)) |
+| The miner and validator run natively on Windows (for development) | [CI: sdk-windows](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml) |
+| A Windows build of `bittensor-core`, built in CI from the official sdist, with checksums and a provenance attestation | [release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5), [windows-wheel.yml](.github/workflows/windows-wheel.yml) |
+| The SDK's call surface is pinned by a trace from the official localnet, and a weekly job checks the latest SDK release against it | [latest-SDK drift](https://github.com/Paulo-byt/localnet-lite/actions/workflows/sdk-drift.yml) |
+| The docs work as written | [fresh-user](https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml) |
+
+**Limitations:** everything Lite doesn't do, or does differently from the real chain, is listed
+in [docs/LIMITATIONS.md](docs/LIMITATIONS.md), each item FIXED (with evidence), UPSTREAM or
+BY DESIGN.
 
 ## The bittensor SDK
 
@@ -71,62 +75,47 @@ Upstream publishes no Windows wheel for `bittensor-core`, the SDK's native part,
 `uv sync --extra sdk` would try to compile Rust. This repository builds that wheel in CI from
 the official PyPI sdist and attaches it to a GitHub Release, with a `SHA256SUMS` file and a
 build-provenance attestation. Python 3.13 is required on Windows: on older Pythons the SDK
-can't write wallet files.
+can't write wallet files (`lnl doctor` warns you).
 
-1. **Download** the release assets (pick `<tag>` from the
-   [Releases page](https://github.com/Paulo-byt/localnet-lite/releases)):
+[QUICKSTART.md](docs/QUICKSTART.md) downloads and checks the wheel in one block. To verify the
+build provenance too:
 
-   ```powershell
-   gh release download <tag> --repo Paulo-byt/localnet-lite --dir wheels
-   ```
+```powershell
+gh attestation verify wheels/bittensor_core-0.1.14-cp310-abi3-win_amd64.whl --repo Paulo-byt/localnet-lite `
+  --signer-workflow Paulo-byt/localnet-lite/.github/workflows/windows-wheel.yml
+```
 
-2. **Verify** the checksums, then that the wheel was built by this repository's workflow:
+The attestation proves the wheel came from `.github/workflows/windows-wheel.yml` at a specific
+commit of this repository. At that commit, `uv.lock` fixes the sdist's sha256, and the
+workflow refuses to build unless the downloaded sdist matches both `uv.lock` and PyPI.
 
-   ```powershell
-   cd wheels
-   # Git Bash / WSL: sha256sum -c SHA256SUMS
-   Get-Content SHA256SUMS | ForEach-Object {
-     $hash, $file = $_ -split '\s+\*?', 2
-     if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "MISMATCH: $file" }
-     "OK  $file"
-   }
-   gh attestation verify (Get-Item *.whl) --repo Paulo-byt/localnet-lite `
-     --signer-workflow Paulo-byt/localnet-lite/.github/workflows/windows-wheel.yml
-   cd ..
-   ```
-
-   The attestation proves the wheel came from `.github/workflows/windows-wheel.yml` at a
-   specific commit of this repository. At that commit, `uv.lock` fixes the sdist's sha256,
-   and the workflow refuses to build unless the downloaded sdist matches both `uv.lock` and
-   PyPI. The release notes list the sdist URL and hash.
-
-3. **Install** the exact locked SDK versions, binaries only (no Rust, no compiler):
-
-   ```powershell
-   uv sync
-   uv export --extra sdk --no-hashes --no-emit-project --quiet -o sdk-requirements.txt
-   uv pip install --only-binary :all: --find-links wheels -r sdk-requirements.txt
-   uv run python -c "import bittensor; print(bittensor.__version__)"
-   ```
-
-   `uv run` keeps these packages. A plain `uv sync` removes them again (it syncs exactly), so
-   re-run step 3 after it.
+`uv run` keeps the installed SDK packages. A plain `uv sync` removes them (it syncs exactly),
+so re-run the install lines after it.
 
 ### Dev keys: no wallet files
 
 For local testing, `localnet_lite.dev_keys` gives the well-known Substrate development
 accounts (`//Alice`, `//Bob`, ...) as in-memory wallets that every SDK `wallet=` parameter
-accepts. Nothing is written to disk.
+accepts. Nothing is written to disk. Their secrets are public, so `dev_wallet()` refuses
+unless `LNL_MODE` is `lite` or `real`.
 
 ```python
 import os
 from localnet_lite.dev_keys import dev_wallet
 
-os.environ["LNL_MODE"] = "lite"  # dev keys are refused unless LNL_MODE is lite or real
+os.environ["LNL_MODE"] = "lite"
 alice = dev_wallet("alice")  # coldkey //Alice, hotkey //Alice//hot
 ```
 
-Their secrets are public, so never use them on a real network.
+## More
+
+- [docs/QUICKSTART.md](docs/QUICKSTART.md): install to your own subnet
+- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): every error message and its fix
+- [docs/REAL_MODE.md](docs/REAL_MODE.md): Real mode, its costs, and any Docker host instead
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DECISIONS.md](docs/DECISIONS.md): design and decisions
+- [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md): a step-by-step demo
+
+Built for the 2026 Bittensor Global Hackathon, Developer Tools & Infrastructure track.
 
 ## Development
 

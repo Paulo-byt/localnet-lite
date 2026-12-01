@@ -1,0 +1,44 @@
+name: Fresh user
+
+# Part C: run the README and QUICKSTART commands exactly as written, extracted from the docs
+# (scripts/run_doc_commands.py), on all three OSes, in a fresh folder. The only
+# substitution: the clone comes from this checkout, so the commit under test is what runs.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fresh-user-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # the docs clone this checkout
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Which shell the docs use here
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then echo "DOC_SHELL=powershell" >> "$GITHUB_ENV"; else echo "DOC_SHELL=bash" >> "$GITHUB_ENV"; fi
+      - name: README quick start, as written
+        run: uv run --no-project --python 3.13 python scripts/run_doc_commands.py README.md readme --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/readme" --repo "$GITHUB_WORKSPACE"
+      - name: QUICKSTART.md, as written
+        run: |
+          start=$(date +%s)
+          uv run --no-project --python 3.13 python scripts/run_doc_commands.py docs/QUICKSTART.md quickstart --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/quickstart" --repo "$GITHUB_WORKSPACE"
+          echo "QUICKSTART on $RUNNER_OS: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"

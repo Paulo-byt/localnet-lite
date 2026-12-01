@@ -1,0 +1,44 @@
+{
+  "commit": "325b721aa5277898712066ee9934e051842dbe6c",
+  "run_url": "https://github.com/Paulo-byt/localnet-lite/actions/runs/46770098722",
+  "os": "Linux 7.0.0-1020-azure",
+  "captured_at": "2026-12-01T23:29:07+00:00",
+  "entries": [
+    {
+      "cmd": "lnl --version",
+      "output": "lnl 0.1.0",
+      "exit": 0,
+      "seconds": 0.3
+    },
+    {
+      "cmd": "lnl doctor",
+      "output": "                lnl doctor                \n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503 Check         \u2503 Result                 \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502 OS            \u2502 Linux 7.0.0-1020-azure \u2502\n\u2502 Python        \u2502 3.13.18                \u2502\n\u2502 RAM total     \u2502 15.6 GB                \u2502\n\u2502 RAM available \u2502 14.6 GB                \u2502\n\u2502 Port 9944     \u2502 free                   \u2502\n\u2502 Port 9945     \u2502 free                   \u2502\n\u2502 Docker        \u2502 found: /usr/bin/docker \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\nRecommendation: Lite mode. 14.6 GB of 15.6 GB RAM is free, enough for Lite mode \n(measured ~168 MB for chain + miner + validator).",
+      "exit": 0,
+      "seconds": 0.3
+    },
+    {
+      "cmd": "lnl up",
+      "output": "Lite chain up at 127.0.0.1:33375 in 0.16 s (pid 2249, network label \nws://lite.localnet-lite.invalid, 0.25 s blocks).\nDev accounts funded: //Alice, //Bob, //Charlie, //Dave, //Eve, //Ferdie\nUse it with: LNL_MODE=lite and localnet_lite.connect(). Stop it with: lnl down",
+      "exit": 0,
+      "seconds": 0.3
+    },
+    {
+      "cmd": "lnl scenario run scenarios/basic.yaml",
+      "output": "   1. register_subnet as owner: ok\n   2. register as miner: ok\n   3. start_call as owner: ok\n   4. set_hyperparameter as owner: ok\n   5. serve_axon as miner: ok\n   6. set_weights as owner: ok\n   7. wait_blocks: ok\n   8. wait_epochs: ok\nscenario basic passed on Lite (netuid 2, 29.1 s)",
+      "exit": 0,
+      "seconds": 29.9
+    },
+    {
+      "cmd": "lnl status",
+      "output": "running pid 2249 at 127.0.0.1:33375 (ws://lite.localnet-lite.invalid)\nblock 120  subnets [0, 1]  neurons 1  uptime 30.1 s  RSS 37.7 MB (peak 45.6 MB)",
+      "exit": 0,
+      "seconds": 0.1
+    },
+    {
+      "cmd": "lnl down",
+      "output": "Lite chain stopped.",
+      "exit": 0,
+      "seconds": 0.2
+    }
+  ]
+}

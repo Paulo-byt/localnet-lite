@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Localnet Lite: test Bittensor subnets on an ordinary laptop</title>
+<meta name="description" content="A local Bittensor chain that fits on an 8 GB laptop, Windows included, with no Docker and no Rust. CI checks it against the official localnet on every push.">
+<style>
+  :root { --fg: #1b1f24; --muted: #57606a; --bg: #ffffff; --panel: #f6f8fa; --line: #d0d7de;
+          --accent: #0b5cad; --term-bg: #0d1117; --term-fg: #e6edf3; --term-dim: #8b949e; --ok: #3fb950; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg: #e6edf3; --muted: #9da7b3; --bg: #0d1117; --panel: #161b22; --line: #30363d;
+            --accent: #58a6ff; --term-bg: #010409; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         color: var(--fg); background: var(--bg); }
+  a { color: var(--accent); }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .skip { position: absolute; left: -999px; }
+  .skip:focus { left: 1rem; top: 1rem; background: var(--bg); padding: .5rem; }
+  main { max-width: 56rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.15; margin: .2rem 0 .6rem; }
+  h2 { font-size: 1.3rem; margin: 2.5rem 0 .75rem; }
+  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 1.25rem; }
+  .links { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+  .links a { display: inline-block; padding: .45rem .9rem; border: 1px solid var(--line);
+             border-radius: .4rem; text-decoration: none; background: var(--panel); }
+  figure { margin: 1.75rem 0 0; }
+  .term { background: var(--term-bg); color: var(--term-fg); border-radius: .5rem;
+          padding: 1rem 1.1rem; overflow-x: auto; min-height: 18rem; max-height: 32rem;
+          font: 13px/1.45 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+          white-space: pre; margin: 0; }
+  .term .p { color: var(--ok); }
+  .term .d { color: var(--term-dim); }
+  figcaption { font-size: .875rem; color: var(--muted); margin-top: .5rem; }
+  figcaption button { font: inherit; color: var(--accent); background: none; border: 0;
+                      padding: 0; cursor: pointer; text-decoration: underline; }
+  pre.code { background: var(--panel); border: 1px solid var(--line); border-radius: .4rem;
+             padding: .75rem 1rem; overflow-x: auto; font: 14px/1.5 ui-monospace, Consolas, monospace; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; }
+  table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+  th, td { text-align: left; vertical-align: top; padding: .55rem .5rem; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; }
+  td.n { white-space: nowrap; font-weight: 600; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden;
+                     clip: rect(0 0 0 0); white-space: nowrap; }
+  footer { color: var(--muted); font-size: .875rem; margin-top: 3rem; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header>
+    <p><strong>Localnet Lite</strong></p>
+    <h1>Test Bittensor subnets on an ordinary laptop.</h1>
+    <p class="lede">Testing a subnet needs a local chain, and the official one needs Docker or a
+      Rust build that 8 GB laptops (and Windows) struggle with. Localnet Lite runs a chain,
+      a miner and a validator in about 170&nbsp;MB, with no Docker and no Rust. CI checks it
+      against the official localnet on every push.</p>
+    <ul class="links">
+      <li><a href="https://github.com/Paulo-byt/localnet-lite">GitHub</a></li>
+      <li><a href="https://codespaces.new/Paulo-byt/localnet-lite">Open in GitHub Codespaces</a></li>
+      <li><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/QUICKSTART.md">Quickstart</a></li>
+      <li><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/LIMITATIONS.md">Limitations</a></li>
+    </ul>
+  </header>
+
+  <figure>
+    <pre class="term" id="term-anim" aria-hidden="true" hidden></pre>
+    <pre class="term" id="term-static" tabindex="0" aria-label="Terminal transcript recorded in CI"><!--TRANSCRIPT--></pre>
+    <figcaption>A real session recorded by CI (<!--OS-->, commit
+      <a href="https://github.com/Paulo-byt/localnet-lite/commit/<!--COMMIT-->"><code><!--SHORT--></code></a>,
+      <a href="<!--RUN_URL-->">the run</a>). Output is replayed as recorded; only the
+      waiting is sped up. <button type="button" id="replay" hidden>Replay</button></figcaption>
+  </figure>
+
+  <h2>Install</h2>
+  <p>You need <a href="https://git-scm.com/downloads">git</a> and
+    <a href="https://docs.astral.sh/uv/">uv</a> (uv installs Python 3.13 for you):</p>
+  <pre class="code">git clone https://github.com/Paulo-byt/localnet-lite
+cd localnet-lite
+uv run lnl up</pre>
+  <p>Then follow the <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/QUICKSTART.md">5-minute
+    quickstart</a>, which runs a miner and a validator and creates your own subnet. CI runs it
+    as written on Windows, macOS and Linux.</p>
+
+  <h2>Windows build of <code>bittensor-core</code></h2>
+  <p>Upstream ships no Windows wheel for the SDK's native part. This project builds one in CI
+    from the official PyPI sdist and publishes it with checksums and a build-provenance
+    attestation.</p>
+  <pre class="code">bittensor_core-0.1.14-cp310-abi3-win_amd64.whl
+SHA256 33af82f5ef739b00d0e7e8bfb81a459ea18802247722f3ad8bf4d4add68690d9
+
+gh attestation verify bittensor_core-0.1.14-cp310-abi3-win_amd64.whl --repo Paulo-byt/localnet-lite --signer-workflow Paulo-byt/localnet-lite/.github/workflows/windows-wheel.yml</pre>
+  <p><a href="https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5">Download the wheel and SHA256SUMS</a></p>
+
+  <h2>Evidence</h2>
+  <table>
+    <thead><tr><th scope="col">Number</th><th scope="col">What it shows</th></tr></thead>
+    <tbody>
+<!--EVIDENCE-->
+    </tbody>
+  </table>
+
+  <h2>Limitations</h2>
+  <p>Everything Lite doesn't do, or does differently from the real chain, is listed with its
+    status (fixed, upstream or by design) and evidence:
+    <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/LIMITATIONS.md">docs/LIMITATIONS.md</a>.</p>
+
+  <footer>
+    <p>MIT licensed. No trackers, no external fonts or scripts on this page.
+      <a href="https://github.com/Paulo-byt/localnet-lite">Source on GitHub</a>.</p>
+  </footer>
+</main>
+<script id="transcript-data" type="application/json"><!--DATA--></script>
+<script>
+(function () {
+  var data = JSON.parse(document.getElementById("transcript-data").textContent);
+  var anim = document.getElementById("term-anim");
+  var stat = document.getElementById("term-static");
+  var replay = document.getElementById("replay");
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  anim.hidden = false;
+  stat.className += " visually-hidden";
+  replay.hidden = false;
+  var timer = null;
+  function line(text, cls) {
+    var span = document.createElement("span");
+    if (cls) span.className = cls;
+    span.textContent = text;
+    anim.appendChild(span);
+  }
+  function play() {
+    clearTimeout(timer);
+    anim.textContent = "";
+    var steps = [];
+    data.entries.forEach(function (e) {
+      steps.push({ t: "type", text: e.cmd });
+      steps.push({ t: "wait", ms: Math.min(1200, 250 + e.seconds * 40) });
+      e.output.split("\n").forEach(function (l) { steps.push({ t: "out", text: l }); });
+    });
+    var i = 0;
+    function next() {
+      if (i >= steps.length) return;
+      var s = steps[i++];
+      if (s.t === "type") {
+        line("$ ", "p");
+        var k = 0;
+        (function typeChar() {
+          if (k < s.text.length) { line(s.text[k++]); timer = setTimeout(typeChar, 28); }
+          else { line("\n"); timer = setTimeout(next, 150); }
+        })();
+      } else if (s.t === "wait") {
+        timer = setTimeout(next, s.ms);
+      } else {
+        line(s.text + "\n");
+        anim.scrollTop = anim.scrollHeight;
+        timer = setTimeout(next, 18);
+      }
+    }
+    next();
+  }
+  replay.addEventListener("click", play);
+  play();
+})();
+</script>
+</body>
+</html>

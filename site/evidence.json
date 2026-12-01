@@ -1,0 +1,32 @@
+[
+  {
+    "number": "PARITY, 41 / 0",
+    "shows": "lnl parity on a live GitHub Codespace running the official localnet: 41 fields match and 0 differ, including Yuma consensus, incentive, dividends, emission and bonds.",
+    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt"
+  },
+  {
+    "number": "4,100,022,880 rao",
+    "shows": "Per-epoch emission Lite computes for the owner and the miner in basic.yaml, equal to the official localnet's to the rao. Yuma is ported from the runtime's source.",
+    "link": "https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml"
+  },
+  {
+    "number": "0/20 → 1/1",
+    "shows": "Neuron registration through the codespace link: 0 of 20 before the fix, first try after. The root cause was found with a delay proxy in CI, and a permanent CI test checks it at 300 ms RTT.",
+    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/registration_investigation.md"
+  },
+  {
+    "number": "~80 s / 130 s",
+    "shows": "Real mode: the official node answers on the laptop about 80 s after resuming the codespace, 130 s after creating it. The gh forwarder uses about 40 MB.",
+    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/real_mode_live_2026-12-01.md"
+  },
+  {
+    "number": "~170 MB",
+    "shows": "Chain + miner + validator together on Lite, measured on a 7.9 GB Windows laptop and on CI runners.",
+    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d9-measured-lite-ram-doctors-threshold-2026-11-29-supersedes-d4s-20-gb"
+  },
+  {
+    "number": "3 OSes",
+    "shows": "The README and quickstart commands run exactly as written on Windows, macOS and Linux on every push.",
+    "link": "https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml"
+  }
+]

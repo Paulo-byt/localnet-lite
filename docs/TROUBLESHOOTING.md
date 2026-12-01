@@ -40,7 +40,7 @@ the same order as the official localnet.
 | `NeuronNoValidatorPermit` | Only neurons with a validator permit may set weights. On a new subnet only the owner has one; others earn one through stake, at the next epoch. | Validate with the owner's hotkey, or stake first ([staking.yaml](../scenarios/staking.yaml)). |
 | `InvalidIpAddress` | The chain rejects exactly `127.0.0.1` in `serve_axon` (LIMITATIONS U6). | Publish `127.0.0.2`, or your machine's IPv4. The reference miner picks one for you. |
 | `HotKeyAlreadyRegisteredInSubNet` | That hotkey already has a uid on the subnet. | Nothing to do, or use another hotkey. |
-| `AdminActionProhibitedDuringWeightsWindow` | On the official localnet, owner hyperparameter calls are blocked near each epoch (AdminFreezeWindow 10 at tempo 10). Lite uses 0. | Real mode's runner sets it to 0 as root first; by hand: `Sudo.sudo(AdminUtils.sudo_set_admin_freeze_window(0))` signed by //Alice. |
+| `AdminActionProhibitedDuringWeightsWindow` | On the official localnet, owner hyperparameter calls are blocked near each epoch (AdminFreezeWindow 10 at tempo 10). Lite uses 0. | Real mode's runner sets it to 0 as root first; for your own code, run `LNL_MODE=real uv run python -m localnet_lite.real_setup` once after `lnl up --real`. |
 | `SlippageTooHigh` | A stake would move the pool price beyond the limit (default 5%). A new subnet's pool holds 1000 TAO. | Stake less, raise `rate_tolerance`, or pass `slippage_protection=False`. |
 | `SubtokenDisabled` | The subnet hasn't been activated. | The owner calls `start_call` first. |
 | `NotEnoughBalanceToStake` / `CannotAffordLockCost` | Not enough free TAO. On Lite every dev account starts with 10,000 TAO; on Real, //Alice has the most. | Fund the account (Real: transfer from //Alice). |
@@ -61,6 +61,8 @@ the same order as the official localnet.
 | `No Real-mode node answers at ws://...` (from `lnl parity`); in `lnl down --real`, errors start with `Real mode:` | Parity needs a running Real node. | `lnl up --real`, or `--real-endpoint` for any host running the official image. |
 | `--delete only applies to --real.` | `lnl down --delete` without `--real`. | `lnl down --real --delete`. |
 | `Note: the Real chain starts from block 0 every time the codespace starts` | Informational: the official image is a fresh dev chain each start (LIMITATIONS B10). | Re-create subnets after `lnl up --real`; scenarios do this themselves. |
+| `real_setup only runs with LNL_MODE=real (it uses //Alice, a public dev key)` | `python -m localnet_lite.real_setup` was run in Lite mode or with no mode set. | Lite needs no setup. On Real: `LNL_MODE=real uv run python -m localnet_lite.real_setup`. |
+| `root (//Alice): AdminFreezeWindow N -> 0 FAILED: ...` | The sudo call to open the owner window failed. | Run `lnl up --real` again (it waits until the node answers) and check that it is the official localnet (//Alice is its sudo key). |
 | `setup: funding ROLE failed: ...` (parity on Real) | //Alice couldn't top a role up. | Check //Alice's balance on the node; restart the codespace for a fresh chain. |
 
 ## Scenarios, parity and `lnl new subnet`

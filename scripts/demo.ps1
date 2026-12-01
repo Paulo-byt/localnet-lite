@@ -1,0 +1,162 @@
+<#
+.SYNOPSIS
+  Localnet Lite demo for the Checkpoint 2 recording (Windows PowerShell 5.1 or 7).
+
+.DESCRIPTION
+  Lite (default): reset -> lnl doctor -> lnl up -> reference subnet (owner, miner,
+  validator: registered, weights set) -> lnl top for about 15 s -> parity summary from the
+  latest CI evidence -> lnl down.
+
+  -Real: the same flow on the official localnet in a GitHub Codespace. lnl up --real, the
+  Real-mode setup, the reference subnet, a live lnl parity run in place of lnl top (which
+  shows the Lite chain), then lnl down --real. Needs gh with the codespace scope.
+
+  Pauses for Enter between steps (-NoPause to run straight through). Prints no personal
+  paths: state lives in .\.lnl-demo, which is removed at the end.
+
+.EXAMPLE
+  .\scripts\demo.ps1
+  .\scripts\demo.ps1 -Real
+#>
+param([switch]$Real, [switch]$NoPause)
+
+$ErrorActionPreference = "Stop"
+$env:PYTHONIOENCODING = "utf-8"
+$env:PYTHONUNBUFFERED = "1"  # the miner's log must show "serving" as it happens
+Set-Location (Split-Path $PSScriptRoot -Parent)
+$env:LNL_HOME = ".lnl-demo"
+$mode = if ($Real) { "real" } else { "lite" }
+$step = 0
+$miner = $null
+
+function Banner([string]$title) {
+    $script:step++
+    Write-Host ""
+    Write-Host ("=" * 78) -ForegroundColor DarkCyan
+    Write-Host ("  {0}. {1}" -f $script:step, $title.ToUpper()) -ForegroundColor Cyan
+    Write-Host ("=" * 78) -ForegroundColor DarkCyan
+    Write-Host ""
+}
+
+function Pause-Step {
+    if (-not $NoPause) { Read-Host "  [Enter] for the next step" | Out-Null }
+}
+
+function Lnl {
+    & uv run lnl @args
+    if ($LASTEXITCODE -ne 0) { throw "lnl $($args -join ' ') failed ($LASTEXITCODE)" }
+}
+
+function Py {
+    & uv run python @args
+    if ($LASTEXITCODE -ne 0) { throw "python $($args -join ' ') failed ($LASTEXITCODE)" }
+}
+
+function Stop-Miner {
+    if ($script:miner -and -not $script:miner.HasExited) {
+        taskkill /T /F /PID $script:miner.Id 2>$null | Out-Null
+    }
+    $script:miner = $null
+}
+
+function Show-CiParity {
+    # The latest successful "Real mode and parity" run's reports; the committed live report
+    # if gh can't reach GitHub.
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ("lnl-demo-parity-" + [guid]::NewGuid().ToString("N"))
+    $run = $null
+    try {
+        $run = gh run list --repo Paulo-byt/localnet-lite --workflow real-mode.yml --status success `
+            --limit 1 --json databaseId,headSha,createdAt 2>$null | ConvertFrom-Json
+    } catch { $run = $null }
+    if ($run) {
+        $id = $run[0].databaseId
+        try { gh run download $id --repo Paulo-byt/localnet-lite -n parity-reports -D $tmp 2>$null | Out-Null } catch { }
+    }
+    $files = @(Get-ChildItem $tmp -Filter "parity-*.txt" -ErrorAction SilentlyContinue)
+    if ($files.Count -gt 0) {
+        Write-Host ("  Latest CI run against the official localnet: https://github.com/Paulo-byt/localnet-lite/actions/runs/{0}" -f $id)
+        Write-Host ""
+        foreach ($f in ($files | Sort-Object Name)) {
+            $name = $f.BaseName -replace "^parity-", ""
+            $result = (Select-String -Path $f.FullName -Pattern "^Result:").Line -replace "^Result: ", ""
+            $yaml = "scenarios\$name.yaml"
+            if ((Test-Path $yaml) -and (Select-String -Path $yaml -Pattern "^parity_known_gap:" -Quiet) -and $result -match "DIFFERENCES") {
+                $result += "  (documented gap: LIMITATIONS.md B12)"
+            }
+            Write-Host ("  {0,-22} {1}" -f $name, $result) -ForegroundColor White
+        }
+        Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+    } else {
+        Write-Host "  (GitHub not reachable: the committed live-codespace report)" -ForegroundColor DarkGray
+        Select-String -Path "docs\evidence\parity_live_basic.txt" -Pattern "^Result:|^  - \d+ field" |
+            ForEach-Object { Write-Host ("  " + $_.Line) -ForegroundColor White }
+    }
+}
+
+try {
+    Banner "Reset to a clean state"
+    if (Test-Path .lnl-demo\real.json) { & uv run lnl down --real | Out-Null }
+    & uv run lnl down | Out-Null
+    Remove-Item -Recurse -Force .lnl-demo -ErrorAction SilentlyContinue
+    Write-Host "  No chain running, no demo state. Mode: $mode"
+    Pause-Step
+
+    Banner "lnl doctor: can this laptop run it?"
+    Lnl doctor
+    Pause-Step
+
+    if ($Real) {
+        Banner "lnl up --real: the official localnet in a GitHub Codespace"
+        Lnl up --real
+        $env:LNL_MODE = "real"
+        Py -m localnet_lite.real_setup
+    } else {
+        Banner "lnl up: the Lite chain, ready in about a second"
+        Lnl up
+        $env:LNL_MODE = "lite"
+    }
+    Pause-Step
+
+    Banner "The reference subnet: owner, miner, validator"
+    Write-Host "  Owner creates and activates the subnet:" -ForegroundColor Yellow
+    Py -m examples.reference_subnet.owner
+    Write-Host ""
+    Write-Host "  Miner registers and serves (in the background):" -ForegroundColor Yellow
+    $log = Join-Path ".lnl-demo" "miner.log"
+    New-Item -ItemType Directory -Force .lnl-demo | Out-Null
+    $script:miner = Start-Process uv -ArgumentList "run", "python", "-m", "examples.reference_subnet.miner", "--port", "8091" `
+        -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+    $deadline = (Get-Date).AddSeconds(120)
+    while ((Get-Date) -lt $deadline -and -not (Select-String -Path $log -Pattern "serving" -Quiet -ErrorAction SilentlyContinue)) {
+        Start-Sleep -Milliseconds 500
+    }
+    Get-Content $log -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  " + $_) }
+    Write-Host ""
+    Write-Host "  Validator queries the miner, scores it and sets weights:" -ForegroundColor Yellow
+    Py -m examples.reference_subnet.validator --rounds 1
+    Pause-Step
+
+    if ($Real) {
+        Banner "lnl parity: the same scenario on Lite and on this codespace"
+        & uv run lnl parity scenarios/basic.yaml
+        Pause-Step
+    } else {
+        Banner "lnl top: the chain live for about 15 seconds"
+        Lnl top --duration 15
+        Pause-Step
+
+        Banner "Parity with the official localnet (latest CI evidence)"
+        Show-CiParity
+        Pause-Step
+    }
+
+    Banner "lnl down: stop everything"
+} finally {
+    Stop-Miner
+    if ($Real) { & uv run lnl down --real } else { & uv run lnl down }
+    Remove-Item Env:LNL_MODE -ErrorAction SilentlyContinue
+    Remove-Item -Recurse -Force .lnl-demo -ErrorAction SilentlyContinue
+    Remove-Item Env:LNL_HOME -ErrorAction SilentlyContinue
+    Write-Host ""
+    Write-Host "  Done. Nothing left running." -ForegroundColor Green
+}

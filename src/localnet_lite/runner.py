@@ -23,6 +23,7 @@ from dataclasses import asdict, dataclass, field
 import bittensor as bt
 
 from .dev_keys import dev_wallet
+from .real_setup import open_admin_window
 from .registration import burned_register
 from .scenario import (
     CALLS,
@@ -195,15 +196,9 @@ class Runner:
         if self._window_opened or self.backend != "real":
             return
         self._window_opened = True
-        if int(await self.client.query(S.AdminFreezeWindow) or 0) == 0:
-            return
-        alice = dev_wallet("alice", allow_any_network=True)
-        inner = await self.client.compose(bt.calls.AdminUtils.sudo_set_admin_freeze_window(0))
-        r = await self.client.submit_call(bt.calls.Sudo.sudo(call=inner), alice)
-        self.result.setup.append(
-            {"what": "root (//Alice): AdminFreezeWindow = 0", "ok": r.success}
-            | ({"error": _error_of(r)} if not r.success else {})
-        )
+        done = await open_admin_window(self.client)
+        if done["what"].startswith("root"):  # it changed something: report it as setup
+            self.result.setup.append(done)
 
     # -- helpers --------------------------------------------------------------------------
     @property

@@ -99,7 +99,10 @@ validator ┘   (LNL_MODE=real)            compose: workspace (shares localnet's
 - **AdminFreezeWindow is 10** with tempo 10, so an owner's hyperparameter call (such as
   turning commit-reveal off) is rejected in every block except the epoch block. The
   scenario runner has root (//Alice, the localnet sudo key) set it to 0 first. Lite
-  already uses 0 (DECISIONS.md D8).
+  already uses 0 (DECISIONS.md D8). To run your own owner code (such as the reference
+  subnet) on Real, do the same once after each `lnl up --real`:
+  `LNL_MODE=real uv run python -m localnet_lite.real_setup`. It refuses to run unless
+  `LNL_MODE=real`, because it signs with a public dev key.
 - **Registration is shielded (MEV Shield)** and on 0.25 s blocks it sometimes doesn't
   land. Real mode therefore registers unshielded (Known issues); Lite keeps the SDK default.
 

@@ -172,3 +172,17 @@ def test_cli_once_and_not_running(chain, monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("LNL_HOME", str(tmp_path / "none"))
     r = runner.invoke(app, ["top", "--once"])
     assert r.exit_code == 1 and "not running" in r.output
+
+
+def test_cli_duration_stops_on_its_own(chain, monkeypatch) -> None:
+    import time
+
+    _, home = chain
+    monkeypatch.setenv("LNL_HOME", str(home))
+    t0 = time.monotonic()
+    r = CliRunner().invoke(
+        app, ["top", "--duration", "0.6", "--interval", "0.2"], env={"COLUMNS": "140"}
+    )
+    assert r.exit_code == 0, r.output
+    assert "blocks/s" in r.output
+    assert time.monotonic() - t0 < 30

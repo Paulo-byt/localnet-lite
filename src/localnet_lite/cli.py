@@ -359,6 +359,9 @@ def parity(
 def top(
     interval: Annotated[float, typer.Option(help="Seconds between refreshes.")] = 1.0,
     once: Annotated[bool, typer.Option(help="Print one frame and exit.")] = False,
+    duration: Annotated[
+        float | None, typer.Option(help="Stop after this many seconds (default: until Ctrl+C).")
+    ] = None,
 ) -> None:
     """Live view: blocks, subnets and neurons, latest weights, RAM per process. Ctrl+C quits."""
     import time
@@ -386,7 +389,8 @@ def top(
             screen=False,
             transient=False,
         ) as live:
-            while True:
+            stop_at = None if duration is None else time.monotonic() + duration
+            while stop_at is None or time.monotonic() < stop_at:
                 time.sleep(interval)
                 snap = top_mod.snapshot(d)
                 live.update(top_mod.render(view.update(snap) if snap else None), refresh=True)

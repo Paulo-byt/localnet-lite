@@ -287,11 +287,16 @@ def scenario_run(
     for s in result["steps"]:
         ok = s["success"] and s["expected_error"] is None
         hit = not s["success"] and s["error"] == s["expected_error"]
-        mark = "[green]ok[/]" if (ok or hit) else "[red]UNEXPECTED[/]"
         got = "ok" if s["success"] else f"failed: {s['error']}"
-        want = f"expect {s['expected_error']}" if s["expected_error"] else ""
+        if ok:
+            shown = "[green]ok[/]"
+        elif hit:
+            shown = f"[green]{got} (expected)[/]"
+        else:
+            want = f"expected {s['expected_error'] or 'ok'}"
+            shown = f"[red]{got} - UNEXPECTED, {want}[/]"
         who = f" as {s['role']}" if s["role"] else ""
-        console.print(f"  {s['index']:>2}. {s['action']}{who}: {got} {want} {mark}".rstrip())
+        console.print(f"  {s['index']:>2}. {s['action']}{who}: {shown}")
     if result["fatal"]:
         console.print(f"[red]stopped: {result['fatal']}[/]")
     verdict = "[green]passed[/]" if result["passed"] else "[red]FAILED[/]"

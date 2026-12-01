@@ -87,10 +87,29 @@ async def run_round(client: bt.Client, wallet, subnet: int, rng: random.Random) 
     return {"scores": scores, "set_weights": None if result is None else result.success}
 
 
+async def wait_for_miners(client: bt.Client, wallet, subnet: int, timeout_s: float) -> int:
+    """Wait until at least one other neuron has published an ip:port (the miner may still be
+    registering); returns how many there are, 0 if none appeared in time."""
+    me = wallet.hotkey.ss58_address
+    deadline = time.monotonic() + timeout_s
+    while True:
+        mg = await client.subnets.metagraph(subnet)
+        served = [n for n in (mg.neurons if mg else []) if n.axon and n.hotkey != me]
+        if served or time.monotonic() > deadline:
+            return len(served)
+        await client.wait_for_block(await client.block() + 1, timeout=60)
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rounds", type=int, default=0, help="0 = run forever")
     ap.add_argument("--blocks-per-round", type=int, default=5)
+    ap.add_argument(
+        "--wait-for-miners",
+        type=float,
+        default=120,
+        help="seconds to wait for a served miner before the first round",
+    )
     args = ap.parse_args()
 
     # The subnet owner validates: on a new subnet only the owner's uid holds a validator
@@ -101,12 +120,18 @@ async def main() -> None:
     async with connect_client() as client:
         uid = await ensure_registered(client, wallet, subnet)
         print(f"validator uid {uid}")
-        done = 0
+        if not await wait_for_miners(client, wallet, subnet, args.wait_for_miners):
+            print(f"no miner has published an ip:port after {args.wait_for_miners:.0f} s")
+        done, weights_set = 0, 0
         while args.rounds == 0 or done < args.rounds:
-            print(await run_round(client, wallet, subnet, rng))
+            result = await run_round(client, wallet, subnet, rng)
+            print(result)
+            weights_set += bool(result["set_weights"])
             done += 1
             target = await client.block() + args.blocks_per_round
             await client.wait_for_block(target)
+        if args.rounds and not weights_set:
+            raise SystemExit("no round set weights: did a miner register and serve?")
 
 
 if __name__ == "__main__":

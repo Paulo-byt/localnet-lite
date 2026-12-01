@@ -2,27 +2,26 @@
 
 Every known limitation of Localnet Lite, in one place. Each entry is one of:
 
-- **FIX THIS PHASE**: we're fixing it in Phase 6. The entry changes to **FIXED** with a link
-  once it lands.
+- **FIXED**: fixed in Phase 6, with a link to the evidence.
 - **UPSTREAM**: it comes from the bittensor SDK, the chain or GitHub, so it's not ours to fix.
   We work around it where we can.
 - **BY DESIGN**: a deliberate choice, with the reason given.
 
-_Inventory: 30 Nov 2026 (Phase 6, A0). Sources: the code (`Unsupported`, `_unsupported`), the
+_Inventory: 30 Nov 2026 (Phase 6, A0); final state: 2 Dec 2026. Sources: the code (`Unsupported`, `_unsupported`), the
 parity "expected differences" rules, DECISIONS.md D8–D11, and REAL_MODE.md's Known issues._
 
-## Fix this phase
+## Fixed in Phase 6
 
-| # | Limitation | Evidence |
-|---|---|---|
-| L1 | Registering a neuron through a remote link (the codespace port forward) fails: 0 of 20 attempts landed, while a local node takes 2–4. | [live run](evidence/real_mode_live_2026-11-30.md), [parity output](evidence/parity_live_basic.txt) |
-| L2 | Lite's emissions are a simplified model, not Yuma. Incentive, dividends, rank, trust, consensus, emission and stake are only "expected differences" in parity. | [state.py `_epoch`](../src/localnet_lite/lite/state.py), [LITE_CHAIN_SPEC §7](LITE_CHAIN_SPEC.md), [parity.py `APPROX_REASON`](../src/localnet_lite/parity.py) |
-| L3 | Lite has no staking: `add_stake` and `remove_stake` are refused, so permits can't be earned by stake as on the real chain. | [state.py: no `_tx_SubtensorModule_add_stake`](../src/localnet_lite/lite/state.py), [D8 Q1](DECISIONS.md) |
-| L4 | An SDK call Lite doesn't support raises `NotImplementedError` from inside `LiteSubstrate`, with a stack trace and no pointer to Real mode. | [client.py `_unsupported`](../src/localnet_lite/lite/client.py) |
-| L5 | `lnl doctor` doesn't warn Windows users on Python 3.12 that the SDK can't write wallet files there. | [UPSTREAM_ISSUE_FCHMOD.md](UPSTREAM_ISSUE_FCHMOD.md), [doctor.py](../src/localnet_lite/doctor.py) |
-| L6 | `lnl up --real` doesn't say that the chain starts from block 0 each time the codespace starts, so subnets and registrations from earlier sessions are gone. | [live run, "Chain state doesn't survive a stop"](evidence/real_mode_live_2026-11-30.md) |
-| L7 | There's no generator for a new subnet; you copy `examples/reference_subnet/` by hand. | [examples/reference_subnet/](../examples/reference_subnet/) |
-
+| # | Was | Fixed | Evidence |
+|---|---|---|---|
+| L1 | Registering a neuron through a remote link (the codespace port forward) failed: 0 of 20 attempts landed. | **FIXED.** The root cause was MEV Shield's two-block key window and 8-block era on 0.25 s blocks, which the SDK's round trips over the link outlast. Real mode now registers in the clear (D13). Live: the reference subnet ran end to end, and `lnl parity basic` reached PARITY on the codespace. CI runs parity through a 300 ms-RTT proxy on every push. | [investigation](evidence/registration_investigation.md), [live](evidence/real_mode_live_2026-12-01.md), [parity report](evidence/parity_live_basic.txt), [D13](DECISIONS.md) |
+| L2 | Lite's emissions were a simplified model, not Yuma. | **FIXED.** Yuma and the coinbase are ported from the runtime the image was built from (D12). Consensus, incentive, dividends, emission (to the rao) and bonds are compared exactly and match the official localnet in CI and live. | [D12](DECISIONS.md), [tests/test_yuma.py](../tests/test_yuma.py), [parity report](evidence/parity_live_basic.txt) |
+| L3 | Lite had no staking. | **FIXED.** `add_stake`/`remove_stake` (plus the limit variants) follow the pallet's checks, with a constant-product pool. Stake queries work, and permits are earned by stake. `scenarios/staking.yaml` matches Real step for step, permits included (the split of dividends doesn't; see B12). | [tests/test_lite_state.py](../tests/test_lite_state.py), [staking.yaml](../scenarios/staking.yaml), [D14](DECISIONS.md) |
+| L4 | An unsupported SDK call raised `NotImplementedError` from inside `LiteSubstrate`, with a stack trace. | **FIXED.** One `LiteUnsupportedError` names the method and suggests `LNL_MODE=real`; uncaught, it prints one line. | [tests/test_unsupported.py](../tests/test_unsupported.py) |
+| L5 | `lnl doctor` didn't warn Windows users on Python 3.12 about the SDK's wallet bug. | **FIXED.** It warns about this Python and the `python` on PATH, with a one-line fix. | [tests/test_doctor.py](../tests/test_doctor.py) |
+| L6 | `lnl up --real` didn't say that the chain starts from block 0 each time. | **FIXED.** It prints one line saying so; the reset itself is B10. | [tests/test_real.py](../tests/test_real.py) |
+| L7 | There was no generator for a new subnet. | **FIXED.** `lnl new subnet <name>` scaffolds the reference subnet; CI runs scaffold → tests → scenario on 3 OSes. | [tests/test_scaffold.py](../tests/test_scaffold.py) |
+| L9 | Windows could drop Lite's local connection during a long wait (`WinError 64`, live run). | **FIXED.** Read-only requests reconnect and resend once; writes never do. | [tests/test_lite_sdk.py](../tests/test_lite_sdk.py) |
 ## Upstream
 
 | # | Limitation | Evidence |
@@ -47,6 +46,7 @@ parity "expected differences" rules, DECISIONS.md D8–D11, and REAL_MODE.md's K
 | B6 | Lite overrides three localnet defaults: commit-reveal off, AdminFreezeWindow 0, and every dev account funded. | A quickstart needs no root calls or transfers. | [D8 overrides](DECISIONS.md) |
 | B7 | Lite never decrypts MEV Shield submissions; its ML-KEM key is format-valid only. | Lite's own signer records the inner call, so nothing needs decrypting. | [D8 ML-KEM](DECISIONS.md) |
 | B8 | Lite supports the SDK surface the reference workload uses (19 methods). Others are refused: multisig, hashed accounts, out-of-process signing, events, `get_block`, `estimate_weight`, commitments. | The surface is traced, not guessed. Real mode covers the rest. | [LITE_CHAIN_SPEC §4](LITE_CHAIN_SPEC.md), [client.py](../src/localnet_lite/lite/client.py) |
-| B9 | A neuron's `active` flag can differ between Lite and Real. | Both use the same rule (138 blocks at tempo 10), but Real spends more blocks on each step. | [D10](DECISIONS.md) |
 | B10 | The Real-mode chain starts from block 0 every time the codespace starts. | The official localnet image is a fresh dev chain each time it starts. | [live run](evidence/real_mode_live_2026-11-30.md) |
+| B12 | Lite's pool doesn't receive the runtime's per-block TAO/alpha liquidity injection, so alpha bought by staking differs from Real. With two validators, the dividend split (which follows stake) differs too. | The injection depends on network-wide TAO emission flows and prices, which a single local chain doesn't have. Step outcomes, slippage limits and permits match Real; use Real mode for exact stake amounts. | [staking parity in CI](../scenarios/staking.yaml) (`parity_known_gap`), [D14](DECISIONS.md) |
+| B13 | `active` and alpha stake can differ between Lite and Real. | Both chains use the same rules, but a run takes a different number of blocks on each, and stake accumulates every epoch. Parity labels each with its cause. | [D12](DECISIONS.md) |
 | B11 | Real mode needs `gh` with the `codespace` scope and uses your Codespaces quota. The same image on any Docker host is the alternative. | It's a hosted service. | [REAL_MODE.md](REAL_MODE.md) |

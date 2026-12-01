@@ -469,3 +469,34 @@ same pallet call with the same outcome.
 
 **Kept as a test.** `real-mode.yml`'s `remote-link` job runs `lnl parity scenarios/basic.yaml`
 through a 150 ms (each way) delay proxy on every push.
+
+---
+
+## D14. Staking in Lite: the pool model, and documented parity gaps (2026-12-02)
+
+**Decision.** Lite implements `add_stake`, `add_stake_limit`, `remove_stake` and
+`remove_stake_limit`, with the pallet's validation order (`staking/stake_utils.rs` at
+24e1fc7b), per-(hotkey, coldkey) positions, and the stake runtime APIs the SDK reads.
+
+The pool is the runtime's balancer at its starting weights of 0.5/0.5, which is exact
+constant product. A new subnet's pool holds the lock in both TAO and alpha (captured:
+1000/1000), and the swap fee is 33/65535. Limit prices map to the largest fill that keeps
+the price within the limit.
+
+**Not modelled:** the runtime's per-block TAO/alpha injection into each pool. It depends on
+network-wide emission flows and prices, and it drifts reserves and weights over time.
+
+**Consequence, measured on the official image** (CI run 46765135703, `staking.yaml`):
+
+- **Match:** every step (the refusal, the stake, the permit at the next epoch, both weight
+  calls) and the permits.
+- **Differ:** with two validators, the dividend split (Lite 0.840/0.160, Real 0.865/0.135)
+  and the emission that follows it. The split follows stake, which differs by timing and by
+  the missing injection.
+
+That's not fixed-point rounding, so it gets no tolerance. It stays a reported difference
+(LIMITATIONS B12).
+
+**Documented gaps in CI.** A scenario may set `parity_known_gap: "<why>"`. CI still runs its
+Real parity and publishes the report with a warning, but doesn't fail on it. `lnl parity`
+still exits 1 and prints the gap under the report. Only `staking.yaml` uses it.

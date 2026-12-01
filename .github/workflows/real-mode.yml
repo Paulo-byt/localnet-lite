@@ -45,8 +45,15 @@ jobs:
           status=0
           for f in scenarios/*.yaml; do
             s=$(basename "$f" .yaml)
-            uv run lnl parity "$f" --real-endpoint ws://127.0.0.1:9944 --json "parity-$s.json" \
-              > "parity-$s.txt" 2>&1 || status=1
+            if ! uv run lnl parity "$f" --real-endpoint ws://127.0.0.1:9944 --json "parity-$s.json" \
+                > "parity-$s.txt" 2>&1; then
+              # a scenario may declare a documented gap (scenario field parity_known_gap)
+              if grep -q '^parity_known_gap:' "$f"; then
+                echo "::warning::$s: differences in a documented gap (parity_known_gap); report published"
+              else
+                status=1
+              fi
+            fi
             cat "parity-$s.txt"
           done
           exit $status

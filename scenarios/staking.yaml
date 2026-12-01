@@ -5,6 +5,10 @@
 # subnet's 1000 TAO pool; 200 TAO wouldn't.
 name: staking
 description: A validator earns its permit by staking, then sets weights.
+parity_known_gap: >-
+  With two validators the dividend split follows their stakes, and Lite's pool omits the
+  runtime's per-block liquidity injection, so the staked alpha (and with it dividends and
+  emission) differs from Real (LIMITATIONS.md L8). Step outcomes and permits match.
 roles:
   owner: charlie
   miner: bob

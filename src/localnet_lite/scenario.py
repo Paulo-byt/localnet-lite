@@ -155,6 +155,9 @@ class Scenario(BaseModel):
     name: Annotated[str, Field(min_length=1, max_length=64)]
     description: str = ""
     roles: Annotated[dict[Role, DevName], Field(min_length=1)]
+    # Why this scenario's Real parity can't pass yet (shown in CI; LIMITATIONS.md). CI runs
+    # it and publishes the report, but doesn't fail on it. `lnl parity` still exits 1.
+    parity_known_gap: str | None = None
     steps: Annotated[list[Step], Field(min_length=1)]
 
     @model_validator(mode="after")

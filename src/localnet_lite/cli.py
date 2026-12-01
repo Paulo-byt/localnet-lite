@@ -342,6 +342,8 @@ def parity(
     real_res = parity_mod.run_real(sc, endpoint)
     rep = parity_mod.compare(lite_res, real_res)
     print(parity_mod.render(rep))
+    if sc.parity_known_gap and not rep.ok:
+        print(f"\nKnown gap (documented in the scenario): {sc.parity_known_gap}")
     if json_out:
         parity_mod.save(rep, lite_res, real_res, Path(json_out))
     if not rep.ok:

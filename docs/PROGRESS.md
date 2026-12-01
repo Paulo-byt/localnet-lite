@@ -144,3 +144,47 @@ Don't edit it.
 - CI on `2ec33e0`: https://github.com/Paulo-byt/localnet-lite/actions/runs/46429623901
   (CI) and https://github.com/Paulo-byt/localnet-lite/actions/runs/46429623841 (Real
   mode and parity).
+
+## Phase 6: limitations, new subnet, docs, landing page, demo, audit (1–2 Dec)
+
+### Part A: limitations
+
+- **A0** Inventory in [LIMITATIONS.md](LIMITATIONS.md) (`25a905c`).
+- **A1 Registration through a remote link: fixed.**
+  - Reproduced in CI with a delay proxy (`a47d423`, run
+    https://github.com/Paulo-byt/localnet-lite/actions/runs/46526167881).
+  - Six hypotheses tested ([investigation](evidence/registration_investigation.md)). Root
+    cause: Shield's two-block key window and an 8-block era starting 4–6 blocks behind the
+    head, outlasted by the SDK's round trips over the link.
+  - Fix (`a74fff9`, D13): Real mode registers through `submit_call(..., shielded=False)`.
+  - Kept as a permanent test: the CI job `remote-link` runs parity through 300 ms RTT.
+  - Live check, 2 sessions, about 12 min, Shutdown after each:
+    - reference subnet end to end;
+    - `lnl parity basic`: PARITY, 41 matching, 0 differing
+      ([live](evidence/real_mode_live_2026-12-01.md)).
+  - Found and fixed on the way:
+    - parity pins its reads to one block (`06df185`), and `wait_epochs` counts from the
+      weights block (`8629b3b`);
+    - Lite reconnects after a dropped connection (`3f849ab`).
+- **A2 Yuma: ported from the runtime** (`64e43df`, `db912c9`; D12).
+  - Consensus, incentive, dividends, rank, trust, emission (to the rao) and bonds match the
+    official localnet exactly, in CI on all scenarios but staking, and live.
+  - Yuma3 is on for localnet subnets; Real confirms `Yuma3On: true`.
+  - The emission bound is one I32F32 unit of the budget (2 rao), only when stake already
+    differs by timing (`8629b3b`).
+- **A3 Staking** (`5ab97c7`; D14).
+  - add/remove stake, stake queries, permits by stake, and `staking.yaml`.
+  - On Real, steps and permits match. The two-validator dividend split differs (Lite's pool
+    omits the per-block liquidity injection): documented as B12 and flagged with
+    `parity_known_gap`.
+- **A4** Clear unsupported-call error, and the doctor wallet warning (`84a2d0b`).
+- **A5** `lnl up --real` prints the chain-reset line (`84a2d0b`).
+- CI: https://github.com/Paulo-byt/localnet-lite/actions/runs/46765135634 (CI, `5ab97c7`) and
+  https://github.com/Paulo-byt/localnet-lite/actions/runs/46765135703 (Real mode; parity failed
+  only on staking, now marked as a documented gap).
+
+### Part B: `lnl new subnet`
+
+- Scaffolds the reference subnet (package, scenario, README, tests). A drift test keeps it
+  identical to `examples/reference_subnet`. CI runs scaffold → tests → scenario on 3 OSes
+  (`faceddd`).

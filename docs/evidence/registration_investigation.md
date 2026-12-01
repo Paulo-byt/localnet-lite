@@ -98,3 +98,17 @@ the SDK's public escape hatch, `client.submit_call(..., shielded=False)`. That m
 front-run. The scenario runner and the reference subnet both use it; Lite mode keeps the SDK
 default. CI keeps a permanent test: `lnl parity scenarios/basic.yaml` through a 150 ms
 (each way) delay proxy (`real-mode.yml`, job `remote-link`). DECISIONS.md D13.
+
+### Live confirmation (1 Dec 2026)
+
+[real_mode_live_2026-12-01.md](real_mode_live_2026-12-01.md). The live link measured 218 ms
+median RTT, so CI's 150 ms each-way proxy (302 ms RTT) is a stricter test than the real link.
+
+| Over the live link | Result |
+|---|---|
+| Shielded registration | 0/1 (BadProof ×3, Invalid ×2) |
+| Unshielded registration | 1/1, first attempt |
+| Reference subnet (`LNL_MODE=real`) | end to end, weights set, 0 retries |
+| `lnl parity scenarios/basic.yaml` | **PARITY** (41 matching, 0 differing) |
+
+**A1 is fixed.**

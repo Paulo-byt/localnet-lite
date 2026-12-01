@@ -8,27 +8,30 @@ validator still run on the laptop, unchanged:
 LNL_MODE=real   +   client = localnet_lite.connect()
 ```
 
-Use it to confirm against the real runtime something Lite only approximates, mainly
-emissions (Yuma); to run `lnl parity`; or when you need chain behaviour Lite doesn't model
-yet. Day-to-day development is cheaper and faster on Lite.
+Use it to confirm behaviour against the real runtime, to run `lnl parity`, or when you need
+chain behaviour Lite doesn't model yet ([LIMITATIONS.md](LIMITATIONS.md)). Day-to-day development is cheaper and faster on Lite.
 
-> **Status, first live run (30 Nov 2026,** [evidence](evidence/real_mode_live_2026-11-30.md)**):**
-> `lnl up --real` creates and resumes the codespace, and the node is reachable from the laptop:
+> **Status (1 Dec 2026):** Real mode works end to end on a live codespace
+> ([evidence](evidence/real_mode_live_2026-12-01.md)).
 >
 > | | Cold (created) | Warm (resumed) |
 > |---|---|---|
-> | Node answers RPC | 130 s | 84 s |
-> | First finalized block | 134 s | 88 s |
+> | Node answers RPC | 130 s | 76–84 s |
+> | First finalized block | 134 s | 78–88 s |
 >
 > - **Machine:** `basicLinux32gb` (2 cores, 8 GB).
-> - **Laptop RAM:** the `gh` forwarder uses 38–39 MB. With an owner and a miner also
->   running, the laptop side peaked at 103 MB.
-> - **Not working yet: registering a neuron through the codespace link.** All 20 shielded
->   registration attempts failed (BadProof ×13, AncientBirthBlock ×3, shield flake ×2, era
->   expired ×2). So neither the reference subnet nor `lnl parity` has completed on a live
->   codespace (see [Known issues](#known-issues)).
-> - **Where it does work:** against the same image on a CI runner, where the node is local,
->   the scenarios complete and `lnl parity` reports PARITY.
+> - **Link RTT, laptop to node:** 218 ms median.
+> - **Laptop RAM:** the `gh` forwarder uses 38–41 MB. The reference subnet's owner, miner and
+>   validator plus the forwarder peaked at 171 MB together.
+> - **The reference subnet** (`LNL_MODE=real`) registers, serves and sets weights, with no
+>   retries.
+> - **`lnl parity scenarios/basic.yaml` reports PARITY** on the live codespace: 41 fields
+>   match, including Yuma consensus, incentive, dividends, emission and bonds.
+>
+> Neuron registration works through the link because Real mode registers in the clear
+> ([D13](DECISIONS.md)). The first live run (30 Nov) failed 0 of 20 times with Shield
+> ([evidence](evidence/real_mode_live_2026-11-30.md),
+> [investigation](evidence/registration_investigation.md)).
 ## Before you start
 
 1. Install the GitHub CLI (`gh`) and log in: `gh auth login`.
@@ -98,22 +101,22 @@ validator ┘   (LNL_MODE=real)            compose: workspace (shares localnet's
   scenario runner has root (//Alice, the localnet sudo key) set it to 0 first. Lite
   already uses 0 (DECISIONS.md D8).
 - **Registration is shielded (MEV Shield)** and on 0.25 s blocks it sometimes doesn't
-  land. Both the reference subnet and the scenario runner retry it up to 10 times. Through
-  a live codespace it hasn't landed at all yet (Known issues).
+  land. Real mode therefore registers unshielded (Known issues); Lite keeps the SDK default.
 
 ## Known issues
 
-- **Shielded registration (`BurnedRegister`) fails through the codespace link. Unresolved.**
-  On the first live run (30 Nov), 0 of 20 attempts landed: BadProof ("the signature does not
-  match the extrinsic payload") ×13, AncientBirthBlock ×3, a shield flake ("the pool marked
-  the extrinsic invalid") ×2, and the inner extrinsic expiring (era expired or
-  ShieldInnerExpired) ×2. Against the same image on a CI runner, where the node is local,
-  the same registrations land in 2–4 attempts, with occasional BadProof or
-  AncientBirthBlock retries (DECISIONS.md D10). The difference is the round trip between
-  the laptop and the codespace on 0.25 s blocks. The cause isn't established, and retries
-  don't overcome it. Calls that aren't shielded (subnet creation, sudo, reads) work through
-  the link.
-- **Chain state is lost when the codespace stops** (see "How it works").
+- **Registration is unshielded in Real mode** (fixed 1 Dec; [D13](DECISIONS.md)).
+  - *Why:* on 0.25 s blocks, an MEV-shielded registration has to reach the node within
+    about two blocks of reading the rotating shield key, and within an 8-block era that
+    starts 4–6 blocks behind the head. Through a link with ~100 ms or more of RTT, the SDK's
+    round trips take longer. With Shield, the first live run failed 0/20, and CI fails 0/4
+    at ~100–500 ms RTT.
+  - *What it does:* `localnet_lite.registration` registers in the clear, through
+    `submit_call(..., shielded=False)`, the SDK's documented opt-out. On a private dev chain
+    there is nothing to front-run.
+  - *Your own code:* if it registers through `execute(BurnedRegister)` over a link, it will
+    hit the same failure. Use `localnet_lite.registration.burned_register(client, wallet,
+    netuid)`.- **Chain state is lost when the codespace stops** (see "How it works").
 
 ## Costs and quota
 
@@ -167,11 +170,16 @@ prints:
 
 - **Steps**: each step's chain call with the outcome on each side (`ok`, or the chain
   error name), and whether they match;
-- **Differences**: anything that should be identical and isn't (step outcomes, neuron
-  uids, hotkeys, axons, validator permits, stored weights rows, commit-reveal state);
-- **Expected differences**: fields Lite approximates on purpose: incentive, dividends,
-  rank, trust, consensus, emission and stake. Lite's emissions are a simplified model, not
-  Yuma, so these are shown side by side but never count as differences;
+- **Differences**: anything that should be identical and isn't. That covers step
+  outcomes, uids, hotkeys, axons, validator permits, Yuma's consensus, incentive and
+  dividends, emission (rao), stored weights and bonds rows, and the subnet's Yuma settings.
+  Lite ports Yuma from the runtime ([D12](DECISIONS.md)), so these are compared exactly;
+- **Expected differences**: only fields that depend on block timing, each with its cause,
+  summarised one line per cause at the top of the report:
+  - `active` (same rule, different block counts);
+  - alpha stake (it accumulates every epoch);
+  - an emission difference of at most one fixed-point unit of the epoch budget, and only
+    when that neuron's stake already differs;
 - **Notes**: the netuid (it depends on the chain's history), Real's registration retries,
   and the Real-only setup.
 

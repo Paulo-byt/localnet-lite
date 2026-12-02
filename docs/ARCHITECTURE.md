@@ -45,9 +45,10 @@ Docker and Rust are allowed **inside the Codespace** (Real mode), never on the l
 ```
  lnl up ───────────► lnl-state  (one process, asyncio, stdlib; pidfile in .lnl/)
                      ├ state: block/finalized head, subnets, neurons (uid, hotkey, coldkey),
-                     │        axons, weights / commitments, stake & balances (simplified)
-                     ├ block clock (12 s, or fast mode) + tempo/epoch step (simplified Yuma)
-                     ├ "calls":  register_network, burned_register, serve_axon,
+                     │        axons, weights / commitments, bonds, stake & balances, alpha pool
+                     ├ block clock (0.25 s, as the official localnet) + epoch step
+                     │        (Yuma3 and the coinbase ported from the runtime, D12)
+                     ├ "calls":  register_network, burned_register, serve_axon, add/remove_stake,
                      │           set_mechanism_weights, commit/reveal, MevShield.submit_encrypted
                      └ "reads":  storage items + runtime APIs the SDK uses
                                  (get_metagraph, …), constants, events

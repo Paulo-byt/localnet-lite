@@ -188,3 +188,69 @@ Don't edit it.
 - Scaffolds the reference subnet (package, scenario, README, tests). A drift test keeps it
   identical to `examples/reference_subnet`. CI runs scaffold → tests → scenario on 3 OSes
   (`faceddd`).
+- **Correction (2 Dec):** that commit also broke `ci.yml`: a lost newline fused two steps,
+  and GitHub refused to load the file. So CI didn't run from `faceddd` to `7b2cd8a`, and
+  I missed it because the other workflows kept passing. Fixed in `5db7b25`, with a test
+  that loads every workflow strictly. The first CI run with the scaffold steps passed on all
+  three OSes: https://github.com/Paulo-byt/localnet-lite/actions/runs/46774775135
+  (`875f7d3`).
+
+### Part C: docs a stranger can follow
+
+- [QUICKSTART.md](QUICKSTART.md) (Windows first), [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
+  (every message the code prints; a test fails if one is missing) and the README (badges,
+  3-command quick start, Proof, Limitations, Codespaces button) (`27dc8fa`).
+- `fresh-user.yml` extracts the README and QUICKSTART commands and runs them as written on
+  3 OSes. The whole quickstart takes 59–111 s per OS.
+- It caught a real bug: the validator could exit 0 without setting weights if no miner had
+  served yet. It now waits for a miner, and fails if no round set weights (`7d4e786`).
+- CI: https://github.com/Paulo-byt/localnet-lite/actions/runs/46768728409 (first green) and
+  https://github.com/Paulo-byt/localnet-lite/actions/runs/46774774743 (`875f7d3`).
+
+### Part D: landing page
+
+- `site/`: one static page, with no external scripts, fonts or trackers. The animated
+  terminal replays a transcript recorded in CI (`site/transcript.json`, Pages run 46770098722
+  at `325b721`). It also has install commands, the Windows wheel SHA256 and
+  `gh attestation verify`, an Evidence table where every number links to its proof, and
+  links to Limitations, GitHub and Codespaces (`4f2f5cf`, `325b721`, `7b2cd8a`).
+- `pages.yml` records a fresh transcript and builds the page on every push. It deploys only
+  once Pages is enabled; that setting is left to the owner.
+- CI: https://github.com/Paulo-byt/localnet-lite/actions/runs/46770098722 and
+  https://github.com/Paulo-byt/localnet-lite/actions/runs/46774774869 (`875f7d3`).
+
+### Part E: demo script
+
+- `scripts/demo.ps1` (`5cfefe5`, `4809a62`) runs: reset → doctor → up → reference subnet
+  (registered, weights set) → `lnl top --duration 15` → CI parity summary → down.
+- Lite: two runs back to back, both exit 0 (61 s and 57 s). Nothing was left running, and
+  there were no personal paths in the output.
+- `-Real` (A1 works): one live run, exit 0 in 280 s. The node answered 76 s after resume;
+  the miner registered and weights were set; live `lnl parity basic` gave PARITY, 41/0.
+  The codespace was Shutdown afterwards
+  ([transcript](evidence/demo_real_live_2026-12-02.txt)).
+- CI: https://github.com/Paulo-byt/localnet-lite/actions/runs/46774775135.
+
+### Part F: packaging
+
+- `uv build`: sdist 86 KB and wheel 101 KB. Both pass `twine check --strict`. The wheel
+  includes the templates and the captured defaults, and works installed in a clean venv
+  outside the repo (doctor, new subnet, up, status, down).
+- PyPI: `localnet-lite` returned 404 on 2 Dec (free).
+- `publish-pypi.yml` (`875f7d3`): trusted publishing, `workflow_dispatch` only, TestPyPI
+  by default. **Not run.**
+
+### Part G: audit
+
+- Every action is pinned to a full SHA with a version comment. Top-level permissions are
+  read-only, and write scopes exist only on the Pages deploy, PyPI publish and wheel
+  attestation/release jobs. `tests/test_workflows.py` enforces all three.
+- Lite RAM re-measured (D9): 168.4–169.0 MB laptop, 168.7 Windows CI, 174.3 Linux,
+  179.1 macOS. All within 1 MB of Phase 2's numbers.
+- SDK drift, run by hand: the latest bittensor on PyPI is still the pinned one, and its
+  chain calls match the stored trace:
+  https://github.com/Paulo-byt/localnet-lite/actions/runs/46775129918
+- Claims sweep: the README parity claim now names the staking exception (B12); the
+  architecture diagram had 12 s blocks and "simplified Yuma"; the walkthrough said "under
+  170 MB"; the site's emission number now links to the report line that shows it.
+- Live codespace use this phase: 3 sessions, about 17 minutes running. lnl-real is Shutdown.

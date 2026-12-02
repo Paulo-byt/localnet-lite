@@ -280,6 +280,19 @@ upper bound; **concurrent** is the highest simultaneous total.
 | ubuntu-latest (same run) | 3.13.18 | 35.1 | 69.9 | 70.2 | 175.1 MB | 174.1 MB |
 | macos-latest (same run) | 3.13.17 | 31.8 | 72.2 | 75.4 | 179.4 MB | 178.7 MB |
 
+**Re-measured 2026-12-02**, after Yuma, the coinbase and staking were added to Lite (same
+method):
+
+| Where | Python | lnl-state | miner | validator | sum of peaks | concurrent |
+|---|---|---|---|---|---|---|
+| Dev laptop, run 1 | 3.13.18 | 44.2 | 62.1 | 62.8 | 169.0 MB | 168.1 MB |
+| Dev laptop, run 2 | 3.13.18 | 44.4 | 61.7 | 62.3 | 168.4 MB | 166.9 MB |
+| windows-latest ([CI run 46774775135](https://github.com/Paulo-byt/localnet-lite/actions/runs/46774775135)) | 3.13.17 | 39.7 | 62.4 | 66.5 | 168.7 MB | 166.1 MB |
+| ubuntu-latest (same run) | 3.13.18 | 35.1 | 69.9 | 69.3 | 174.3 MB | 173.8 MB |
+| macos-latest (same run) | 3.13.17 | 32.1 | 71.9 | 75.1 | 179.1 MB | 178.4 MB |
+
+Every figure is within 1 MB of the first measurement, so the threshold below stays at 168.3 MB.
+
 Every run set weights in 2 of 2 rounds and left no process running and no file in the home
 directory. `lnl up` was ready in 0.05–1.7 s (target: under 10 s). About **9× under the 1.5 GB
 target**, before the developer's own model code.

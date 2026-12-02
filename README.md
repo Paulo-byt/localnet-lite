@@ -50,10 +50,10 @@ Each claim links to the run or file that shows it.
 
 | Claim | Evidence |
 |---|---|
-| Lite and the official localnet agree on every step, and on Yuma's consensus, incentive, dividends, emission (to the rao) and bonds | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](docs/evidence/parity_live_basic.txt) |
+| Lite and the official localnet agree on every step, and on Yuma's consensus, incentive, dividends, emission (to the rao) and bonds, in every scenario but one: after staking, two validators split dividends differently ([LIMITATIONS B12](docs/LIMITATIONS.md)) | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](docs/evidence/parity_live_basic.txt) |
 | Real mode works end to end on a live codespace: node ready in about 80 s warm and 130 s cold; the `gh` forwarder uses about 40 MB on the laptop | [live run, 1 Dec](docs/evidence/real_mode_live_2026-12-01.md), [first run, 30 Nov](docs/evidence/real_mode_live_2026-11-30.md) |
 | Neuron registration through a remote link was fixed after a root-cause investigation | [investigation](docs/evidence/registration_investigation.md); a permanent CI test runs parity through a 300 ms-RTT proxy |
-| Chain + miner + validator use about 170 MB of RAM | [DECISIONS.md D9](docs/DECISIONS.md), re-measured in Phase 6 ([PROGRESS.md](docs/PROGRESS.md)) |
+| Chain + miner + validator use about 170 MB of RAM | [DECISIONS.md D9](docs/DECISIONS.md), re-measured on 2 Dec after Yuma and staking were added |
 | The miner and validator run natively on Windows (for development) | [CI: sdk-windows](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml) |
 | A Windows build of `bittensor-core`, built in CI from the official sdist, with checksums and a provenance attestation | [release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5), [windows-wheel.yml](.github/workflows/windows-wheel.yml) |
 | The SDK's call surface is pinned by a trace from the official localnet, and a weekly job checks the latest SDK release against it | [latest-SDK drift](https://github.com/Paulo-byt/localnet-lite/actions/workflows/sdk-drift.yml) |

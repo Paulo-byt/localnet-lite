@@ -20,7 +20,7 @@ parity "expected differences" rules, DECISIONS.md D8–D11, and REAL_MODE.md's K
 | L4 | An unsupported SDK call raised `NotImplementedError` from inside `LiteSubstrate`, with a stack trace. | **FIXED.** One `LiteUnsupportedError` names the method and suggests `LNL_MODE=real`; uncaught, it prints one line. | [tests/test_unsupported.py](../tests/test_unsupported.py) |
 | L5 | `lnl doctor` didn't warn Windows users on Python 3.12 about the SDK's wallet bug. | **FIXED.** It warns about this Python and the `python` on PATH, with a one-line fix. | [tests/test_doctor.py](../tests/test_doctor.py) |
 | L6 | `lnl up --real` didn't say that the chain starts from block 0 each time. | **FIXED.** It prints one line saying so; the reset itself is B10. | [tests/test_real.py](../tests/test_real.py) |
-| L7 | There was no generator for a new subnet. | **FIXED.** `lnl new subnet <name>` scaffolds the reference subnet; CI runs scaffold → tests → scenario on 3 OSes. | [tests/test_scaffold.py](../tests/test_scaffold.py) |
+| L7 | There was no generator for a new subnet. | **FIXED.** `lnl new subnet <name>` scaffolds the reference subnet; CI runs scaffold → tests → scenario on 3 OSes. | [tests/test_scaffold.py](../tests/test_scaffold.py), [CI run 46774775135](https://github.com/Paulo-byt/localnet-lite/actions/runs/46774775135) |
 | L9 | Windows could drop Lite's local connection during a long wait (`WinError 64`, live run). | **FIXED.** Read-only requests reconnect and resend once; writes never do. | [tests/test_lite_sdk.py](../tests/test_lite_sdk.py) |
 ## Upstream
 

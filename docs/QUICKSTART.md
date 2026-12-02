@@ -8,7 +8,10 @@ Docker, Rust or a wallet.
 uv installs Python 3.13 for you.
 
 CI runs every command on this page exactly as written, on Windows, macOS and Linux
-(`.github/workflows/fresh-user.yml`), so the page can't drift from what works.
+(`.github/workflows/fresh-user.yml`), so the page can't drift from what works. There the
+whole page takes 1–2 minutes per OS (59 s Linux, 66 s Windows, 111 s macOS in
+[run 46773717483](https://github.com/Paulo-byt/localnet-lite/actions/runs/46773717483));
+reading and typing make up the rest of the 5 minutes.
 
 ## Windows (PowerShell)
 

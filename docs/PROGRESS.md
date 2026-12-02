@@ -291,3 +291,24 @@ Don't edit it.
 - **RAM labels:** `lnl status`'s RSS is the chain alone (peaks at about 30–45 MB); about
   170 MB is chain + miner + validator.
 - **New evidence row:** the Windows CI job that runs every scenario end to end (5/5).
+
+### Fix: Real mode loses its link after `lnl up --real` (2 Dec, from the owner's rehearsal)
+
+- **Root cause:** the relay behind `gh` stalls now and then for 10 to over 45 s, and the
+  SDK gives a WebSocket handshake a fixed 10 s, once. The forwarder process didn't die, and
+  idle time alone didn't break the link (four live probes; six hypotheses tested,
+  [investigation](evidence/real_forwarder_investigation.md)).
+- **Fix (D16):**
+  - Real-mode `connect()` and `lnl parity` check the link and restart a dead or stalled
+    forwarder (bounded at 120 s), and retry a connect that hits a stall (3 attempts).
+  - The forwarder is an SSH tunnel by default: an SDK connect plus one read takes 1.6–2.8 s
+    instead of 11–21 s.
+  - Failures print one line plus a log path; `demo.ps1` shows one red line and keeps that
+    run's logs.
+- **Tests:** `tests/test_real_link.py` and `tests/test_failures.py`. The CI drill
+  (`tools/real_link_drill.py`, `remote-link` job) kills and stalls the forwarder against the
+  official image: all 5 steps recovered, ending with parity PARITY 41/0 (run 46914748167).
+- **Live:** `demo.ps1 -Real` three times in a row at `cfa366f`, all exit 0 with PARITY 41/0.
+  Ready in 14 s, 75 s and 78 s; run 3 with a 2-minute pause after `lnl up`
+  ([transcripts](evidence/demo_real_reliability_2026-12-02.txt)).
+- **Codespace use:** 4 sessions (about an hour); lnl-real is Shutdown.

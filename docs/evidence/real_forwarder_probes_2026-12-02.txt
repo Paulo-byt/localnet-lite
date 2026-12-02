@@ -1,0 +1,108 @@
+# Live diagnostics for docs/evidence/real_forwarder_investigation.md (codespace lnl-real), 2026-12-02 (UTC+1)
+# Session 1: tools/forwarder_probe.py --gaps 0,60,120,300,600 --idle-ws 120 --restart
+# Session 2: tools/link_latency.py on the gh ports forward (9944, 9945) and an SSH tunnel (19944),
+#            then the complete 101 response, WebSocket messages, and connections after a close.
+######## SESSION 1 ########
+session start 15:23:22
+resuming codespace lnl-real-jj5q65pj6494hqx55 (Shutdown)
+codespace lnl-real-jj5q65pj6494hqx55 available after 24 s; forwarding ports
+Real localnet up at ws://127.0.0.1:9944 (codespace lnl-real-jj5q65pj6494hqx55, 
+basicLinux32gb; resumed; RPC answered after 79 s). Laptop side: one `gh` port 
+forwarder, 37.9 MB.
+Note: the Real chain starts from block 0 every time the codespace starts, so 
+subnets and registrations from earlier sessions are gone (the official image; 
+by design).
+Use it with: LNL_MODE=real and localnet_lite.connect(). The codespace stops 
+itself after 30m idle. Stop it now with: lnl down --real
+up exit 0 at 15:24:44
+{"at": "after 0 s idle", "forwarder_pid": 16232, "forwarder_alive": true, "listening_pids": [16232], "http": {"ok": true, "s": 0.54}, "ws": {"ok": true, "s": 10.8}, "sdk": {"ok": true, "s": 16.48}, "log_tail": ["Forwarding ports: remote 9944 <=> local 127.0.0.1:9944", "Forwarding ports: remote 9945 <=> local 127.0.0.1:9945"]}
+{"at": "after 60 s idle", "forwarder_pid": 16232, "forwarder_alive": true, "listening_pids": [16232], "http": {"ok": true, "s": 0.47}, "ws": {"ok": true, "s": 10.69}, "sdk": {"ok": true, "s": 11.41}, "log_tail": ["Forwarding ports: remote 9944 <=> local 127.0.0.1:9944", "Forwarding ports: remote 9945 <=> local 127.0.0.1:9945"]}
+{"at": "after 120 s idle", "forwarder_pid": 16232, "forwarder_alive": true, "listening_pids": [16232], "http": {"ok": true, "s": 0.49}, "ws": {"ok": true, "s": 10.71}, "sdk": {"ok": true, "s": 11.18}, "log_tail": ["Forwarding ports: remote 9944 <=> local 127.0.0.1:9944", "Forwarding ports: remote 9945 <=> local 127.0.0.1:9945"]}
+{"at": "after 300 s idle", "forwarder_pid": 16232, "forwarder_alive": true, "listening_pids": [16232], "http": {"ok": true, "s": 0.45}, "ws": {"ok": true, "s": 10.63}, "sdk": {"ok": true, "s": 11.15}, "log_tail": ["Forwarding ports: remote 9944 <=> local 127.0.0.1:9944", "Forwarding ports: remote 9945 <=> local 127.0.0.1:9945"]}
+{"at": "after 600 s idle", "forwarder_pid": 16232, "forwarder_alive": true, "listening_pids": [16232], "http": {"ok": true, "s": 0.74}, "ws": {"ok": true, "s": 10.87}, "sdk": {"ok": true, "s": 11.38}, "log_tail": ["Forwarding ports: remote 9944 <=> local 127.0.0.1:9944", "Forwarding ports: remote 9945 <=> local 127.0.0.1:9945"]}
+{"at": "open websocket idle 120 s", "ok": true, "s": 0.3}
+{"at": "forwarder restarted", "first_answer_s": 6.69}
+{"at": "after restart", "forwarder_pid": 16720, "forwarder_alive": true, "listening_pids": [16720], "http": {"ok": true, "s": 0.5}, "ws": {"ok": true, "s": 10.85}, "sdk": {"ok": true, "s": 11.18}, "log_tail": ["Forwarding ports: remote 9945 <=> local 127.0.0.1:9945", "Forwarding ports: remote 9945 <=> local 127.0.0.1:9945", "Forwarding ports: remote 9944 <=> local 127.0.0.1:9944"]}
+stopped codespace lnl-real-jj5q65pj6494hqx55 (its disk is kept; `--delete` 
+removes it).
+down at 15:47:29
+lnl-real ShuttingDown
+
+######## SESSION 2 ########
+session 2 start 15:58:30
+resuming codespace lnl-real-jj5q65pj6494hqx55 (Shutdown)
+codespace lnl-real-jj5q65pj6494hqx55 available after 21 s; forwarding ports
+Real localnet up at ws://127.0.0.1:9944 (codespace lnl-real-jj5q65pj6494hqx55, 
+basicLinux32gb; resumed; RPC answered after 78 s). Laptop side: one `gh` port 
+forwarder, 38.6 MB.
+Note: the Real chain starts from block 0 every time the codespace starts, so 
+subnets and registrations from earlier sessions are gone (the official image; 
+by design).
+Use it with: LNL_MODE=real and localnet_lite.connect(). The codespace stops 
+itself after 30m idle. Stop it now with: lnl down --real
+--- gh ports forward:
+{"endpoint": "ws://127.0.0.1:9944", "try": 1, "kind": "http", "ok": true, "connect_s": 0.009, "first_byte_s": 0.49}
+{"endpoint": "ws://127.0.0.1:9944", "try": 1, "kind": "upgrade", "ok": true, "connect_s": 0.001, "first_byte_s": 0.5}
+{"endpoint": "ws://127.0.0.1:9944", "try": 1, "kind": "upgrade+frame", "ok": true, "connect_s": 0.001, "first_byte_s": 0.551}
+{"endpoint": "ws://127.0.0.1:9944", "try": 1, "kind": "sdk", "ok": true, "connect_s": 10.47, "total_s": 20.73}
+{"endpoint": "ws://127.0.0.1:9944", "try": 2, "kind": "http", "ok": true, "connect_s": 0.001, "first_byte_s": 0.886}
+{"endpoint": "ws://127.0.0.1:9944", "try": 2, "kind": "upgrade", "ok": true, "connect_s": 0.001, "first_byte_s": 0.652}
+{"endpoint": "ws://127.0.0.1:9944", "try": 2, "kind": "upgrade+frame", "ok": true, "connect_s": 0.001, "first_byte_s": 0.653}
+{"endpoint": "ws://127.0.0.1:9944", "try": 2, "kind": "sdk", "ok": true, "connect_s": 1.12, "total_s": 11.36}
+{"endpoint": "ws://127.0.0.1:9944", "try": 3, "kind": "http", "ok": true, "connect_s": 0.0, "first_byte_s": 0.555}
+{"endpoint": "ws://127.0.0.1:9944", "try": 3, "kind": "upgrade", "ok": true, "connect_s": 0.001, "first_byte_s": 0.521}
+{"endpoint": "ws://127.0.0.1:9944", "try": 3, "kind": "upgrade+frame", "ok": true, "connect_s": 0.0, "first_byte_s": 0.545}
+{"endpoint": "ws://127.0.0.1:9944", "try": 3, "kind": "sdk", "ok": true, "connect_s": 0.91, "total_s": 11.23}
+{"endpoint": "ws://127.0.0.1:9945", "try": 1, "kind": "http", "ok": true, "connect_s": 0.0, "first_byte_s": 0.467}
+{"endpoint": "ws://127.0.0.1:9945", "try": 1, "kind": "upgrade", "ok": true, "connect_s": 0.0, "first_byte_s": 0.458}
+{"endpoint": "ws://127.0.0.1:9945", "try": 1, "kind": "upgrade+frame", "ok": true, "connect_s": 0.0, "first_byte_s": 0.471}
+{"endpoint": "ws://127.0.0.1:9945", "try": 1, "kind": "sdk", "ok": true, "connect_s": 2.19, "total_s": 12.51}
+{"endpoint": "ws://127.0.0.1:9945", "try": 2, "kind": "http", "ok": true, "connect_s": 0.0, "first_byte_s": 0.458}
+{"endpoint": "ws://127.0.0.1:9945", "try": 2, "kind": "upgrade", "ok": true, "connect_s": 0.001, "first_byte_s": 0.483}
+{"endpoint": "ws://127.0.0.1:9945", "try": 2, "kind": "upgrade+frame", "ok": true, "connect_s": 0.015, "first_byte_s": 0.434}
+{"endpoint": "ws://127.0.0.1:9945", "try": 2, "kind": "sdk", "ok": true, "connect_s": 0.97, "total_s": 11.21}
+{"endpoint": "ws://127.0.0.1:9945", "try": 3, "kind": "http", "ok": true, "connect_s": 0.002, "first_byte_s": 0.458}
+{"endpoint": "ws://127.0.0.1:9945", "try": 3, "kind": "upgrade", "ok": true, "connect_s": 0.004, "first_byte_s": 0.442}
+{"endpoint": "ws://127.0.0.1:9945", "try": 3, "kind": "upgrade+frame", "ok": true, "connect_s": 0.0, "first_byte_s": 0.488}
+{"endpoint": "ws://127.0.0.1:9945", "try": 3, "kind": "sdk", "ok": true, "connect_s": 1.15, "total_s": 11.39}
+--- ssh tunnel:
+{"ssh_tunnel_pid": 14920, "ready": true, "seconds": 14.2, "alive": true}
+{"endpoint": "ws://127.0.0.1:19944", "try": 1, "kind": "http", "ok": true, "connect_s": 0.007, "first_byte_s": 0.5}
+{"endpoint": "ws://127.0.0.1:19944", "try": 1, "kind": "upgrade", "ok": true, "connect_s": 0.002, "first_byte_s": 0.51}
+{"endpoint": "ws://127.0.0.1:19944", "try": 1, "kind": "upgrade+frame", "ok": true, "connect_s": 0.001, "first_byte_s": 0.459}
+{"endpoint": "ws://127.0.0.1:19944", "try": 1, "kind": "sdk", "ok": true, "connect_s": 2.26, "total_s": 2.83}
+{"endpoint": "ws://127.0.0.1:19944", "try": 2, "kind": "http", "ok": true, "connect_s": 0.002, "first_byte_s": 0.461}
+{"endpoint": "ws://127.0.0.1:19944", "try": 2, "kind": "upgrade", "ok": true, "connect_s": 0.026, "first_byte_s": 0.477}
+{"endpoint": "ws://127.0.0.1:19944", "try": 2, "kind": "upgrade+frame", "ok": true, "connect_s": 0.002, "first_byte_s": 0.455}
+{"endpoint": "ws://127.0.0.1:19944", "try": 2, "kind": "sdk", "ok": true, "connect_s": 1.16, "total_s": 1.62}
+{"endpoint": "ws://127.0.0.1:19944", "try": 3, "kind": "http", "ok": true, "connect_s": 0.001, "first_byte_s": 0.445}
+{"endpoint": "ws://127.0.0.1:19944", "try": 3, "kind": "upgrade", "ok": true, "connect_s": 0.001, "first_byte_s": 0.524}
+{"endpoint": "ws://127.0.0.1:19944", "try": 3, "kind": "upgrade+frame", "ok": true, "connect_s": 0.004, "first_byte_s": 0.458}
+{"endpoint": "ws://127.0.0.1:19944", "try": 3, "kind": "sdk", "ok": true, "connect_s": 1.0, "total_s": 1.96}
+--- end 16:01:48
+{"port": 9944, "path": "gh ports forward", "try": 1, "chunks (s, bytes)": [[0.53, 309]], "status": "HTTP/1.1 101 Switching Protocols"}
+{"port": 9944, "path": "gh ports forward", "try": 2, "chunks (s, bytes)": [[0.583, 311]], "status": "HTTP/1.1 101 Switching Protocols"}
+{"port": 9944, "path": "gh ports forward", "try": 3, "chunks (s, bytes)": [[0.535, 311]], "status": "HTTP/1.1 101 Switching Protocols"}
+{"port": 19944, "path": "ssh tunnel", "try": 1, "chunks (s, bytes)": [[0.588, 311]], "status": "HTTP/1.1 101 Switching Protocols"}
+{"port": 19944, "path": "ssh tunnel", "try": 2, "chunks (s, bytes)": [[0.456, 311]], "status": "HTTP/1.1 101 Switching Protocols"}
+{"port": 19944, "path": "ssh tunnel", "try": 3, "chunks (s, bytes)": [[0.5, 311]], "status": "HTTP/1.1 101 Switching Protocols"}
+{"path": "gh ports forward", "permessage-deflate": true, "try": 1, "handshake": 0.86, "msg1": 0.24, "msg1_bytes": 586, "msg2": 0.23, "msg2_bytes": 586, "metadata": 2.7, "metadata_bytes": 819014}
+{"path": "gh ports forward", "permessage-deflate": true, "try": 2, "handshake": 0.5, "msg1": 0.32, "msg1_bytes": 586, "msg2": 0.23, "msg2_bytes": 586, "metadata": 1.63, "metadata_bytes": 819014}
+{"path": "gh ports forward", "permessage-deflate": false, "try": 1, "handshake": 0.47, "msg1": 0.22, "msg1_bytes": 586, "msg2": 0.25, "msg2_bytes": 586, "metadata": 1.72, "metadata_bytes": 819014}
+{"path": "gh ports forward", "permessage-deflate": false, "try": 2, "handshake": 0.5, "msg1": 0.23, "msg1_bytes": 586, "msg2": 0.26, "msg2_bytes": 586, "metadata": 1.48, "metadata_bytes": 819014}
+{"path": "ssh tunnel", "permessage-deflate": true, "try": 1, "handshake": 0.59, "msg1": 0.31, "msg1_bytes": 586, "msg2": 0.24, "msg2_bytes": 586, "metadata": 1.11, "metadata_bytes": 819014}
+{"path": "ssh tunnel", "permessage-deflate": true, "try": 2, "handshake": 0.44, "msg1": 0.22, "msg1_bytes": 586, "msg2": 0.26, "msg2_bytes": 586, "metadata": 0.59, "metadata_bytes": 819014}
+{"path": "ssh tunnel", "permessage-deflate": false, "try": 1, "handshake": 0.44, "msg1": 0.22, "msg1_bytes": 586, "msg2": 0.26, "msg2_bytes": 586, "metadata": 0.33, "metadata_bytes": 819014}
+{"path": "ssh tunnel", "permessage-deflate": false, "try": 2, "handshake": 0.43, "msg1": 0.21, "msg1_bytes": 586, "msg2": 0.23, "msg2_bytes": 586, "metadata": 0.32, "metadata_bytes": 819014}
+{"path": "gh ports forward", "try": 1, "test": "http POST, closed, then websocket", "http_s": 2.06, "ws_handshake_s": 1.6, "ws_msg_s": 0.46}
+{"path": "gh ports forward", "try": 1, "test": "websocket alone (15 s after the last close)", "ws_handshake_s": 3.97, "ws_msg_s": 0.25}
+{"path": "gh ports forward", "try": 1, "test": "sdk connect + read (15 s after the last close)", "connect_s": 4.88, "read_s": 10.26}
+{"path": "gh ports forward", "try": 2, "test": "http POST, closed, then websocket", "http_s": 2.29, "ws_handshake_s": 28.21, "ws_msg_s": 2.25}
+{"path": "gh ports forward", "try": 2, "test": "websocket alone (15 s after the last close)", "ws_handshake_s": 1.34, "ws_msg_s": 7.23}
+{"path": "gh ports forward", "try": 2, "test": "sdk connect + read (15 s after the last close)", "connect_s": 1.86, "read_s": 11.13}
+[probe script traceback trimmed (it held local paths). Its last line: ConnectionRefusedError: [WinError 1225] connecting to 127.0.0.1:19944, because the SSH tunnel had exited: see its log below.]
+ConnectionRefusedError: [WinError 1225] The remote computer refused the network connection
+
+######## SSH tunnel log (gh codespace ssh -- -N -L 19944:...; ServerAliveInterval 15, CountMax 3) ########
+Timeout, server localhost not responding.
+shell closed: exit status 255

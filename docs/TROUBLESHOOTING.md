@@ -68,6 +68,7 @@ the same order as the official localnet.
 | `Lost the link to the codespace: nothing answered on ws://127.0.0.1:PORT for 120 s, even after restarting the port forwarder. Run: lnl up --real` | A new forwarder didn't help, so the codespace itself is probably stopped (it stops after 30 min idle) or unreachable. | `lnl up --real` (it resumes the codespace). |
 | `Lost the link to the codespace (...). Run: lnl up --real` | The link dropped while a command was using it. | `lnl up --real`, then run the command again. |
 | `another process is restarting the Real-mode port forwarder and hasn't finished. Run: lnl up --real` | Two processes noticed a dead link at once; the other one took more than 150 s. | `lnl up --real`. |
+| `LNL_REAL_FORWARD='X': use one of ssh, ports` | `LNL_REAL_FORWARD` has a value Real mode doesn't know. | Unset it (an SSH tunnel is the default), or set `ssh` or `ports`. |
 | `Lost the connection to the Lite chain (...). Run: lnl up` | The Lite chain stopped while a command was using it. | `lnl up`, then run the command again. |
 | `Full details: <state dir>/lnl-error.log` | Printed under a one-line failure; the full traceback is in that file. | Open it if the one line isn't enough, or attach it to a bug report. |
 | `Step N (TITLE) failed: ...` and `Logs kept in .lnl-demo-failed-TIME` (scripts/demo.ps1) | A demo step failed. The demo still stopped everything and kept that run's state and logs. | Read the message above it; the logs are in the folder named. |

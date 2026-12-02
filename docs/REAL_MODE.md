@@ -49,7 +49,7 @@ chain behaviour Lite doesn't model yet ([LIMITATIONS.md](LIMITATIONS.md)). Day-t
 
 | Command | What it does |
 |---|---|
-| `lnl up --real` | Finds your codespace named `lnl-real` for this repository and resumes it if it's stopped. If there is none, creates **one** on the smallest machine type GitHub offers for the repository (fewest cores, then least memory; 2 cores for personal accounts today) with a **30-minute idle timeout**. Then runs `gh codespace ports forward 9944:9944 9945:9945` in the background and waits until the node answers RPC. |
+| `lnl up --real` | Finds your codespace named `lnl-real` for this repository and resumes it if it's stopped. If there is none, creates **one** on the smallest machine type GitHub offers for the repository (fewest cores, then least memory; 2 cores for personal accounts today) with a **30-minute idle timeout**. Then forwards ports 9944/9945 in the background through an SSH tunnel (`gh codespace ssh -- -N -L 9944:127.0.0.1:9944 ...`; `LNL_REAL_FORWARD=ports` uses `gh codespace ports forward` instead, [D16](DECISIONS.md)) and waits until the node answers RPC. |
 | `lnl up --real --port 19944` | Same, forwarding to local ports 19944/19945 (if 9944 is taken). |
 | `lnl down --real` | Stops the port forwarder and the codespace. The codespace keeps its disk, so the next `lnl up --real` resumes it. |
 | `lnl down --real --delete` | Stops the forwarder and **deletes** the codespace (asks first; `--yes` skips the prompt). |
@@ -68,7 +68,7 @@ falls back to a public endpoint.
 laptop                                   GitHub Codespace (2 cores)
 ──────                                   ──────────────────────────
 miner.py ─┐                              compose: localnet  ← official image, pinned digest
-          ├─ connect() ── ws://127.0.0.1:9944 ══ gh port forward ══ :9944 / :9945
+          ├─ connect() ── ws://127.0.0.1:9944 ══ gh codespace ssh tunnel ══ :9944 / :9945
 validator ┘   (LNL_MODE=real)            compose: workspace (shares localnet's network)
 ```
 
@@ -83,12 +83,21 @@ validator ┘   (LNL_MODE=real)            compose: workspace (shares localnet's
   port forwarding runs `node` inside the dev container, and sshd, so `gh codespace ssh` and
   `gh codespace logs` work. The localnet's ports are also published on the codespace VM's
   loopback (127.0.0.1 only).
-- If the node is still starting when `lnl up --real` begins forwarding, the forwarder exits
-  on the first refused connection. `lnl up --real` restarts it until the node answers.
+- If the node is still starting when `lnl up --real` begins forwarding, the forwarder may
+  exit. `lnl up --real` restarts it until the node answers.
+- **The link to the codespace stalls now and then** (10 to over 45 s; the relay behind
+  `gh`, [investigation](evidence/real_forwarder_investigation.md)). Real-mode `connect()`
+  and `lnl parity` therefore check the link first, and restart a dead or stalled forwarder
+  (up to 120 s). A connect that still lands in a stall is retried, up to 3 attempts. If
+  nothing helps you get one line: `Lost the link to the codespace ... Run: lnl up --real`.
+  A stall in the middle of a long-running command still ends that command; run it again.
+- The SSH tunnel needs a key: on first use `gh` creates `~/.ssh/codespaces.auto` on your
+  laptop, as it does for any `gh codespace ssh`.
 - **The chain starts from genesis every time the codespace starts.** Subnets, registrations
   and weights don't survive `lnl down --real`, an idle timeout, or a resume.
-- On the laptop, the only process `lnl up --real` leaves running is the `gh` port
-  forwarder. Its pid is in `.lnl/real.json`, and `lnl down --real` kills it.
+- On the laptop, the only process `lnl up --real` leaves running is the port forwarder
+  (`gh`, with its `ssh` child). Its pid and command are in `.lnl/real.json`, and
+  `lnl down --real` kills it, including one that `connect()` restarted.
 
 ### Differences from Lite you'll notice
 

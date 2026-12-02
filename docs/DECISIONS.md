@@ -554,3 +554,43 @@ Tests (`tests/test_top_display.py`) drive the live loop on a fake clock and a fo
 terminal at 40×30, 80×24 and 200×50, and through resizes in both directions. They check
 that every frame starts at the top-left corner, fills exactly the window's rows and
 columns, and has one header, and that each resize redraws at once at the new size.
+
+---
+
+## D16. Real mode checks its link on every connect; an SSH tunnel by default (2026-12-02)
+
+**Problem.** In the owner's `demo.ps1 -Real` rehearsal, `real_setup` failed on connect right
+after a good `lnl up --real`: "no response during the WebSocket handshake ... after 10s". The
+relay behind `gh` stalls now and then for 10 to over 45 s. The SDK gives a WebSocket handshake
+a fixed 10 s and tries once. Through `gh codespace ports forward`, every SDK connect also
+took about 10 s longer than through an SSH tunnel to the same node
+([investigation](evidence/real_forwarder_investigation.md)).
+
+**Decision.**
+1. Before a Real-mode client is handed out, `connect()` (and `lnl parity`) sends one RPC
+   through the forwarded port. A dead or stalled forwarder is restarted under a lock, with
+   up to 120 s for the node to answer again; then the error says "Run: lnl up --real".
+   This applies only to the endpoint `lnl up --real` manages, never to an
+   `LNL_REAL_ENDPOINT` or a Docker host.
+2. Real mode returns a `bt.Client` subclass whose `connect()` retries a connection failure
+   after closing and re-checking the link, up to 3 attempts. Only public methods are used;
+   the SDK isn't patched and its pin is unchanged.
+3. The forwarder is `gh codespace ssh -- -N -L ...` with keep-alives (`LNL_REAL_FORWARD=ports`
+   for the old `gh codespace ports forward`). With the relay healthy, an SDK connect plus one
+   read took 1.6–2.8 s over SSH against 11.2–20.7 s; in a stall the tunnel exits, so the next
+   check restarts it. On first use `gh` creates `~/.ssh/codespaces.auto` on the laptop.
+4. The forwarder's command is stored in `real.json`, so a forwarder restarted by any process
+   is still recognised and killed by `lnl down --real`. It is spawned detached, and out of
+   the parent's Windows job where that job allows it.
+5. A failure users can act on is printed as one line with the next step; the traceback goes
+   to `<state dir>/lnl-error.log` (path printed). `demo.ps1` keeps a failed run's state and
+   logs.
+
+**Rejected.**
+- Raising the SDK's handshake timeout: it's a module constant, and changing it would mean
+  patching the SDK.
+- A background watchdog process: rule b allows only the forwarder to stay running. A check
+  at connect time costs one RPC (about 0.5 s) and needs no extra process.
+
+**Limit.** A stall during a long-running command, after its connect, still ends that command
+(with the one-line message); the next command restores the link.

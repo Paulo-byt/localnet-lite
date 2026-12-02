@@ -1,0 +1,426 @@
+# scripts/demo.ps1 -Real, three runs in a row on the live codespace lnl-real, 2026-12-02 (UTC+1)
+# Laptop: Windows 11, 7.9 GB, Chrome and VS Code open. Commit cfa366f. Unedited output.
+# Run 1 (about 16:23): the codespace was still running after the session-2 diagnostics. -NoPause.
+# Run 2 (16:27): from Shutdown. -NoPause.
+# Run 3 (16:32): from Shutdown. -NoPause -WaitAfterUp 120 (a 2-minute pause after lnl up --real).
+# After each: codespace Shutdown, no lnl/miner/forwarder process left.
+
+######## RUN 1 ########
+
+
+==============================================================================
+  1. RESET TO A CLEAN STATE
+==============================================================================
+
+  No chain running, no demo state. Mode: real
+
+==============================================================================
+  2. LNL DOCTOR: CAN THIS LAPTOP RUN IT?
+==============================================================================
+
+                                  lnl doctor                                   
+┌───────────────┬─────────────────────────────────────────────────────────────┐
+│ Check         │ Result                                                      │
+├───────────────┼─────────────────────────────────────────────────────────────┤
+│ OS            │ Windows 11                                                  │
+│ Python        │ 3.13.18                                                     │
+│ RAM total     │ 7.9 GB                                                      │
+│ RAM available │ 0.7 GB                                                      │
+│ Port 9944     │ free                                                        │
+│ Port 9945     │ free                                                        │
+│ Docker        │ found: C:\Program                                           │
+│               │ Files\Docker\Docker\resources\bin\docker.EXE                │
+└───────────────┴─────────────────────────────────────────────────────────────┘
+Recommendation: Lite mode. 0.7 GB of 7.9 GB RAM is free, enough for Lite mode 
+(measured ~168 MB for chain + miner + validator).
+
+==============================================================================
+  3. LNL UP --REAL: THE OFFICIAL LOCALNET IN A GITHUB CODESPACE
+==============================================================================
+
+codespace lnl-real-jj5q65pj6494hqx55 available after 2 s; forwarding ports
+Real localnet up at ws://127.0.0.1:9944 (codespace lnl-real-jj5q65pj6494hqx55, 
+basicLinux32gb; resumed; RPC answered after 14 s). Laptop side: one port 
+forwarder (`gh`), 65.6 MB.
+Note: the Real chain starts from block 0 every time the codespace starts, so 
+subnets and registrations from earlier sessions are gone (the official image; 
+by design).
+Use it with: LNL_MODE=real and localnet_lite.connect(). The codespace stops 
+itself after 30m idle. Stop it now with: lnl down --real
+root (//Alice): AdminFreezeWindow 10 -> 0
+
+==============================================================================
+  4. THE REFERENCE SUBNET: OWNER, MINER, VALIDATOR
+==============================================================================
+
+  Owner creates and activates the subnet:
+subnet 2 created and activated; export LNL_NETUID=2
+
+  Miner registers and serves (in the background):
+  miner uid 1 serving http://127.0.0.2:8091/sort
+
+  Validator queries the miner, scores it and sets weights:
+validator uid 0
+{'scores': {1: 0.9972148500091862}, 'set_weights': True}
+
+==============================================================================
+  5. LNL PARITY: THE SAME SCENARIO ON LITE AND ON THIS CODESPACE
+==============================================================================
+
+running basic on Lite ...
+running basic on Real (ws://127.0.0.1:9944) ...
+lnl parity: scenario 'basic'
+  Lite: ws://lite.localnet-lite.invalid (lnl-state 127.0.0.1:54450)
+  Real: ws://127.0.0.1:9944
+
+Expected differences, by cause (details below)
+  - 1 field: depends on block timing: stake accumulates every epoch since start_call, and the number of epochs depends on how many blocks each run took
+
+Steps (one chain call each)
+  1. register_subnet as owner     expect ok                           lite ok                           real ok                           match
+  2. register as miner            expect ok                           lite ok                           real ok                           match
+  3. start_call as owner          expect ok                           lite ok                           real ok                           match
+  4. set_hyperparameter as owner  expect ok                           lite ok                           real ok                           match
+  5. serve_axon as miner          expect ok                           lite ok                           real ok                           match
+  6. set_weights as owner         expect ok                           lite ok                           real ok                           match
+  7. wait_blocks                  expect ok                           lite ok                           real ok                           match
+  8. wait_epochs                  expect ok                           lite ok                           real ok                           match
+
+Differences (0)
+  none
+
+Expected differences (1)
+  depends on block timing: stake accumulates every epoch since start_call, and the number of epochs depends on how many blocks each run took:
+    owner.alpha_stake_rao: lite 103239917396 | real 73599908292
+
+Matching chain state (33)
+  subnet: number of neurons: 2
+  subnet: tempo: 10
+  subnet: commit-reveal weights enabled: False
+  subnet: BondsMovingAverage: 900000
+  subnet: BondsPenalty: 65535
+  subnet: Kappa: 32767
+  subnet: LiquidAlphaOn: False
+  subnet: Yuma3On: True
+  miner.uid: 1
+  miner.hotkey: 5CS3j9wEaMEt5tpEkF17ZVY8DCkLjrmkj3LxGnKzodS4ccoM
+  miner.axon: 127.0.0.2:8091
+  miner.validator_permit: True
+  miner.consensus: 1.0000
+  miner.incentive: 1.0000
+  miner.dividends: 0.0000
+  miner.rank: 0.0000
+  miner.trust: 0.0000
+  miner.emission_rao: 4100022880
+  miner.active: True
+  miner.alpha_stake_rao: 8200045760
+  owner.uid: 0
+  owner.hotkey: 5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR
+  owner.axon: -
+  owner.validator_permit: True
+  owner.consensus: 0.0000
+  owner.incentive: 0.0000
+  owner.dividends: 1.0000
+  owner.rank: 0.0000
+  owner.trust: 0.0000
+  owner.emission_rao: 4100022880
+  owner.active: True
+  weights of owner (u16): miner=65535
+  bonds of owner (u16): miner=12451
+
+Notes
+  - Real-only setup (not compared): owner (charlie) already holds 999,000 TAO; miner (bob) already holds 999,999 TAO
+  - netuid: Lite 2, Real 3 (the next free netuid depends on the chain's history; not a difference)
+  - chain state read at block: Lite 122, Real 4934
+
+Result: 41 matching, 0 differing, 1 expected differences -> PARITY
+
+==============================================================================
+  6. LNL DOWN: STOP EVERYTHING
+==============================================================================
+
+stopped codespace lnl-real-jj5q65pj6494hqx55 (its disk is kept; `--delete` 
+removes it).
+
+  Done. Nothing left running.
+
+######## RUN 2 ########
+
+
+==============================================================================
+  1. RESET TO A CLEAN STATE
+==============================================================================
+
+  No chain running, no demo state. Mode: real
+
+==============================================================================
+  2. LNL DOCTOR: CAN THIS LAPTOP RUN IT?
+==============================================================================
+
+                                  lnl doctor                                   
+┌───────────────┬─────────────────────────────────────────────────────────────┐
+│ Check         │ Result                                                      │
+├───────────────┼─────────────────────────────────────────────────────────────┤
+│ OS            │ Windows 11                                                  │
+│ Python        │ 3.13.18                                                     │
+│ RAM total     │ 7.9 GB                                                      │
+│ RAM available │ 1.2 GB                                                      │
+│ Port 9944     │ free                                                        │
+│ Port 9945     │ free                                                        │
+│ Docker        │ found: C:\Program                                           │
+│               │ Files\Docker\Docker\resources\bin\docker.EXE                │
+└───────────────┴─────────────────────────────────────────────────────────────┘
+Recommendation: Lite mode. 1.2 GB of 7.9 GB RAM is free, enough for Lite mode 
+(measured ~168 MB for chain + miner + validator).
+
+==============================================================================
+  3. LNL UP --REAL: THE OFFICIAL LOCALNET IN A GITHUB CODESPACE
+==============================================================================
+
+resuming codespace lnl-real-jj5q65pj6494hqx55 (Shutdown)
+codespace lnl-real-jj5q65pj6494hqx55 available after 17 s; forwarding ports
+Real localnet up at ws://127.0.0.1:9944 (codespace lnl-real-jj5q65pj6494hqx55, 
+basicLinux32gb; resumed; RPC answered after 75 s). Laptop side: one port 
+forwarder (`gh`), 64.9 MB.
+Note: the Real chain starts from block 0 every time the codespace starts, so 
+subnets and registrations from earlier sessions are gone (the official image; 
+by design).
+Use it with: LNL_MODE=real and localnet_lite.connect(). The codespace stops 
+itself after 30m idle. Stop it now with: lnl down --real
+root (//Alice): AdminFreezeWindow 10 -> 0
+
+==============================================================================
+  4. THE REFERENCE SUBNET: OWNER, MINER, VALIDATOR
+==============================================================================
+
+  Owner creates and activates the subnet:
+subnet 2 created and activated; export LNL_NETUID=2
+
+  Miner registers and serves (in the background):
+  miner uid 1 serving http://127.0.0.2:8091/sort
+
+  Validator queries the miner, scores it and sets weights:
+validator uid 0
+{'scores': {1: 0.9985730000189506}, 'set_weights': True}
+
+==============================================================================
+  5. LNL PARITY: THE SAME SCENARIO ON LITE AND ON THIS CODESPACE
+==============================================================================
+
+running basic on Lite ...
+running basic on Real (ws://127.0.0.1:9944) ...
+lnl parity: scenario 'basic'
+  Lite: ws://lite.localnet-lite.invalid (lnl-state 127.0.0.1:54605)
+  Real: ws://127.0.0.1:9944
+
+Expected differences, by cause (details below)
+  - 1 field: depends on block timing: stake accumulates every epoch since start_call, and the number of epochs depends on how many blocks each run took
+
+Steps (one chain call each)
+  1. register_subnet as owner     expect ok                           lite ok                           real ok                           match
+  2. register as miner            expect ok                           lite ok                           real ok                           match
+  3. start_call as owner          expect ok                           lite ok                           real ok                           match
+  4. set_hyperparameter as owner  expect ok                           lite ok                           real ok                           match
+  5. serve_axon as miner          expect ok                           lite ok                           real ok                           match
+  6. set_weights as owner         expect ok                           lite ok                           real ok                           match
+  7. wait_blocks                  expect ok                           lite ok                           real ok                           match
+  8. wait_epochs                  expect ok                           lite ok                           real ok                           match
+
+Differences (0)
+  none
+
+Expected differences (1)
+  depends on block timing: stake accumulates every epoch since start_call, and the number of epochs depends on how many blocks each run took:
+    owner.alpha_stake_rao: lite 103239917396 | real 81979949473
+
+Matching chain state (33)
+  subnet: number of neurons: 2
+  subnet: tempo: 10
+  subnet: commit-reveal weights enabled: False
+  subnet: BondsMovingAverage: 900000
+  subnet: BondsPenalty: 65535
+  subnet: Kappa: 32767
+  subnet: LiquidAlphaOn: False
+  subnet: Yuma3On: True
+  miner.uid: 1
+  miner.hotkey: 5CS3j9wEaMEt5tpEkF17ZVY8DCkLjrmkj3LxGnKzodS4ccoM
+  miner.axon: 127.0.0.2:8091
+  miner.validator_permit: True
+  miner.consensus: 1.0000
+  miner.incentive: 1.0000
+  miner.dividends: 0.0000
+  miner.rank: 0.0000
+  miner.trust: 0.0000
+  miner.emission_rao: 4100022880
+  miner.active: True
+  miner.alpha_stake_rao: 8200045760
+  owner.uid: 0
+  owner.hotkey: 5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR
+  owner.axon: -
+  owner.validator_permit: True
+  owner.consensus: 0.0000
+  owner.incentive: 0.0000
+  owner.dividends: 1.0000
+  owner.rank: 0.0000
+  owner.trust: 0.0000
+  owner.emission_rao: 4100022880
+  owner.active: True
+  weights of owner (u16): miner=65535
+  bonds of owner (u16): miner=12451
+
+Notes
+  - Real-only setup (not compared): owner (charlie) already holds 999,000 TAO; miner (bob) already holds 999,999 TAO
+  - netuid: Lite 2, Real 3 (the next free netuid depends on the chain's history; not a difference)
+  - chain state read at block: Lite 122, Real 550
+
+Result: 41 matching, 0 differing, 1 expected differences -> PARITY
+
+==============================================================================
+  6. LNL DOWN: STOP EVERYTHING
+==============================================================================
+
+stopped codespace lnl-real-jj5q65pj6494hqx55 (its disk is kept; `--delete` 
+removes it).
+
+  Done. Nothing left running.
+
+######## RUN 3 ########
+
+
+==============================================================================
+  1. RESET TO A CLEAN STATE
+==============================================================================
+
+  No chain running, no demo state. Mode: real
+
+==============================================================================
+  2. LNL DOCTOR: CAN THIS LAPTOP RUN IT?
+==============================================================================
+
+                                  lnl doctor                                   
+┌───────────────┬─────────────────────────────────────────────────────────────┐
+│ Check         │ Result                                                      │
+├───────────────┼─────────────────────────────────────────────────────────────┤
+│ OS            │ Windows 11                                                  │
+│ Python        │ 3.13.18                                                     │
+│ RAM total     │ 7.9 GB                                                      │
+│ RAM available │ 1.4 GB                                                      │
+│ Port 9944     │ free                                                        │
+│ Port 9945     │ free                                                        │
+│ Docker        │ found: C:\Program                                           │
+│               │ Files\Docker\Docker\resources\bin\docker.EXE                │
+└───────────────┴─────────────────────────────────────────────────────────────┘
+Recommendation: Lite mode. 1.4 GB of 7.9 GB RAM is free, enough for Lite mode 
+(measured ~168 MB for chain + miner + validator).
+
+==============================================================================
+  3. LNL UP --REAL: THE OFFICIAL LOCALNET IN A GITHUB CODESPACE
+==============================================================================
+
+resuming codespace lnl-real-jj5q65pj6494hqx55 (Shutdown)
+codespace lnl-real-jj5q65pj6494hqx55 available after 20 s; forwarding ports
+Real localnet up at ws://127.0.0.1:9944 (codespace lnl-real-jj5q65pj6494hqx55, 
+basicLinux32gb; resumed; RPC answered after 78 s). Laptop side: one port 
+forwarder (`gh`), 65.0 MB.
+Note: the Real chain starts from block 0 every time the codespace starts, so 
+subnets and registrations from earlier sessions are gone (the official image; 
+by design).
+Use it with: LNL_MODE=real and localnet_lite.connect(). The codespace stops 
+itself after 30m idle. Stop it now with: lnl down --real
+  (waiting 120 s, as if paused at the prompt)
+root (//Alice): AdminFreezeWindow 10 -> 0
+
+==============================================================================
+  4. THE REFERENCE SUBNET: OWNER, MINER, VALIDATOR
+==============================================================================
+
+  Owner creates and activates the subnet:
+subnet 2 created and activated; export LNL_NETUID=2
+
+  Miner registers and serves (in the background):
+  miner uid 1 serving http://127.0.0.2:8091/sort
+
+  Validator queries the miner, scores it and sets weights:
+validator uid 0
+{'scores': {1: 0.995420599996578}, 'set_weights': True}
+
+==============================================================================
+  5. LNL PARITY: THE SAME SCENARIO ON LITE AND ON THIS CODESPACE
+==============================================================================
+
+running basic on Lite ...
+running basic on Real (ws://127.0.0.1:9944) ...
+lnl parity: scenario 'basic'
+  Lite: ws://lite.localnet-lite.invalid (lnl-state 127.0.0.1:54781)
+  Real: ws://127.0.0.1:9944
+
+Expected differences, by cause (details below)
+  - 1 field: depends on block timing: stake accumulates every epoch since start_call, and the number of epochs depends on how many blocks each run took
+
+Steps (one chain call each)
+  1. register_subnet as owner     expect ok                           lite ok                           real ok                           match
+  2. register as miner            expect ok                           lite ok                           real ok                           match
+  3. start_call as owner          expect ok                           lite ok                           real ok                           match
+  4. set_hyperparameter as owner  expect ok                           lite ok                           real ok                           match
+  5. serve_axon as miner          expect ok                           lite ok                           real ok                           match
+  6. set_weights as owner         expect ok                           lite ok                           real ok                           match
+  7. wait_blocks                  expect ok                           lite ok                           real ok                           match
+  8. wait_epochs                  expect ok                           lite ok                           real ok                           match
+
+Differences (0)
+  none
+
+Expected differences (1)
+  depends on block timing: stake accumulates every epoch since start_call, and the number of epochs depends on how many blocks each run took:
+    owner.alpha_stake_rao: lite 103239917396 | real 72699931182
+
+Matching chain state (33)
+  subnet: number of neurons: 2
+  subnet: tempo: 10
+  subnet: commit-reveal weights enabled: False
+  subnet: BondsMovingAverage: 900000
+  subnet: BondsPenalty: 65535
+  subnet: Kappa: 32767
+  subnet: LiquidAlphaOn: False
+  subnet: Yuma3On: True
+  miner.uid: 1
+  miner.hotkey: 5CS3j9wEaMEt5tpEkF17ZVY8DCkLjrmkj3LxGnKzodS4ccoM
+  miner.axon: 127.0.0.2:8091
+  miner.validator_permit: True
+  miner.consensus: 1.0000
+  miner.incentive: 1.0000
+  miner.dividends: 0.0000
+  miner.rank: 0.0000
+  miner.trust: 0.0000
+  miner.emission_rao: 4100022880
+  miner.active: True
+  miner.alpha_stake_rao: 8200045760
+  owner.uid: 0
+  owner.hotkey: 5GnAm62UXQTPnmevdJfS7q7Eh6gRJzjbxoa4y2wLZyoA7HQR
+  owner.axon: -
+  owner.validator_permit: True
+  owner.consensus: 0.0000
+  owner.incentive: 0.0000
+  owner.dividends: 1.0000
+  owner.rank: 0.0000
+  owner.trust: 0.0000
+  owner.emission_rao: 4100022880
+  owner.active: True
+  weights of owner (u16): miner=65535
+  bonds of owner (u16): miner=12451
+
+Notes
+  - Real-only setup (not compared): owner (charlie) already holds 999,000 TAO; miner (bob) already holds 999,999 TAO
+  - netuid: Lite 2, Real 3 (the next free netuid depends on the chain's history; not a difference)
+  - chain state read at block: Lite 122, Real 886
+
+Result: 41 matching, 0 differing, 1 expected differences -> PARITY
+
+==============================================================================
+  6. LNL DOWN: STOP EVERYTHING
+==============================================================================
+
+stopped codespace lnl-real-jj5q65pj6494hqx55 (its disk is kept; `--delete` 
+removes it).
+
+  Done. Nothing left running.

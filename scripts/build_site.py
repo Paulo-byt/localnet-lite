@@ -28,16 +28,55 @@ def transcript_text(t: dict) -> str:
     return "".join(parts).rstrip("\n")
 
 
+def link(url: str, text: str) -> str:
+    return f'<a href="{html.escape(url)}">{html.escape(text)}</a>'
+
+
 def evidence_rows(rows: list[dict]) -> str:
     out = []
     for r in rows:
-        if not r.get("link", "").startswith("https://"):
+        urls = [r.get("link", "")] + [m["link"] for m in r.get("more", [])]
+        if not all(u.startswith("https://") for u in urls):
             raise SystemExit(f"evidence row without a link: {r}")
+        more = "".join(f" ({link(m['link'], m['text'])})" for m in r.get("more", []))
         out.append(
-            f'      <tr><td class="n"><a href="{html.escape(r["link"])}">'
-            f"{html.escape(r['number'])}</a></td><td>{html.escape(r['shows'])}</td></tr>"
+            f'      <tr><td class="n">{link(r["link"], r["number"])}</td>'
+            f"<td>{html.escape(r['shows'])}{more}</td></tr>"
         )
     return "\n".join(out)
+
+
+def caption(t: dict) -> str:
+    """Where the transcript came from, and what a reader needs to read it right."""
+    commit = (
+        f'commit <a href="https://github.com/Paulo-byt/localnet-lite/commit/'
+        f'{html.escape(t["commit"])}"><code>{html.escape(t["commit"][:7])}</code></a>'
+    )
+    if t.get("run_url"):
+        where = (
+            f"recorded by CI on {html.escape(t['os'])} ({commit}, {link(t['run_url'], 'the run')})"
+        )
+    else:
+        where = f"recorded on {html.escape(t['machine'])} ({html.escape(t['os'])}, {commit})"
+    out = [f"A real session {where}. Output is as recorded; only the waiting is sped up."]
+    cmds = [e["cmd"] for e in t["entries"]]
+    if any(c.startswith("lnl scenario run") for c in cmds):
+        out.append(
+            "<code>lnl scenario run</code> runs on its own temporary chain, so its subnet "
+            "never appears in <code>lnl status</code>."
+        )
+    if "lnl status" in cmds:
+        out.append(
+            "The RSS in <code>lnl status</code> is the chain process alone; a chain, a miner "
+            "and a validator together use about 170&nbsp;MB."
+        )
+    doctor = next((e["output"] for e in t["entries"] if e["cmd"] == "lnl doctor"), "")
+    if re.search(r"Docker\s*[│|]\s*found", doctor):
+        out.append(
+            "Docker happens to be installed on this machine: doctor only reports it, and Lite "
+            "never uses it."
+        )
+    return " ".join(out)
 
 
 def build(out: Path) -> Path:
@@ -49,12 +88,7 @@ def build(out: Path) -> Path:
         "<!--TRANSCRIPT-->": transcript_text(t),
         "<!--DATA-->": data,
         "<!--EVIDENCE-->": evidence_rows(ev),
-        "<!--COMMIT-->": html.escape(t["commit"]),
-        "<!--SHORT-->": html.escape(t["commit"][:7]),
-        "<!--RUN_URL-->": html.escape(
-            t.get("run_url") or "https://github.com/Paulo-byt/localnet-lite/actions"
-        ),
-        "<!--OS-->": html.escape(t["os"]),
+        "<!--CAPTION-->": caption(t),
     }
     for key, value in fills.items():
         page = page.replace(key, value)

@@ -19,14 +19,44 @@ def built(tmp_path) -> str:
     return build_site.build(tmp_path / "_site").read_text(encoding="utf-8")
 
 
-def test_transcript_comes_from_a_ci_run() -> None:
-    t = json.loads((ROOT / "site" / "transcript.json").read_text(encoding="utf-8"))
+def load_script(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def transcript() -> dict:
+    return json.loads((ROOT / "site" / "transcript.json").read_text(encoding="utf-8"))
+
+
+def test_transcript_is_a_real_windows_session_with_no_personal_paths() -> None:
+    t = transcript()
     assert re.fullmatch(r"[0-9a-f]{40}", t["commit"])
-    assert re.fullmatch(
-        r"https://github\.com/Paulo-byt/localnet-lite/actions/runs/\d+", t["run_url"]
-    )
-    assert [e["cmd"] for e in t["entries"]][:3] == ["lnl --version", "lnl doctor", "lnl up"]
+    assert t["os"].startswith("Windows") and t["machine"]
+    assert [e["cmd"] for e in t["entries"]] == load_script("capture_transcript").COMMANDS
     assert all(e["exit"] == 0 for e in t["entries"])
+    text = json.dumps(t)
+    assert not re.search(r"(?i)\\\\Users\\\\|/home/|/Users/", text), "personal path"
+    # the order that keeps it readable: status before the scenario's own temporary chain
+    cmds = [e["cmd"] for e in t["entries"]]
+    assert cmds.index("lnl status") < cmds.index("lnl scenario run scenarios/basic.yaml")
+
+
+def test_caption_names_the_machine_and_explains_what_could_confuse(tmp_path) -> None:
+    page = built(tmp_path)
+    t = transcript()
+    assert t["machine"] in page and t["commit"][:7] in page
+    assert "its own temporary chain" in page  # scenario netuid vs lnl status
+    assert "chain process alone" in page and "about 170&nbsp;MB" in page  # RSS labels
+
+
+def test_long_commands_wrap_instead_of_scrolling(tmp_path) -> None:
+    page = built(tmp_path)
+    block = re.search(r'<pre class="code wrap">(.*?)</pre>', page, re.S).group(1)
+    assert "gh attestation verify `" in block
+    assert max(len(line) for line in block.splitlines()) <= 72
+    assert "pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }" in page
 
 
 def test_page_has_no_external_scripts_styles_fonts_or_trackers(tmp_path) -> None:
@@ -43,7 +73,7 @@ def test_page_content(tmp_path) -> None:
     t = json.loads((ROOT / "site" / "transcript.json").read_text(encoding="utf-8"))
     for e in t["entries"]:  # readable without JavaScript
         assert f'<span class="p">$ </span>{e["cmd"]}' in page
-    assert t["commit"][:7] in page and t["run_url"] in page
+    assert t["commit"][:7] in page
     for needed in (
         "git clone https://github.com/Paulo-byt/localnet-lite",
         "uv run lnl up",
@@ -64,7 +94,10 @@ def test_every_evidence_number_links_to_its_proof(tmp_path) -> None:
     assert rows and all(r["link"].startswith("https://github.com/Paulo-byt/") for r in rows)
     page = built(tmp_path)
     for r in rows:
-        assert f'href="{r["link"]}"' in page
+        for url in [r["link"]] + [m["link"] for m in r.get("more", [])]:
+            assert f'href="{url}"' in page
+    for needed in ("real-mode.yml", "#1-the-problem", "#d9-measured-lite-ram"):
+        assert needed in page, needed  # the lede's claims link to their proof
 
 
 def test_wheel_sha_matches_the_quickstart() -> None:

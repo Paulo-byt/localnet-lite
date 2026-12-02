@@ -6,23 +6,34 @@
   },
   {
     "number": "4,100,022,880 rao",
-    "shows": "Per-epoch emission Lite computes for the owner and the miner in basic.yaml, equal to the official localnet's to the rao (live codespace report; also checked on every push). Yuma is ported from the runtime's source.",
-    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt#L45"
+    "shows": "Per-epoch emission Lite computes for the owner and the miner in basic.yaml, equal to the official localnet's to the rao (live codespace report; also checked on every push). Yuma consensus and the coinbase are ported from the runtime's source",
+    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt#L45",
+    "more": [
+      {"text": "D12", "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d12-yuma-consensus-and-the-coinbase-ported-from-the-runtime-2026-12-01"}
+    ]
   },
   {
-    "number": "0/20 → 1/1",
-    "shows": "Neuron registration through the codespace link: 0 of 20 before the fix, first try after. The root cause was found with a delay proxy in CI, and a permanent CI test checks it at 300 ms RTT.",
-    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/registration_investigation.md"
+    "number": "15 / 15",
+    "shows": "Miner registrations that landed through a 300 ms round-trip link in the permanent CI test, every completed run from the fix (30 Nov) to 2 Dec, all on the first attempt. Before the fix, 0 of 20 landed through the codespace link",
+    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/remote_link_ci_history.md",
+    "more": [
+      {"text": "root cause", "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/registration_investigation.md"}
+    ]
   },
   {
     "number": "~80 s / 130 s",
-    "shows": "Real mode: the official node answers on the laptop about 80 s after resuming the codespace, 130 s after creating it. The gh forwarder uses about 40 MB.",
+    "shows": "Real mode: the official node answers on the laptop about 80 s after resuming the codespace, 130 s after creating it. On the laptop, the gh port forwarder uses about 40 MB.",
     "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/real_mode_live_2026-12-01.md"
   },
   {
     "number": "~170 MB",
-    "shows": "Chain + miner + validator together on Lite, measured on a 7.9 GB Windows laptop and on CI runners.",
+    "shows": "Chain + miner + validator together on Lite (the three processes' peaks added up), measured on the 7.9 GB Windows laptop and on CI runners. The chain process alone peaks at about 30 to 45 MB.",
     "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d9-measured-lite-ram-doctors-threshold-2026-11-29-supersedes-d4s-20-gb"
+  },
+  {
+    "number": "5 / 5 on Windows",
+    "shows": "Every scenario (basic, many_miners, no_permit_validator, staking) and a freshly scaffolded subnet's scenario run end to end on Lite on a Windows CI runner, with the real SDK.",
+    "link": "https://github.com/Paulo-byt/localnet-lite/actions/runs/46870637390/job/143423563684"
   },
   {
     "number": "3 OSes",

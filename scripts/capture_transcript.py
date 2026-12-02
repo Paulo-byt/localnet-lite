@@ -1,18 +1,27 @@
-"""Record a real terminal transcript for the landing page (run in CI, never invented).
+"""Record a real terminal transcript for the landing page (never invented).
 
-    python scripts/capture_transcript.py site/transcript.json
+    python scripts/capture_transcript.py site/transcript.json --machine "a 7.9 GB Windows 11 laptop"
 
 Runs a short Localnet Lite session and stores every command with its exact output and
-duration, plus the commit, the CI run that produced it, and the OS. The page replays this
-file as is. Output is plain text (no colours) at 88 columns.
+duration, plus the commit, the machine, the OS, and the CI run if there is one. The page
+replays this file as is. Output is plain text (no colours) at 88 columns.
+
+`lnl status` comes before `lnl scenario run`: a scenario runs on its own temporary chain,
+so the chain `lnl status` shows never has the scenario's subnet.
+
+Refuses to write a transcript containing the home directory or the user name, and refuses
+to record from a commit with uncommitted changes (the page links the commit).
 """
 
 from __future__ import annotations
 
+import argparse
 import datetime as dt
+import getpass
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import time
@@ -22,15 +31,42 @@ COMMANDS = [
     "lnl --version",
     "lnl doctor",
     "lnl up",
-    "lnl scenario run scenarios/basic.yaml",
     "lnl status",
+    "lnl scenario run scenarios/basic.yaml",
     "lnl down",
 ]
 
 
+def os_label() -> str:
+    if platform.system() == "Windows":
+        build = int(platform.version().split(".")[-1] or 0)
+        return f"Windows {'11' if build >= 22000 else platform.release()}"
+    return f"{platform.system()} {platform.release()}"
+
+
+def personal(text: str) -> list[str]:
+    """Personal strings found in `text`: the home directory or the user name."""
+    home, user = str(Path.home()), getpass.getuser()
+    found = [s for s in {home, home.replace("\\", "/")} if s.lower() in text.lower()]
+    if user and len(user) > 2 and re.search(rf"\b{re.escape(user)}\b", text):
+        found.append(f"user name {user!r}")
+    return found
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True).stdout.strip()
+
+
 def main() -> int:
-    out = Path(sys.argv[1])
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--machine", required=True, help='e.g. "a 7.9 GB Windows 11 laptop"')
+    a = ap.parse_args()
+    if git("status", "--porcelain", "--untracked-files=no"):
+        print("commit or stash your changes first: the page links the commit", file=sys.stderr)
+        return 1
     env = {**os.environ, "COLUMNS": "88", "NO_COLOR": "1", "TERM": "dumb"}
+    env.pop("LNL_HOME", None)  # the default state dir: `lnl up` then prints no path
     entries = []
     for cmd in COMMANDS:
         t0 = time.monotonic()
@@ -39,7 +75,7 @@ def main() -> int:
             capture_output=True,
             encoding="utf-8",
             errors="replace",
-            env=env,
+            env={**env, "PYTHONIOENCODING": "utf-8"},
             timeout=600,
         )
         entries.append(
@@ -52,22 +88,26 @@ def main() -> int:
         )
         if p.returncode != 0:
             print(f"{cmd} exited {p.returncode}:\n{p.stdout}{p.stderr}", file=sys.stderr)
+            subprocess.run(["uv", "run", "--no-sync", "lnl", "down"], capture_output=True)
             return 1
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
     repo, run_id = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_RUN_ID")
     record = {
-        "commit": os.environ.get("GITHUB_SHA")
-        or subprocess.run(
-            ["git", "rev-parse", "HEAD"], capture_output=True, text=True
-        ).stdout.strip(),
+        "commit": os.environ.get("GITHUB_SHA") or git("rev-parse", "HEAD"),
         "run_url": f"{server}/{repo}/actions/runs/{run_id}" if repo and run_id else None,
-        "os": f"{platform.system()} {platform.release()}",
+        "machine": a.machine,
+        "os": os_label(),
         "captured_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "entries": entries,
     }
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(record, indent=2), encoding="utf-8")
-    print(f"wrote {out}: {len(entries)} commands")
+    text = json.dumps(record, indent=2, ensure_ascii=False)
+    leaks = personal(text)
+    if leaks:
+        print(f"not written: the transcript contains {leaks}", file=sys.stderr)
+        return 1
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    a.out.write_text(text + "\n", encoding="utf-8")
+    print(f"wrote {a.out}: {len(entries)} commands on {record['os']}")
     return 0
 
 

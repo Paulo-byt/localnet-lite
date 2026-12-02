@@ -1,8 +1,10 @@
 name: Landing page
 
 # Part D: build the landing page (site/) and deploy it to GitHub Pages.
-# The transcript is recorded in this run (scripts/capture_transcript.py), so the page shows
-# real output from the commit it is built from. Deploying needs GitHub Pages switched on
+# The terminal transcript is the committed site/transcript.json: a real session recorded on
+# the 7.9 GB Windows test laptop with scripts/capture_transcript.py (the page names the machine
+# and links the commit it was recorded at). It isn't re-recorded here, because a Linux runner
+# with 16 GB and Docker isn't the machine the page is about. Deploying needs GitHub Pages switched on
 # (Settings > Pages > Source: GitHub Actions); until then the deploy job is skipped, and this
 # workflow never changes repository settings itself.
 
@@ -30,20 +32,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: true
-      - run: uv sync --locked --extra sdk --no-build-package bittensor-core
-      - name: Record a real transcript from this commit
-        run: uv run --no-sync python scripts/capture_transcript.py site/transcript.json
-      - name: Build and check the page
-        run: uv run --no-sync python scripts/build_site.py _site
+      - name: Build and check the page (standard library only)
+        run: uv run --no-project --python 3.13 python scripts/build_site.py _site
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: transcript
-          path: site/transcript.json
       - name: Is GitHub Pages enabled? (read-only check)
         id: enabled
         env:

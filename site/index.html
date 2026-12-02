@@ -38,6 +38,7 @@
                       padding: 0; cursor: pointer; text-decoration: underline; }
   pre.code { background: var(--panel); border: 1px solid var(--line); border-radius: .4rem;
              padding: .75rem 1rem; overflow-x: auto; font: 14px/1.5 ui-monospace, Consolas, monospace; }
+  pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
   code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; }
   table { border-collapse: collapse; width: 100%; font-size: .95rem; }
   th, td { text-align: left; vertical-align: top; padding: .55rem .5rem; border-bottom: 1px solid var(--line); }
@@ -54,10 +55,14 @@
   <header>
     <p><strong>Localnet Lite</strong></p>
     <h1>Test Bittensor subnets on an ordinary laptop.</h1>
-    <p class="lede">Testing a subnet needs a local chain, and the official one needs Docker or a
-      Rust build that 8 GB laptops (and Windows) struggle with. Localnet Lite runs a chain,
-      a miner and a validator in about 170&nbsp;MB, with no Docker and no Rust. CI checks it
-      against the official localnet on every push.</p>
+    <p class="lede">Testing a subnet needs a local chain. The official one is a Docker image or a
+      Rust source build, and on our 7.9&nbsp;GB Windows test laptop, with a browser and an editor
+      open, only <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/PROPOSAL.md#1-the-problem">0.9 to 1.7&nbsp;GB
+      was free</a>. Localnet Lite runs a chain, a miner and a validator together in
+      <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d9-measured-lite-ram-doctors-threshold-2026-11-29-supersedes-d4s-20-gb">about
+      170&nbsp;MB</a>, with no Docker and no Rust.
+      <a href="https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml">CI checks
+      it against the official localnet on every push</a>.</p>
     <ul class="links">
       <li><a href="https://github.com/Paulo-byt/localnet-lite">GitHub</a></li>
       <li><a href="https://codespaces.new/Paulo-byt/localnet-lite">Open in GitHub Codespaces</a></li>
@@ -68,11 +73,8 @@
 
   <figure>
     <pre class="term" id="term-anim" aria-hidden="true" hidden></pre>
-    <pre class="term" id="term-static" tabindex="0" aria-label="Terminal transcript recorded in CI"><!--TRANSCRIPT--></pre>
-    <figcaption>A real session recorded by CI (<!--OS-->, commit
-      <a href="https://github.com/Paulo-byt/localnet-lite/commit/<!--COMMIT-->"><code><!--SHORT--></code></a>,
-      <a href="<!--RUN_URL-->">the run</a>). Output is replayed as recorded; only the
-      waiting is sped up. <button type="button" id="replay" hidden>Replay</button></figcaption>
+    <pre class="term" id="term-static" tabindex="0" aria-label="Terminal transcript of a real session"><!--TRANSCRIPT--></pre>
+    <figcaption><!--CAPTION--> <button type="button" id="replay" hidden>Replay</button></figcaption>
   </figure>
 
   <h2>Install</h2>
@@ -89,10 +91,15 @@ uv run lnl up</pre>
   <p>Upstream ships no Windows wheel for the SDK's native part. This project builds one in CI
     from the official PyPI sdist and publishes it with checksums and a build-provenance
     attestation.</p>
-  <pre class="code">bittensor_core-0.1.14-cp310-abi3-win_amd64.whl
+  <pre class="code wrap">bittensor_core-0.1.14-cp310-abi3-win_amd64.whl
 SHA256 33af82f5ef739b00d0e7e8bfb81a459ea18802247722f3ad8bf4d4add68690d9
 
-gh attestation verify bittensor_core-0.1.14-cp310-abi3-win_amd64.whl --repo Paulo-byt/localnet-lite --signer-workflow Paulo-byt/localnet-lite/.github/workflows/windows-wheel.yml</pre>
+gh attestation verify `
+  bittensor_core-0.1.14-cp310-abi3-win_amd64.whl `
+  --repo Paulo-byt/localnet-lite `
+  --signer-workflow `
+  Paulo-byt/localnet-lite/.github/workflows/windows-wheel.yml</pre>
+  <p>(PowerShell: each line ending in a backtick continues on the next.)</p>
   <p><a href="https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5">Download the wheel and SHA256SUMS</a></p>
 
   <h2>Evidence</h2>

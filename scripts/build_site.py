@@ -57,7 +57,8 @@ def caption(t: dict) -> str:
             f"recorded by CI on {html.escape(t['os'])} ({commit}, {link(t['run_url'], 'the run')})"
         )
     else:
-        where = f"recorded on {html.escape(t['machine'])} ({html.escape(t['os'])}, {commit})"
+        os_ = "" if t["os"] in t["machine"] else f" ({html.escape(t['os'])})"
+        where = f"recorded on {html.escape(t['machine'])}{os_}, at {commit}"
     out = [f"A real session {where}. Output is as recorded; only the waiting is sped up."]
     cmds = [e["cmd"] for e in t["entries"]]
     if any(c.startswith("lnl scenario run") for c in cmds):

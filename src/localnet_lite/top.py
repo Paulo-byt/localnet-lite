@@ -8,6 +8,8 @@ turns successive snapshots into blocks per second. `render()` only lays the data
 from __future__ import annotations
 
 import time
+import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -116,10 +118,23 @@ def weight_pct(row: list[tuple[int, int]]) -> list[tuple[int, float]]:
     return sorted(((d, 100 * w / total) for d, w in row), key=lambda x: (-x[1], x[0]))
 
 
+def symbol_label(symbol: str, encoding: str | None = "utf-8") -> str:
+    """Greek alpha -> '(<alpha>)'; '(alpha)' when the terminal's encoding can't show it."""
+    try:
+        symbol.encode(encoding or "utf-8")
+    except (UnicodeEncodeError, LookupError):
+        names = [unicodedata.name(c, "?").split()[-1].lower() for c in symbol]
+        return f"({' '.join(names) or '?'})"
+    return f"({symbol})"
+
+
 # --- rendering (thin) ---------------------------------------------------------------------
 
+TITLE_STYLE = "bold not italic"  # Rich's default title is italic: alpha read as a, beta as 8
 
-def render(snap: Snapshot | None):
+
+def render(snap: Snapshot | None, *, encoding: str | None = "utf-8", live: bool = True):
+    """One frame. `live=False` drops the Ctrl+C hint (the frame printed after exit)."""
     from rich.console import Group
     from rich.panel import Panel
     from rich.table import Table
@@ -130,16 +145,17 @@ def render(snap: Snapshot | None):
     bps = "…" if snap.blocks_per_second is None else f"{snap.blocks_per_second:.1f}"
     header = Text(
         f"block {snap.head}   {bps} blocks/s   ({snap.block_time} s blocks)   "
-        f"lnl-state at {snap.address}   Ctrl+C to quit"
+        f"lnl-state at {snap.address}" + ("   Ctrl+C to quit" if live else "")
     )
     parts = [header]
     for sn in snap.subnets:
         if sn.netuid == 0:
             continue  # root: no neurons in Lite
         t = Table(
-            title=f"subnet {sn.netuid} {sn.symbol}  "
+            title=f"subnet {sn.netuid} {symbol_label(sn.symbol, encoding)}  "
             f"{'emitting' if sn.started else 'not started (no start_call yet)'}",
             title_justify="left",
+            title_style=TITLE_STYLE,
             expand=False,
         )
         for col in ("uid", "hotkey", "ip:port", "permit", "latest weights"):
@@ -155,7 +171,7 @@ def render(snap: Snapshot | None):
                 w or "-",
             )
         parts.append(t)
-    mem = Table(title="RAM", title_justify="left")
+    mem = Table(title="RAM", title_justify="left", title_style=TITLE_STYLE)
     mem.add_column("process")
     mem.add_column("pid", justify="right")
     mem.add_column("RSS MB", justify="right")
@@ -164,3 +180,49 @@ def render(snap: Snapshot | None):
     mem.add_row("total", "", f"{snap.total_rss_mb:.1f}", style="bold")
     parts.append(mem)
     return Group(*parts)
+
+
+def run_live(
+    console,
+    read: Callable[[], Snapshot | None],
+    *,
+    interval: float = 1.0,
+    duration: float | None = None,
+    poll: float = 0.1,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Snapshot | None:
+    """Redraw on the terminal's alternate screen until `duration`, Ctrl+C, or the chain stops.
+
+    Each frame is drawn from the top-left corner and fills the whole screen, so a resize
+    can't leave old lines behind (D15). The size is checked every `poll` seconds and a
+    change redraws at once; the chain is read every `interval`. Leaving the alternate screen
+    restores the shell's scrollback untouched; the caller prints the returned last snapshot.
+    """
+    from rich.live import Live
+
+    view = TopView()
+    first = read()
+    snap = view.update(first) if first else None
+
+    def frame():
+        return render(snap, encoding=console.encoding)
+
+    stop_at = None if duration is None else clock() + duration
+    # auto_refresh off: we redraw on our own schedule, so no Rich thread outlives us
+    with Live(frame(), console=console, auto_refresh=False, screen=True) as live:
+        try:
+            size, next_read = console.size, clock() + interval
+            while snap is not None and (stop_at is None or clock() < stop_at):
+                sleep(poll)
+                if clock() >= next_read:
+                    got = read()
+                    snap = view.update(got) if got else None
+                    next_read = clock() + interval
+                elif console.size == size:
+                    continue
+                size = console.size
+                live.update(frame(), refresh=True)
+        except KeyboardInterrupt:
+            pass
+    return snap

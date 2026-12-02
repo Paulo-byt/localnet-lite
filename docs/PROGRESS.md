@@ -254,3 +254,17 @@ Don't edit it.
   architecture diagram had 12 s blocks and "simplified Yuma"; the walkthrough said "under
   170 MB"; the site's emission number now links to the report line that shows it.
 - Live codespace use this phase: 3 sessions, about 17 minutes running. lnl-real is Shutdown.
+
+### Fix: `lnl top` in Windows Terminal (2 Dec, after the owner's manual check)
+
+- **Resize garbled the screen:** old frames were left behind and lines ran together. The
+  normal-screen redraw moves the cursor up by the last frame's row count, and a resize
+  changes that count when the terminal re-wraps the old frame. `lnl top` now draws on the
+  alternate screen: each frame fills the window from the top-left corner, and a size
+  change redraws at once. On exit (Ctrl+C or `--duration`), the last frame is printed once,
+  then `lnl top stopped.` (D15).
+- **Symbols read as typos:** subnet titles were italic, so α looked like "a" and β like "8".
+  They are now upright, with the symbol in parentheses: `subnet 1 (α)`. A terminal that
+  can't show Greek gets `subnet 1 (alpha)`.
+- Tests: `tests/test_top_display.py` renders frames at 40×30, 80×24 and 200×50 and through
+  resizes in both directions, and covers symbols, the code-page fallback and Ctrl+C.

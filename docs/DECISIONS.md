@@ -513,3 +513,44 @@ That's not fixed-point rounding, so it gets no tolerance. It stays a reported di
 **Documented gaps in CI.** A scenario may set `parity_known_gap: "<why>"`. CI still runs its
 Real parity and publishes the report with a warning, but doesn't fail on it. `lnl parity`
 still exits 1 and prints the gap under the report. Only `staking.yaml` uses it.
+
+---
+
+## D15. `lnl top` draws on the terminal's alternate screen (2026-12-02)
+
+**Problem.** In Windows Terminal, resizing the window while `lnl top` ran left old frames
+behind and ran lines together (a header repeated three times down the screen). The view
+used Rich `Live` in the normal screen, which redraws by moving the cursor up as many rows as
+the last frame had and overwriting them. A resize breaks that count: the terminal re-wraps
+the old frame to the new width, so it takes more (or fewer) rows than Rich thinks, and rows
+of a frame taller than the window are already in scrollback, where the cursor can't reach.
+
+**Options.**
+1. Keep the normal screen and clear it before each frame: flickers, and fills the
+   scrollback with a copy of every frame.
+2. Keep the normal screen and catch resizes: there is no resize signal on Windows, and the
+   re-wrapped rows still can't be counted reliably.
+3. **The alternate screen** (`Live(screen=True)`), as `top`, `htop` and `less` do. Each frame
+   is drawn from the top-left corner and padded to exactly the window's width and height,
+   so it overwrites everything the last frame drew, at any size.
+
+**Decision.** Option 3. Also:
+- the window size is checked every 0.1 s, and a change redraws at once (the chain is still
+  read every `--interval`);
+- on exit (Ctrl+C, `--duration`, or the chain stopping), the terminal returns to the normal
+  screen with its scrollback as it was, and `lnl top` prints the last frame once (without
+  the Ctrl+C hint), then `lnl top stopped.`;
+- when output goes to a file or pipe, nothing is drawn live and only that final frame is
+  printed. A legacy console without VT support has no alternate screen; there Rich falls
+  back to the old in-place redraw and erases it on exit. Windows 10 and 11 consoles,
+  Windows Terminal, macOS and Linux terminals all support the alternate screen.
+
+Subnet symbols in the same view were in Rich's italic table title, so α read as "a" and β as
+"8". Titles are now bold and upright, with the symbol in parentheses: `subnet 1 (α)`. If
+the terminal's encoding can't show it, the symbol's Unicode name is shown instead:
+`subnet 1 (alpha)`.
+
+Tests (`tests/test_top_display.py`) drive the live loop on a fake clock and a forced
+terminal at 40×30, 80×24 and 200×50, and through resizes in both directions. They check
+that every frame starts at the top-left corner, fills exactly the window's rows and
+columns, and has one header, and that each resize redraws at once at the new size.

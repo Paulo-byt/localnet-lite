@@ -366,8 +366,6 @@ def top(
     """Live view: blocks, subnets and neurons, latest weights, RAM per process. Ctrl+C quits."""
     import time
 
-    from rich.live import Live
-
     from localnet_lite import top as top_mod
 
     d, view, console = _state_dir(), top_mod.TopView(), Console()
@@ -378,27 +376,19 @@ def top(
     view.update(first)
     if once:  # two readings so blocks/s is known
         time.sleep(min(interval, 1.0))
-        console.print(top_mod.render(view.update(top_mod.snapshot(d) or first)))
+        snap = view.update(top_mod.snapshot(d) or first)
+        console.print(top_mod.render(snap, encoding=console.encoding, live=False))
         return
-    try:
-        # auto_refresh off: we redraw on our own schedule, so no Rich thread outlives us
-        with Live(
-            top_mod.render(first),
-            console=console,
-            auto_refresh=False,
-            screen=False,
-            transient=False,
-        ) as live:
-            stop_at = None if duration is None else time.monotonic() + duration
-            while stop_at is None or time.monotonic() < stop_at:
-                time.sleep(interval)
-                snap = top_mod.snapshot(d)
-                live.update(top_mod.render(view.update(snap) if snap else None), refresh=True)
-                if snap is None:
-                    break
-    except KeyboardInterrupt:
-        pass
-    console.print("\nlnl top stopped.")
+    import contextlib
+
+    last = first
+    with contextlib.suppress(KeyboardInterrupt):
+        # the live view uses the alternate screen (D15); the last frame is printed after it
+        last = top_mod.run_live(
+            console, lambda: top_mod.snapshot(d), interval=interval, duration=duration
+        )
+    console.print(top_mod.render(last, encoding=console.encoding, live=False))
+    console.print("lnl top stopped.")
 
 
 @app.command()

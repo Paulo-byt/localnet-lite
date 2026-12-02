@@ -74,8 +74,9 @@ and `Dev accounts funded: //Alice, //Bob, //Charlie, //Dave, //Eve, //Ferdie`. T
 uv run lnl top
 ```
 
-**You should see:** a view refreshing every second: `block <n>   ~4 blocks/s   (0.25 s blocks)`,
-subnet 1 (α, "not started") with one neuron (Alice, owner), and a RAM table with just
+**You should see:** a full-window view (the terminal's alternate screen) refreshing every
+second: `block <n>   ~4 blocks/s   (0.25 s blocks)`, then
+`subnet 1 (α)  not started (no start_call yet)` with one neuron (Alice, owner), and a RAM table with just
 `lnl-state` (~27 MB). Leave it running.
 
 ## 4. T2: the subnet owner creates and activates a subnet
@@ -121,7 +122,8 @@ processes, in about 170 MB (measured: 168–169 MB, DECISIONS D9), with no Docke
 
 ## 7. Stop everything
 
-1. **T5:** `Ctrl+C`. You see `lnl top stopped.`
+1. **T5:** `Ctrl+C`. The window returns to your shell, the last frame is printed once, then
+   `lnl top stopped.`
 2. **T4:** `Ctrl+C`. You see `validator stopped.`
 3. **T3:** `Ctrl+C`. You see `miner stopped.`
 4. **T1:**

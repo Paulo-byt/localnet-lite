@@ -64,6 +64,13 @@ the same order as the official localnet.
 | `real_setup only runs with LNL_MODE=real (it uses //Alice, a public dev key)` | `python -m localnet_lite.real_setup` was run in Lite mode or with no mode set. | Lite needs no setup. On Real: `LNL_MODE=real uv run python -m localnet_lite.real_setup`. |
 | `root (//Alice): AdminFreezeWindow N -> 0 FAILED: ...` | The sudo call to open the owner window failed. | Run `lnl up --real` again (it waits until the node answers) and check that it is the official localnet (//Alice is its sudo key). |
 | `setup: funding ROLE failed: ...` (parity on Real) | //Alice couldn't top a role up. | Check //Alice's balance on the node; restart the codespace for a fresh chain. |
+| `Real mode: no answer on ws://127.0.0.1:PORT (the port forwarder is not responding); restarting it`, then `Real mode: the link answers again after N s` | Informational. The `gh` port forwarder stopped answering (or exited) since `lnl up --real`, and `connect()` replaced it ([investigation](evidence/real_forwarder_investigation.md)). | Nothing: the command carries on. |
+| `Lost the link to the codespace: nothing answered on ws://127.0.0.1:PORT for 120 s, even after restarting the port forwarder. Run: lnl up --real` | A new forwarder didn't help, so the codespace itself is probably stopped (it stops after 30 min idle) or unreachable. | `lnl up --real` (it resumes the codespace). |
+| `Lost the link to the codespace (...). Run: lnl up --real` | The link dropped while a command was using it. | `lnl up --real`, then run the command again. |
+| `another process is restarting the Real-mode port forwarder and hasn't finished. Run: lnl up --real` | Two processes noticed a dead link at once; the other one took more than 150 s. | `lnl up --real`. |
+| `Lost the connection to the Lite chain (...). Run: lnl up` | The Lite chain stopped while a command was using it. | `lnl up`, then run the command again. |
+| `Full details: <state dir>/lnl-error.log` | Printed under a one-line failure; the full traceback is in that file. | Open it if the one line isn't enough, or attach it to a bug report. |
+| `Step N (TITLE) failed: ...` and `Logs kept in .lnl-demo-failed-TIME` (scripts/demo.ps1) | A demo step failed. The demo still stopped everything and kept that run's state and logs. | Read the message above it; the logs are in the folder named. |
 
 ## Scenarios, parity and `lnl new subnet`
 

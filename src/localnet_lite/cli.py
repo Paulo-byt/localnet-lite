@@ -10,7 +10,22 @@ from rich.table import Table
 
 from localnet_lite import __version__
 
-app = typer.Typer(
+
+class _Lnl(typer.Typer):
+    """`lnl` as installed: an unexpected failure prints one plain line and the path of the
+    log holding the traceback (errors.report), never a raw traceback."""
+
+    def __call__(self, *args, **kwargs):
+        try:
+            return super().__call__(*args, **kwargs)
+        except Exception as e:
+            from localnet_lite.errors import report
+
+            report(e)
+            raise SystemExit(1) from None
+
+
+app = _Lnl(
     name="lnl",
     help="Localnet Lite: test Bittensor subnets on a laptop.",
     no_args_is_help=True,
@@ -107,7 +122,7 @@ def _up_real(port: int) -> None:
     console.print(
         f"[green]Real localnet up[/] at {run.endpoint} (codespace {run.codespace}, "
         f"{run.machine}; {'created' if run.created else 'resumed'}; RPC answered after "
-        f"{run.seconds_to_rpc:.0f} s). Laptop side: one `gh` port forwarder, "
+        f"{run.seconds_to_rpc:.0f} s). Laptop side: one port forwarder (`gh`), "
         f"{rss if rss is not None else '?'} MB."
     )
     console.print(
@@ -335,6 +350,10 @@ def parity(
 
     console = Console()
     endpoint = real_endpoint or default_endpoint()
+    if not real_endpoint:  # the `lnl up --real` forward: restart it if it stopped answering
+        from localnet_lite._connect import check_real_link
+
+        check_real_link()
     if not real.rpc_ready(endpoint):
         console.print(
             f"[red]No Real-mode node answers at {endpoint}.[/] Start one with `lnl up --real`, "
@@ -343,8 +362,10 @@ def parity(
         raise typer.Exit(2)
     console.print(f"running {sc.name} on Lite ...")
     lite_res = parity_mod.run_lite(sc, block_time=block_time)
+    if not real_endpoint:  # the Lite run took a while: check the link again
+        check_real_link()
     console.print(f"running {sc.name} on Real ({endpoint}) ...")
-    real_res = parity_mod.run_real(sc, endpoint)
+    real_res = parity_mod.run_real(sc, endpoint, managed_link=not real_endpoint)
     rep = parity_mod.compare(lite_res, real_res)
     print(parity_mod.render(rep))
     if sc.parity_known_gap and not rep.ok:

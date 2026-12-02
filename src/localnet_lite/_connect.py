@@ -57,6 +57,19 @@ def real_endpoint() -> str:
         return REAL_DEFAULT_ENDPOINT
 
 
+def check_real_link() -> None:
+    """Before a Real-mode client is handed out: if `lnl up --real` forwarded the endpoint,
+    check it answers, and restart a dead or stalled forwarder (real.ensure_link). Endpoints
+    set with LNL_REAL_ENDPOINT, or a node on this machine, aren't ours to manage."""
+    if os.environ.get("LNL_REAL_ENDPOINT"):
+        return
+    import sys
+
+    from . import real
+
+    real.ensure_link(state_dir(), say=lambda m: print(m, file=sys.stderr, flush=True))
+
+
 def _mode() -> str:
     mode = os.environ.get("LNL_MODE", "").strip().lower()
     if mode and mode not in MODES:
@@ -82,17 +95,61 @@ def _keep_sdk_cache_local() -> None:
 
 def _kwargs(mode: str, network: str | None, kw: dict[str, Any]) -> tuple[tuple, dict]:
     if mode == "lite":
-        from .errors import install_unsupported_hook
+        from .errors import install_error_hook
         from .lite.client import LiteSubstrate
         from .lite.server import LITE_NETWORK
 
         _keep_sdk_cache_local()
-        install_unsupported_hook()
+        install_error_hook()
         return (LITE_NETWORK,), {**kw, "substrate": LiteSubstrate(*lite_address())}
     if mode == "real":
+        from .errors import install_error_hook
+
         _keep_sdk_cache_local()
+        install_error_hook()
+        check_real_link()
         return (real_endpoint(),), {"fallback_endpoints": [], "archive_endpoints": [], **kw}
     return ((network,) if network is not None else ()), kw
+
+
+CONNECT_ATTEMPTS = 3
+
+
+def real_client_class():
+    """bt.Client whose connect() survives a stall on the codespace link: on a connection
+    failure it closes, checks the link (restarting a dead or stalled forwarder), and tries
+    again, up to CONNECT_ATTEMPTS times. Only public SDK methods (connect, close) are used;
+    the relay behind `gh` stalls now and then for 10-45 s, longer than the SDK's fixed 10 s
+    WebSocket handshake timeout (docs/evidence/real_forwarder_investigation.md)."""
+    import asyncio
+    import contextlib
+    import sys
+
+    import bittensor as bt
+
+    from .errors import is_connection_error
+
+    class RealClient(bt.Client):
+        async def connect(self):
+            for attempt in range(1, CONNECT_ATTEMPTS + 1):
+                try:
+                    return await super().connect()
+                except Exception as e:
+                    if attempt == CONNECT_ATTEMPTS or not is_connection_error(e):
+                        raise
+                    first = str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__
+                    print(
+                        f"Real mode: connecting failed ({first}); checking the link and "
+                        f"retrying ({attempt}/{CONNECT_ATTEMPTS - 1})",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    with contextlib.suppress(Exception):  # already failed; we reconnect next
+                        await self.close()
+                    await asyncio.to_thread(check_real_link)
+            raise AssertionError("unreachable")
+
+    return RealClient
 
 
 def connect(network: str | None = None, **kw: Any):
@@ -101,6 +158,8 @@ def connect(network: str | None = None, **kw: Any):
     import bittensor as bt
 
     args, kwargs = _kwargs(mode, network, kw)
+    if mode == "real":
+        return real_client_class()(*args, **kwargs)
     return bt.Client(*args, **kwargs)
 
 

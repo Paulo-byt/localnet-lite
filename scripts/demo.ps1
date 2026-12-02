@@ -11,14 +11,17 @@
   Real-mode setup, the reference subnet, a live lnl parity run in place of lnl top (which
   shows the Lite chain), then lnl down --real. Needs gh with the codespace scope.
 
-  Pauses for Enter between steps (-NoPause to run straight through). Prints no personal
-  paths: state lives in .\.lnl-demo, which is removed at the end.
+  Pauses for Enter between steps (-NoPause to run straight through; -WaitAfterUp N waits
+  N seconds after `lnl up`, to rehearse a long pause at that prompt). Prints no personal
+  paths: state lives in .\.lnl-demo, removed at the end. If a step fails, the demo says
+  which one in one line, keeps the state and logs in .\.lnl-demo-failed-<time>, still
+  stops everything, and exits 1.
 
 .EXAMPLE
   .\scripts\demo.ps1
   .\scripts\demo.ps1 -Real
 #>
-param([switch]$Real, [switch]$NoPause)
+param([switch]$Real, [switch]$NoPause, [int]$WaitAfterUp = 0)
 
 $ErrorActionPreference = "Stop"
 $env:PYTHONIOENCODING = "utf-8"
@@ -27,10 +30,13 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:LNL_HOME = ".lnl-demo"
 $mode = if ($Real) { "real" } else { "lite" }
 $step = 0
+$title = ""
 $miner = $null
+$failed = $null
 
 function Banner([string]$title) {
     $script:step++
+    $script:title = $title
     Write-Host ""
     Write-Host ("=" * 78) -ForegroundColor DarkCyan
     Write-Host ("  {0}. {1}" -f $script:step, $title.ToUpper()) -ForegroundColor Cyan
@@ -44,12 +50,12 @@ function Pause-Step {
 
 function Lnl {
     & uv run lnl @args
-    if ($LASTEXITCODE -ne 0) { throw "lnl $($args -join ' ') failed ($LASTEXITCODE)" }
+    if ($LASTEXITCODE -ne 0) { throw "lnl $($args -join ' ') exited $LASTEXITCODE" }
 }
 
 function Py {
     & uv run python @args
-    if ($LASTEXITCODE -ne 0) { throw "python $($args -join ' ') failed ($LASTEXITCODE)" }
+    if ($LASTEXITCODE -ne 0) { throw "python $($args -join ' ') exited $LASTEXITCODE" }
 }
 
 function Stop-Miner {
@@ -109,6 +115,10 @@ try {
         Banner "lnl up --real: the official localnet in a GitHub Codespace"
         Lnl up --real
         $env:LNL_MODE = "real"
+        if ($WaitAfterUp -gt 0) {
+            Write-Host "  (waiting $WaitAfterUp s, as if paused at the prompt)" -ForegroundColor DarkGray
+            Start-Sleep -Seconds $WaitAfterUp
+        }
         Py -m localnet_lite.real_setup
     } else {
         Banner "lnl up: the Lite chain, ready in about a second"
@@ -151,12 +161,25 @@ try {
     }
 
     Banner "lnl down: stop everything"
+} catch {
+    # One line, not a PowerShell error record: the Python side already printed what failed
+    # and where its full log is.
+    $failed = $_.Exception.Message
+    Write-Host ""
+    Write-Host ("  Step {0} ({1}) failed: {2}" -f $step, $title, $failed) -ForegroundColor Red
 } finally {
     Stop-Miner
     if ($Real) { & uv run lnl down --real } else { & uv run lnl down }
     Remove-Item Env:LNL_MODE -ErrorAction SilentlyContinue
-    Remove-Item -Recurse -Force .lnl-demo -ErrorAction SilentlyContinue
+    if ($failed -and (Test-Path .lnl-demo)) {
+        $kept = ".lnl-demo-failed-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+        Move-Item .lnl-demo $kept -ErrorAction SilentlyContinue
+        Write-Host "  Logs kept in $kept (lnl-error.log, real-forward.log, miner.log)" -ForegroundColor Yellow
+    } else {
+        Remove-Item -Recurse -Force .lnl-demo -ErrorAction SilentlyContinue
+    }
     Remove-Item Env:LNL_HOME -ErrorAction SilentlyContinue
     Write-Host ""
     Write-Host "  Done. Nothing left running." -ForegroundColor Green
 }
+if ($failed) { exit 1 }

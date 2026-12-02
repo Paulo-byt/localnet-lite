@@ -115,7 +115,7 @@ def forwarder(monkeypatch):
         return 4242
 
     monkeypatch.setattr(real, "_spawn_forwarder", spawn)
-    monkeypatch.setattr(real, "_is_forwarder", lambda pid: pid in alive)
+    monkeypatch.setattr(real, "_is_forwarder", lambda pid, cmd=None: pid in alive)
     monkeypatch.setattr(real, "_alive", lambda pid: pid in alive)
     monkeypatch.setattr(real, "_kill", lambda pid: alive.discard(pid))
     monkeypatch.setattr(real, "rpc_ready", lambda endpoint, timeout=3.0: bool(alive))

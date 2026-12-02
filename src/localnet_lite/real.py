@@ -40,12 +40,18 @@ SCOPE_HINT = "gh auth refresh -h github.com -s codespace"
 STOPPED = frozenset({"Shutdown", "ShuttingDown"})
 CREATE_TIMEOUT = 1200.0  # seconds
 FORWARD_RESTART_PAUSE = 3.0  # seconds before restarting a forwarder that exited
+LINK_CHECK_TIMEOUT = 5.0  # seconds a healthy link takes at most to answer one RPC (~0.2 s RTT)
+LINK_RECOVER_TIMEOUT = 120.0  # seconds ensure_link() waits for a restarted forwarder
 
 Gh = Callable[[list[str]], str]  # runs `gh <args>`, returns stdout, raises RealModeError
 
 
 class RealModeError(RuntimeError):
     """A user-facing failure (the message says what to do)."""
+
+
+class RealLinkLost(RealModeError):
+    """The forwarded endpoint stopped answering and restarting the forwarder didn't help."""
 
 
 @dataclass
@@ -61,6 +67,8 @@ class RealRun:
     seconds_to_available: float = 0.0
     seconds_to_rpc: float = 0.0
     forward_restarts: int = 0  # the forwarder exits while the node is still starting
+    forward_cmd: list[str] | None = None  # how to (re)start the forwarder; gh's by default
+    link_restarts: int = 0  # forwarders restarted by ensure_link() after `lnl up --real`
 
 
 def repo() -> str:
@@ -206,17 +214,65 @@ def rpc_ready(endpoint: str, timeout: float = 3.0) -> bool:
         return False
 
 
-def _spawn_forwarder(exe: str, name: str, ports: tuple[int, int], log: Path) -> int:
-    pairs = [f"{local}:{remote}" for local, remote in zip(ports, REMOTE_PORTS, strict=True)]
-    cmd = [exe, "codespace", "ports", "forward", *pairs, "--codespace", name]
+FORWARD_KINDS = ("ssh", "ports")
+DEFAULT_FORWARD = "ssh"  # D16: faster for SDK traffic; exits (so it is restarted) when stalled
+
+
+def forward_kind() -> str:
+    kind = os.environ.get("LNL_REAL_FORWARD", "").strip().lower() or DEFAULT_FORWARD
+    if kind not in FORWARD_KINDS:
+        raise RealModeError(f"LNL_REAL_FORWARD={kind!r}: use one of {', '.join(FORWARD_KINDS)}")
+    return kind
+
+
+def forwarder_cmd(
+    exe: str, name: str, ports: tuple[int, int], kind: str | None = None
+) -> list[str]:
+    """`ports`: `gh codespace ports forward` (Codespaces' port-forwarding service).
+    `ssh`: an SSH tunnel to the codespace (`gh codespace ssh -- -N -L ...`), keep-alives on."""
+    kind = kind or forward_kind()
+    pairs = list(zip(ports, REMOTE_PORTS, strict=True))
+    if kind == "ssh":
+        tunnels = [arg for local, remote in pairs for arg in ("-L", f"{local}:127.0.0.1:{remote}")]
+        return [exe, "codespace", "ssh", "--codespace", name, "--", "-N",
+                "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=15",
+                "-o", "ServerAliveCountMax=3", *tunnels]  # fmt: skip
+    return [
+        exe,
+        "codespace",
+        "ports",
+        "forward",
+        *(f"{a}:{b}" for a, b in pairs),
+        "--codespace",
+        name,
+    ]
+
+
+def spawn_detached(cmd: list[str], log: Path) -> int:
+    """Start `cmd` so it outlives the command that started it, until `lnl down --real`:
+    its own session (POSIX), or no console, its own process group and, where the parent's
+    job allows it, out of the parent's Windows job (so closing that job can't kill it)."""
     kwargs: dict = {"stdin": subprocess.DEVNULL, "close_fds": True}
-    if sys.platform == "win32":
-        kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
-    else:
+    if sys.platform != "win32":
         kwargs["start_new_session"] = True
+    log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "ab") as f:
-        proc = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, **kwargs)
-    return proc.pid
+        if sys.platform != "win32":
+            return subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, **kwargs).pid
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+        try:
+            breakaway = flags | subprocess.CREATE_BREAKAWAY_FROM_JOB
+            return subprocess.Popen(
+                cmd, stdout=f, stderr=subprocess.STDOUT, creationflags=breakaway, **kwargs
+            ).pid
+        except OSError:  # the job forbids breakaway: still detached, as before
+            return subprocess.Popen(
+                cmd, stdout=f, stderr=subprocess.STDOUT, creationflags=flags, **kwargs
+            ).pid
+
+
+def _spawn_forwarder(exe: str, name: str, ports: tuple[int, int], log: Path) -> int:
+    return spawn_detached(forwarder_cmd(exe, name, ports), log)
 
 
 def _alive(pid: int) -> bool:
@@ -227,12 +283,16 @@ def _alive(pid: int) -> bool:
         return False
 
 
-def _is_forwarder(pid: int) -> bool:
+def _is_forwarder(pid: int, cmd: list[str] | None = None) -> bool:
+    """`pid` is our forwarder (not a reused pid): its arguments match the stored command."""
     try:
-        cmd = " ".join(psutil.Process(pid).cmdline())
+        line = psutil.Process(pid).cmdline()
     except psutil.Error:
         return False
-    return "codespace" in cmd and "forward" in cmd
+    if cmd:
+        return line[-len(cmd) + 1 :] == cmd[1:] if len(cmd) > 1 else bool(line)
+    joined = " ".join(line)
+    return "codespace" in joined and "forward" in joined
 
 
 def _kill(pid: int) -> None:
@@ -305,12 +365,12 @@ def up(
     existing = read_state(state_dir)
     if (
         existing is not None
-        and _is_forwarder(existing.forward_pid)
+        and _is_forwarder(existing.forward_pid, existing.forward_cmd)
         and rpc_ready(existing.endpoint)
     ):
         return existing
     if existing is not None:  # stale: a dead forwarder or a stopped codespace
-        if _is_forwarder(existing.forward_pid):
+        if _is_forwarder(existing.forward_pid, existing.forward_cmd):
             _kill(existing.forward_pid)
         state_file(state_dir).unlink(missing_ok=True)
     if port_free is None:
@@ -341,6 +401,7 @@ def up(
     t_available = time.monotonic() - t0
     say(f"codespace {name} available after {t_available:.0f} s; forwarding ports")
     state_dir.mkdir(parents=True, exist_ok=True)
+    fwd = forwarder_cmd(exe, name, ports)
     pid = _spawn_forwarder(exe, name, ports, state_dir / "real-forward.log")
     run = RealRun(
         codespace=name,
@@ -352,6 +413,7 @@ def up(
         created=created,
         started_at=time.time(),
         seconds_to_available=round(t_available, 1),
+        forward_cmd=fwd,
     )
     _write_state(state_dir, run)
     # The node may still be starting inside the codespace. `gh codespace ports forward`
@@ -373,11 +435,95 @@ def up(
     return run
 
 
+@contextlib.contextmanager
+def _link_lock(state_dir: Path, wait: float):
+    """One process at a time restarts the forwarder (a miner and a validator may both
+    notice). A lock older than `wait` is left over from a killed process and is taken."""
+    path = state_dir / "real-link.lock"
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            with contextlib.suppress(OSError):
+                if time.time() - path.stat().st_mtime > wait:
+                    path.unlink()
+                    continue
+            if time.monotonic() > deadline:
+                raise RealLinkLost(
+                    "another process is restarting the Real-mode port forwarder and hasn't "
+                    "finished. Run: lnl up --real"
+                ) from None
+            time.sleep(0.2)
+    try:
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        yield
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def ensure_link(
+    state_dir: Path,
+    *,
+    check_timeout: float = LINK_CHECK_TIMEOUT,
+    timeout: float = LINK_RECOVER_TIMEOUT,
+    say: Callable[[str], None] = lambda _m: None,
+    ready: Callable[..., bool] = rpc_ready,
+    sleep: Callable[[float], None] = time.sleep,
+) -> RealRun | None:
+    """Make sure the endpoint `lnl up --real` forwarded answers before a client uses it.
+
+    Answers: returns at once (one RPC, ~0.2 s through a codespace). Doesn't answer: the
+    forwarder is dead, or alive but stalled (it accepts connections and forwards nothing,
+    docs/evidence/real_forwarder_investigation.md); either way it is replaced, and this
+    waits up to `timeout` seconds for the node, restarting a forwarder that exits. Raises
+    RealLinkLost if the node still doesn't answer. Returns None when no `lnl up --real`
+    state exists (an endpoint we don't manage, such as a Docker host).
+    """
+    run = read_state(state_dir)
+    if run is None or ready(run.endpoint, timeout=check_timeout):
+        return run
+    with _link_lock(state_dir, wait=timeout + 30):
+        run = read_state(state_dir)
+        if run is None or ready(run.endpoint, timeout=check_timeout):
+            return run  # another process restored it while we waited for the lock
+        alive = _alive(run.forward_pid) and _is_forwarder(run.forward_pid, run.forward_cmd)
+        say(
+            f"Real mode: no answer on {run.endpoint} (the port forwarder is "
+            f"{'not responding' if alive else 'not running'}); restarting it"
+        )
+        if alive:
+            _kill(run.forward_pid)
+        cmd = run.forward_cmd or forwarder_cmd(gh_path(), run.codespace, run.local_ports)
+        log = state_dir / "real-forward.log"
+        t0 = time.monotonic()
+        run.forward_pid, run.forward_cmd = spawn_detached(cmd, log), cmd
+        run.link_restarts += 1
+        _write_state(state_dir, run)
+        while not ready(run.endpoint, timeout=check_timeout):
+            if time.monotonic() - t0 > timeout:
+                raise RealLinkLost(
+                    f"Lost the link to the codespace: nothing answered on {run.endpoint} for "
+                    f"{timeout:.0f} s, even after restarting the port forwarder. "
+                    "Run: lnl up --real"
+                )
+            if not _alive(run.forward_pid):
+                sleep(FORWARD_RESTART_PAUSE)
+                run.forward_pid = spawn_detached(cmd, log)
+                run.link_restarts += 1
+                _write_state(state_dir, run)
+            sleep(1)
+        say(f"Real mode: the link answers again after {time.monotonic() - t0:.0f} s")
+        return run
+
+
 def down(state_dir: Path, *, delete_codespace: bool = False, gh: Gh | None = None) -> str:
     """Stop the forwarder, then stop (or delete) the codespace. Returns what was done."""
     run = read_state(state_dir)
     gh = gh or make_gh()
-    if run is not None and _is_forwarder(run.forward_pid):
+    if run is not None and _is_forwarder(run.forward_pid, run.forward_cmd):
         _kill(run.forward_pid)
     rows = list_ours(gh, run.repo if run is not None else repo())
     if run is not None:

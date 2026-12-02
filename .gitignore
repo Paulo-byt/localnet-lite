@@ -43,6 +43,9 @@ wallets/
 # Localnet Lite runtime state (Phase 1+; .lnl-demo/ is scripts/demo.ps1's)
 .lnl/
 .lnl-demo/
+# demo.ps1 keeps a failed run's state and logs here; tools/forwarder_probe.py runs use .lnl-probe
+.lnl-demo-failed-*/
+.lnl-probe/
 # the landing page build output (scripts/build_site.py)
 _site/
 

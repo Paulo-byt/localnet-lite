@@ -49,7 +49,13 @@ def main() -> int:
     if os.environ.get("LNL_MODE", "").strip().lower() != "real":
         print("real_setup only runs with LNL_MODE=real (it uses //Alice, a public dev key)")
         return 2
-    return asyncio.run(_main())
+    try:
+        return asyncio.run(_main())
+    except Exception as e:  # one plain line; the traceback goes to the log
+        from .errors import report
+
+        report(e)
+        return 1
 
 
 if __name__ == "__main__":

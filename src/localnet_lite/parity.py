@@ -341,7 +341,9 @@ def run_lite(scenario, *, block_time: float | None = None, attach: bool = False)
     return result.to_dict()
 
 
-def run_real(scenario, endpoint: str) -> dict:
+def run_real(scenario, endpoint: str, *, managed_link: bool = False) -> dict:
+    """`managed_link`: the endpoint is the `lnl up --real` forward, so connecting retries
+    through a stalled link (_connect.real_client_class) instead of failing at once."""
     import asyncio
 
     import bittensor as bt
@@ -350,7 +352,13 @@ def run_real(scenario, endpoint: str) -> dict:
 
     with tempfile.TemporaryDirectory(prefix="lnl-parity-", ignore_cleanup_errors=True) as tmp:
         _local_symbol_cache(Path(tmp))
-        client = bt.Client(endpoint, fallback_endpoints=[], archive_endpoints=[])
+        if managed_link:
+            from ._connect import real_client_class
+
+            cls = real_client_class()
+        else:
+            cls = bt.Client
+        client = cls(endpoint, fallback_endpoints=[], archive_endpoints=[])
         result = asyncio.run(run_scenario(client, scenario, "real", endpoint))
     return result.to_dict()
 

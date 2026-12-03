@@ -484,6 +484,15 @@ same pallet call with the same outcome.
 **Kept as a test.** `real-mode.yml`'s `remote-link` job runs `lnl parity scenarios/basic.yaml`
 through a 150 ms (each way) delay proxy on every push.
 
+
+**Amended 2026-12-03 (readiness A1).** It applied only to code using our helper: a developer's
+own `client.execute(bt.BurnedRegister(...))` was still MEV-shielded, so it failed through the
+link. Now the client `connect()` returns in Real mode (and the one inside `connect_blocking()`)
+sends `BurnedRegister` through `submit_call(..., shielded=False)`, unless the caller asks for
+Shield, uses a proxy, or has a policy that refuses raw calls. The SDK isn't patched: this is a
+subclass of `bt.Client` using its public methods. Exact cases: REAL_MODE.md, "When MEV Shield
+is used". CI checks a fresh `lnl new subnet` project and a direct `execute(BurnedRegister)`
+through the 300 ms-RTT proxy.
 ---
 
 ## D14. Staking in Lite: the pool model, and documented parity gaps (2026-12-02)

@@ -112,23 +112,40 @@ validator ┘   (LNL_MODE=real)            compose: workspace (shares localnet's
   subnet) on Real, do the same once after each `lnl up --real`:
   `LNL_MODE=real uv run python -m localnet_lite.real_setup`. It refuses to run unless
   `LNL_MODE=real`, because it signs with a public dev key.
-- **Registration is shielded (MEV Shield)** and on 0.25 s blocks it sometimes doesn't
-  land. Real mode therefore registers unshielded (Known issues); Lite keeps the SDK default.
+- **Registration is shielded (MEV Shield)** by the SDK, and on 0.25 s blocks through a
+  link it doesn't land. Real mode therefore registers in the clear (below); Lite keeps the
+  SDK default.
+
+### When MEV Shield is used
+
+The SDK MEV-shields neuron registration (`bt.BurnedRegister`) always, and the collateral
+AMM buy (`bt.AddCollateral`) always. On the official localnet's 0.25 s blocks, a shielded
+submission must reach the node within about two blocks of reading the rotating shield key,
+inside an 8-block era that starts 4–6 blocks behind the head. Through a link with about
+100 ms or more of round trip, the SDK's own round trips take longer. With Shield, the first
+live run landed 0 of 20 registrations, and CI 0 of 4 at 100–500 ms RTT
+([investigation](evidence/registration_investigation.md)). On a private dev chain there is
+nothing to front-run, so Real mode registers in the clear ([D13](DECISIONS.md)).
+
+| Your code, on Real | Shielded? |
+|---|---|
+| `client = localnet_lite.connect()`, then `await client.execute(bt.BurnedRegister(netuid=n), wallet)` | **No.** The client `connect()` returns in Real mode sends it through `submit_call(burned_register, shielded=False)`, the SDK's public opt-out: the same call, signed by the same coldkey. |
+| `localnet_lite.connect_blocking()`, then `sub.execute(bt.BurnedRegister(...), wallet)` | **No**, the same way. |
+| `client.submit_call(bt.calls.SubtensorModule.burned_register(...), wallet)` | **No**: the SDK's own default for this call. |
+| `localnet_lite.registration.burned_register(client, wallet, netuid)` | **No**: the helper the reference subnet and `lnl new subnet` projects use. |
+| `execute(bt.BurnedRegister(...), wallet, shielded=True)`, `client.submit_shielded(...)`, `proxy_for=...`, or a client `Policy` that refuses raw calls | **Yes**, as you asked or as the SDK requires. Through a codespace link it may not land. |
+| `bt.AddCollateral` | **Yes**, always (the SDK never sends an AMM buy in the clear). |
+| A plain `bt.Client(...)` you build yourself, not through `connect()` | **Yes**, the SDK default. |
+| Lite mode (`LNL_MODE=lite`), any of the above | As the SDK decides: Lite accepts shielded submissions and applies the inner call (LIMITATIONS B7). |
+
+CI checks the first two rows through a 300 ms-RTT link on every push. A fresh `lnl new
+subnet` project and a script calling `execute(bt.BurnedRegister)` directly both register
+on the official localnet, with no MevShield event (`remote-link` job,
+`tools/own_code_registration.py`).
 
 ## Known issues
 
-- **Registration is unshielded in Real mode** (fixed 1 Dec; [D13](DECISIONS.md)).
-  - *Why:* on 0.25 s blocks, an MEV-shielded registration has to reach the node within
-    about two blocks of reading the rotating shield key, and within an 8-block era that
-    starts 4–6 blocks behind the head. Through a link with ~100 ms or more of RTT, the SDK's
-    round trips take longer. With Shield, the first live run failed 0/20, and CI fails 0/4
-    at ~100–500 ms RTT.
-  - *What it does:* `localnet_lite.registration` registers in the clear, through
-    `submit_call(..., shielded=False)`, the SDK's documented opt-out. On a private dev chain
-    there is nothing to front-run.
-  - *Your own code:* if it registers through `execute(BurnedRegister)` over a link, it will
-    hit the same failure. Use `localnet_lite.registration.burned_register(client, wallet,
-    netuid)`.- **Chain state is lost when the codespace stops** (see "How it works").
+- **Chain state is lost when the codespace stops** (see "How it works").
 
 ## Costs and quota
 

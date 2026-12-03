@@ -104,11 +104,32 @@ jobs:
         run: |
           set -o pipefail
           uv run python tools/real_link_drill.py --node 127.0.0.1:9944 --delay-ms 150 | tee link-drill.txt
+      - name: Own code on Real through the link (a fresh lnl new subnet project, then direct SDK registration)
+        env:
+          LNL_MODE: real
+          LNL_REAL_ENDPOINT: ws://127.0.0.1:19944
+        run: |
+          set -euo pipefail
+          uv run lnl new subnet ci-own --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/ci-own"
+          lnlpy() { uv run --project "$GITHUB_WORKSPACE" --no-sync python "$@"; }
+          lnlpy -m localnet_lite.real_setup
+          netuid=$(lnlpy -m ci_own.owner | tee /dev/stderr | grep -oE 'LNL_NETUID=[0-9]+' | cut -d= -f2)
+          export LNL_NETUID="$netuid"
+          lnlpy -m ci_own.miner --port 8091 > miner.log 2>&1 &
+          for i in $(seq 1 180); do grep -q serving miner.log && break; sleep 1; done
+          cat miner.log
+          lnlpy -m ci_own.validator --rounds 1 | tee validator.log
+          pkill -f ci_own.miner || true
+          grep -q "weights set" validator.log
+          cd "$GITHUB_WORKSPACE"
+          uv run --no-sync python tools/own_code_registration.py "$netuid" | tee own-code.txt
       - name: Summary
         if: always()
         run: |
           { echo "## lnl parity basic through a 150 ms (each way) link"; echo '```'; cat parity-remote-link.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           { echo "## Link recovery drill"; echo '```'; cat link-drill.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Own code registers on Real through the link"; echo '```'; cat own-code.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -116,6 +137,7 @@ jobs:
           path: |
             parity-remote-link.*
             link-drill.txt
+            own-code.txt
           if-no-files-found: warn
       - name: Stop
         if: always()

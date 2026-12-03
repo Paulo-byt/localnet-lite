@@ -149,7 +149,41 @@ def real_client_class():
                     await asyncio.to_thread(check_real_link)
             raise AssertionError("unreachable")
 
+        async def execute(self, intent, wallet, **kwargs):
+            """Neuron registration in the clear on Real (D13), for any code using connect().
+
+            The SDK always MEV-shields `BurnedRegister` (the intent sets
+            `mev_shield_required`), and a shielded registration can't land through the
+            codespace link. So it goes through the SDK's public `submit_call(...,
+            shielded=False)` instead: the same call, signed by the same coldkey. Kept as
+            the SDK does it: an explicit `shielded=True`, a proxy, or a policy that refuses
+            raw calls. Every other intent is untouched."""
+            if isinstance(intent, bt.BurnedRegister) and _clear_registration_ok(self, kwargs):
+                hotkey = intent.hotkey_address(wallet, intent.hotkey_ss58)
+                call = bt.calls.SubtensorModule.burned_register(netuid=intent.netuid, hotkey=hotkey)
+                keep = ("policy", "period", "wait_for_inclusion", "wait_for_finalization")
+                passed = {k: kwargs[k] for k in keep if k in kwargs}
+                return await self.submit_call(call, wallet, shielded=False, **passed)
+            return await super().execute(intent, wallet, **kwargs)
+
     return RealClient
+
+
+def _clear_registration_ok(client, kwargs: dict) -> bool:
+    if kwargs.get("shielded") is True or kwargs.get("proxy_for"):
+        return False
+    policy = kwargs.get("policy") or getattr(client, "policy", None)
+    return policy is None or bool(getattr(policy, "allow_raw_calls", False))
+
+
+_real_client = None
+
+
+def _real_client_cls():
+    global _real_client
+    if _real_client is None:
+        _real_client = real_client_class()
+    return _real_client
 
 
 def connect(network: str | None = None, **kw: Any):
@@ -159,7 +193,7 @@ def connect(network: str | None = None, **kw: Any):
 
     args, kwargs = _kwargs(mode, network, kw)
     if mode == "real":
-        return real_client_class()(*args, **kwargs)
+        return _real_client_cls()(*args, **kwargs)
     return bt.Client(*args, **kwargs)
 
 
@@ -169,4 +203,9 @@ def connect_blocking(network: str | None = None, **kw: Any):
     import bittensor as bt
 
     args, kwargs = _kwargs(mode, network, kw)
-    return bt.Subtensor(*args, **kwargs)
+    sub = bt.Subtensor(*args, **kwargs)
+    if mode == "real":
+        # Its blocking methods run on the Client it wraps; give that Client Real mode's
+        # connect retries and clear registration. RealClient adds no state of its own.
+        sub._client.__class__ = _real_client_cls()
+    return sub

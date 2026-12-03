@@ -113,6 +113,8 @@ def _kwargs(mode: str, network: str | None, kw: dict[str, Any]) -> tuple[tuple, 
 
 
 CONNECT_ATTEMPTS = 3
+CONNECT_TIMEOUT = 60.0  # seconds per connect attempt (the transport retries inside it)
+LINK_KEEP_EVERY = 10.0  # seconds between link checks while a Real client is connected
 
 
 def real_client_class():
@@ -130,12 +132,36 @@ def real_client_class():
     from .errors import is_connection_error
 
     class RealClient(bt.Client):
+        """On a link `lnl up --real` manages (no LNL_REAL_ENDPOINT), it also survives a stall
+        in the middle of a long-running command (D19): the SDK's own transport reconnects
+        for ever (its public `retry_forever`), a link keeper replaces a stalled forwarder,
+        and block waits re-subscribe after a reconnect. Pending requests are resubmitted by
+        the transport. If the link can't be restored, the command ends with the one-line
+        message, as before."""
+
+        def __init__(self, *args, **kwargs):
+            managed = kwargs.pop("lnl_managed", None)
+            managed = managed_link() if managed is None else managed
+            if managed:
+                kwargs.setdefault("retry_forever", True)
+            super().__init__(*args, **kwargs)
+            self._lnl_setup(managed)
+
+        def _lnl_setup(self, managed: bool) -> None:
+            self._lnl_managed = managed
+            self._lnl_keeper = None
+            self._lnl_lost = None
+
         async def connect(self):
             for attempt in range(1, CONNECT_ATTEMPTS + 1):
                 try:
-                    return await super().connect()
+                    # bounded: with retry_forever the transport itself never gives up
+                    result = await asyncio.wait_for(super().connect(), CONNECT_TIMEOUT)
+                    self._start_keeper()
+                    return result
                 except Exception as e:
-                    if attempt == CONNECT_ATTEMPTS or not is_connection_error(e):
+                    timed_out = isinstance(e, asyncio.TimeoutError | TimeoutError)
+                    if attempt == CONNECT_ATTEMPTS or not (timed_out or is_connection_error(e)):
                         raise
                     first = str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__
                     print(
@@ -148,6 +174,58 @@ def real_client_class():
                         await self.close()
                     await asyncio.to_thread(check_real_link)
             raise AssertionError("unreachable")
+
+        async def close(self):
+            if self._lnl_keeper is not None:
+                self._lnl_keeper.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await self._lnl_keeper
+                self._lnl_keeper = None
+            await super().close()
+
+        def _start_keeper(self) -> None:
+            if self._lnl_managed and self._lnl_keeper is None:
+                self._lnl_keeper = asyncio.create_task(self._keep_link())
+
+        async def _keep_link(self) -> None:
+            """Every LINK_KEEP_EVERY seconds, one RPC through the link; if it doesn't answer,
+            restore the link (restart the forwarder). The transport reconnects by itself."""
+            from . import real
+
+            endpoint = real_endpoint()
+            while True:
+                await asyncio.sleep(LINK_KEEP_EVERY)
+                if await asyncio.to_thread(real.rpc_ready, endpoint, real.LINK_CHECK_TIMEOUT):
+                    continue
+                print("Real mode: the link stopped answering; restoring it", file=sys.stderr,
+                      flush=True)  # fmt: skip
+                try:
+                    await asyncio.to_thread(check_real_link)
+                except Exception as e:  # RealLinkLost: nothing more we can do; end the command
+                    self._lnl_lost = e
+                    with contextlib.suppress(Exception):
+                        await bt.Client.close(self)
+                    return
+                print("Real mode: link restored; carrying on", file=sys.stderr, flush=True)
+
+        async def wait_for_block(self, block=None, *, timeout=None):
+            """The SDK's wait, re-subscribed after a reconnect (a reconnect ends block
+            subscriptions; plain requests are resubmitted by the transport)."""
+            loop = asyncio.get_running_loop()
+            target = block if block is not None else await self.block() + 1
+            deadline = None if timeout is None else loop.time() + timeout
+            while True:
+                left = None if deadline is None else max(0.0, deadline - loop.time())
+                try:
+                    return await super().wait_for_block(target, timeout=left)
+                except Exception as e:
+                    if deadline is not None and loop.time() >= deadline:
+                        raise  # the caller's own timeout
+                    ended = isinstance(e, bt.ChainError) and "subscription ended" in str(e)
+                    blip = ended or is_connection_error(e) or isinstance(e, TimeoutError)
+                    if self._lnl_lost or not blip:
+                        raise self._lnl_lost or e from e
+                    await asyncio.sleep(1)  # the transport is reconnecting meanwhile
 
         async def execute(self, intent, wallet, **kwargs):
             """Neuron registration in the clear on Real (D13), for any code using connect().
@@ -203,9 +281,17 @@ def connect_blocking(network: str | None = None, **kw: Any):
     import bittensor as bt
 
     args, kwargs = _kwargs(mode, network, kw)
+    if mode == "real" and managed_link():
+        kwargs.setdefault("retry_forever", True)
     sub = bt.Subtensor(*args, **kwargs)
     if mode == "real":
         # Its blocking methods run on the Client it wraps; give that Client Real mode's
-        # connect retries and clear registration. RealClient adds no state of its own.
+        # connect retries, link keeping and clear registration.
         sub._client.__class__ = _real_client_cls()
+        sub._client._lnl_setup(managed_link())
     return sub
+
+
+def managed_link() -> bool:
+    """The Real endpoint is the `lnl up --real` forward (not an LNL_REAL_ENDPOINT)."""
+    return not os.environ.get("LNL_REAL_ENDPOINT")

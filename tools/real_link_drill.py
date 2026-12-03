@@ -61,6 +61,38 @@ async def read_block() -> int:
         return int(await client.query(bt.storage.System.Number))
 
 
+async def stays_connected(state: Path) -> str:
+    """D19: ONE client, connected once, reading and waiting for blocks for ~2 minutes while
+    the forwarder is killed (at ~15 s) and then stalled (at ~60 s). It must carry on: block
+    numbers keep rising after each, with no reconnect by the caller."""
+    import bittensor as bt
+
+    import localnet_lite
+
+    async with localnet_lite.connect() as client:
+        t0 = time.monotonic()
+        first = await client.block()
+        marks: dict[str, int] = {}
+        last = first
+        while time.monotonic() - t0 < 120:
+            await client.wait_for_block(timeout=180)
+            last = int(await client.query(bt.storage.System.Number))
+            elapsed = time.monotonic() - t0
+            if elapsed > 15 and "killed" not in marks:
+                kill(state)
+                marks["killed"] = last
+            elif elapsed > 60 and "stalled" not in marks:
+                stall(state)
+                marks["stalled"] = last
+        if not (marks.get("stalled", last) < last and marks["killed"] < marks["stalled"]):
+            raise RuntimeError(f"blocks didn't advance after each disruption: {marks}, {last}")
+        return (
+            f"block {first} -> {last} in {time.monotonic() - t0:.0f} s on one connection; "
+            f"killed at block {marks['killed']}, stalled at {marks['stalled']}; "
+            f"forwarder restarts so far: {real.read_state(state).link_restarts}"
+        )
+
+
 def step(n: int, what: str, fn) -> None:
     t0 = time.monotonic()
     try:
@@ -128,6 +160,12 @@ def main() -> int:
 
         stall(state)
         step(5, "forwarder stalled: lnl parity basic", parity)
+
+        def long_running() -> str:
+            return asyncio.run(stays_connected(state))
+
+        step(6, "one long-running connection: forwarder killed, then stalled, mid-command",
+             long_running)  # fmt: skip
         return 0
     finally:
         last = real.read_state(state)

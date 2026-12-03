@@ -22,7 +22,7 @@ import bittensor as bt
 PER_SUBNET = ["SubnetTAO", "SubnetAlphaIn", "SubnetAlphaOut", "SubnetMovingPrice",
               "SubnetTaoInEmission", "SubnetAlphaInEmission", "SubnetAlphaOutEmission",
               "SubnetExcessTao", "SubnetProtocolAlpha", "MinerBurned", "SubnetEmissionEnabled",
-              "FirstEmissionBlockNumber", "SubtokenEnabled", "SubnetMovingAlpha"]  # fmt: skip
+              "FirstEmissionBlockNumber", "SubtokenEnabled"]  # fmt: skip
 GLOBAL = ["EmissionGateBar", "EmissionBarRank", "EmissionBarQuantile", "EmissionGateExponent",
           "TaoWeight", "SubnetMovingAlpha", "TotalStake", "BlockEmission"]  # fmt: skip
 

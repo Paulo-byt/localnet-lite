@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 
+from localnet_lite.lite import prices
 from localnet_lite.lite.defaults import LITE_OVERRIDES, RAO, load_defaults
 from localnet_lite.lite.state import (
     DEV_COLDKEYS,
@@ -150,10 +151,16 @@ def test_register_network_errors(chain) -> None:
 
 def test_burned_register_appends_and_burns(chain) -> None:
     n = new_subnet(chain)
-    before = chain.free[B]
+    p = chain.subnets[n].params
+    before, burn_before = chain.free[B], int(p["Burn"])
     r = register(chain, n)
     assert r["success"] and chain.subnets[n].uid_of(HOT_B) == 1
-    assert before - chain.free[B] == chain.subnets[n].params["Burn"]
+    # charged the burn as decayed at the registration's own block, then bumped (B3)
+    charged = prices.decayed_burn(burn_before, p["MinBurn"], p["MaxBurn"], 360, r["block"])
+    assert before - chain.free[B] == charged
+    assert p["Burn"] == prices.bumped_burn(
+        charged, p["MinBurn"], p["MaxBurn"], p["BurnIncreaseMult"]
+    )
     # the chain sets LastUpdate at registration (captured: rate limit counts from here)
     assert chain.read("SubtensorModule", "LastUpdate", [n])[1] == chain.head
 
@@ -167,7 +174,7 @@ def test_burned_register_error_order(chain) -> None:
     chain.subnets[n].params["NetworkRegistrationAllowed"] = True
     assert register(chain, n)["success"]
     assert err(register(chain, n)) == "HotKeyAlreadyRegisteredInSubNet"
-    chain.free[D] = chain.subnets[n].params["Burn"]  # keep-alive: free - ED must cover it
+    chain.free[D] = chain.subnets[n].params["Burn"] // 2  # keep-alive: free - ED must cover it
     assert err(register(chain, n, cold=D, hot=HOT_D)) == "NotEnoughBalanceToStake"
     chain.free[D] = 100 * RAO
     assert err(register(chain, n, cold=D, hot=HOT_B + "x")) is None

@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import crv3, fixed, yuma
+from . import crv3, fixed, prices, yuma
 from .defaults import GENESIS_SUBNET_PARAMS, Defaults
 from .mlkem import encapsulation_key
 
@@ -263,6 +263,11 @@ class Chain:
         self.results: OrderedDict[tuple[str, str], dict] = OrderedDict()
         self.globals = dict(defaults.globals)
         self.globals.setdefault("CommitRevealWeightsVersion", crv3.COMMIT_REVEAL_VERSION)
+        # network lock cost state (B3): NetworkLastLockCost defaults to the minimum lock
+        self.globals.setdefault("NetworkMinLockCost", defaults.network_lock_cost_rao)
+        self.globals.setdefault("NetworkLastLockCost", self.globals["NetworkMinLockCost"])
+        self.globals.setdefault("NetworkLockReductionInterval", prices.LOCK_REDUCTION_INTERVAL)
+        self.last_lock_block = 0  # RateLimitKey::NetworkLastRegistered
         self.mev_key = encapsulation_key()
         self.genesis = _hash("lnl-genesis", defaults.spec_version)
         self.free[DEV_COLDKEYS["alice"]] = defaults.alice_free_rao
@@ -284,8 +289,21 @@ class Chain:
     def produce_block(self) -> None:
         self.head += 1
         self.stamps.append(int(self.clock() * 1000))
+        for sn in self.subnets.values():  # block_step 1: registration prices decay
+            p = sn.params
+            p["Burn"] = prices.decayed_burn(
+                int(p["Burn"]), int(p.get("MinBurn") or 0), int(p.get("MaxBurn") or prices.U64_MAX),
+                int(p.get("BurnHalfLife") or 0), self.head,
+            )  # fmt: skip
         for sn in self.subnets.values():
             self._block_step(sn)
+
+    def network_lock_cost(self) -> int:
+        g = self.globals
+        return prices.network_lock_cost(
+            int(g["NetworkLastLockCost"]), int(g["NetworkMinLockCost"]), self.last_lock_block,
+            self.head, int(g["NetworkLockReductionInterval"]),
+        )  # fmt: skip
 
     def timestamp_ms(self, n: int) -> int:
         """Timestamp.set of block n: when Lite produced it. Older than the last RECENT_BLOCKS
@@ -370,7 +388,7 @@ class Chain:
         if (api, method) == ("SubnetInfoRuntimeApi", "get_next_epoch_start_block"):
             return self.next_epoch_start_block(int(p[0]))
         if (api, method) == ("SubnetRegistrationRuntimeApi", "get_network_registration_cost"):
-            return self.d.network_lock_cost_rao
+            return self.network_lock_cost()
         if (api, method) == ("SwapRuntimeApi", "current_alpha_price"):
             sn = self.subnets.get(int(p[0]))
             return RAO if sn is None or sn.netuid == 0 else pool_price_rao(sn)
@@ -558,11 +576,13 @@ class Chain:
         """subnets/subnet.rs do_register_network (subset that applies to Lite)."""
         _ensure(self.owner_of.get(hotkey, coldkey) == coldkey, "NonAssociatedColdKey")
         _ensure(int(mechid) == 1, "MechanismDoesNotExist")
-        lock = self.d.network_lock_cost_rao
+        lock = self.network_lock_cost()  # root.rs get_network_lock_cost (B3)
         _ensure(self.free.get(coldkey, 0) >= lock, "CannotAffordLockCost")
         netuid = next(n for n in range(1, 1 << 16) if n not in self.subnets)
         self.free[coldkey] -= lock
         self._create_subnet(netuid, coldkey, hotkey, lock=lock, at=self.head)
+        self.globals["NetworkLastLockCost"] = lock
+        self.last_lock_block = self.head
         return [
             _event("SubtensorModule", "SubnetOwnerHotkeySet", [netuid, hotkey]),
             _event("SubtensorModule", "NetworkAdded", [netuid, 1]),
@@ -625,6 +645,13 @@ class Chain:
         uid = self._append_neuron(sn, hotkey, coldkey)
         self.owner_of.setdefault(hotkey, coldkey)
         self.free[coldkey] -= burn
+        p = sn.params  # bump_registration_price_after_registration (B3)
+        p["Burn"] = prices.bumped_burn(
+            burn,
+            int(p.get("MinBurn") or 0),
+            int(p.get("MaxBurn") or prices.U64_MAX),
+            int(p.get("BurnIncreaseMult") or 0),
+        )
         return [_event("SubtensorModule", "NeuronRegistered", [int(netuid), uid, hotkey])]
 
     def _tx_SubtensorModule_serve_axon(

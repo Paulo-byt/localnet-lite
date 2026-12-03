@@ -47,6 +47,9 @@ UNCAPTURED_SUBNET_PARAMS: dict[str, Any] = {
     # DEFAULT_MAX_TIMELOCKED_COMMITS_PER_HOTKEY
     "RevealPeriodEpochs": 1,
     "MaxTimelockedCommitsPerHotkey": 10,
+    # registration prices (B3): DefaultBurnHalfLife, DefaultBurnIncreaseMult (U64F64 bits)
+    "BurnHalfLife": 360,
+    "BurnIncreaseMult": 23242897532874035200,  # 1.26 in 64 fraction bits, as the runtime
 }
 
 # The localnet's genesis subnets (0 = root, 1) run at tempo 100, not the 10 a new subnet gets.

@@ -180,8 +180,12 @@ jobs:
           set -o pipefail
           python3 scripts/run_doc_commands.py docs/QUICKSTART.md codespace --shell bash --emit .codespace-commands.sh
           npx --yes @devcontainers/cli@0.91.0 exec --workspace-folder . bash -c '
+            export PYTHONUNBUFFERED=1  # background miners print as they go
             start=$(date +%s)
             bash .codespace-commands.sh; code=$?
+            echo "--- left running after the commands (should be none):"
+            ps -eo pid,args | grep -E "reference_subnet|lnl-state" | grep -v grep || echo "none"
+            pkill -f reference_subnet || true
             uv run --no-sync lnl down || true
             echo "codespace commands: exit $code after $(( $(date +%s) - start )) s"
             exit $code' 2>&1 | tee codespace-commands.log

@@ -83,10 +83,15 @@ class MinerServer:
         self._thread.join(timeout=5)
 
 
-async def setup(client: bt.Client, wallet, subnet: int, ip: str, port: int) -> int:
-    uid = await ensure_registered(client, wallet, subnet)
+async def publish(client: bt.Client, wallet, subnet: int, ip: str, port: int) -> None:
     result = await client.execute(bt.ServeAxon(netuid=subnet, ip=ip, port=port), wallet)
     result.raise_for_failure()
+
+
+async def setup(client: bt.Client, wallet, subnet: int, ip: str, port: int) -> int:
+    """Register and publish (the traced workload's sequence)."""
+    uid = await ensure_registered(client, wallet, subnet)
+    await publish(client, wallet, subnet, ip, port)
     return uid
 
 
@@ -110,8 +115,13 @@ async def main() -> None:
     server = MinerServer(wallet.hotkey.ss58_address, ip, args.port).start()
     try:
         async with connect_client() as client:
-            uid = await setup(client, wallet, subnet, ip, server.port)
-            print(f"miner uid {uid} serving http://{ip}:{server.port}{protocol.PATH}")
+            uid = await ensure_registered(client, wallet, subnet)
+            # Trust the subnet's current peers BEFORE publishing the address: a validator
+            # that sees the axon may query at once (on Real's slower links it did, and got
+            # 403 before the first refresh).
+            await refresh(client, server, subnet)
+            await publish(client, wallet, subnet, ip, server.port)
+            print(f"miner uid {uid} serving http://{ip}:{server.port}{protocol.PATH}", flush=True)
             while True:
                 await refresh(client, server, subnet)
                 await client.wait_for_block()

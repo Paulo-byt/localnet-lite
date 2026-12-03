@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
+from pathlib import Path
 from typing import Any
 
 from .dev_keys import dev_wallet
@@ -36,12 +37,46 @@ async def open_admin_window(client: Any) -> dict:
     return out
 
 
+LOG_NAME = "real-setup.log"
+
+
+def describe(result: dict) -> str:
+    """The plain-words line users see; the root call itself goes to the log."""
+    if not result["ok"]:
+        return (
+            "Couldn't allow subnet-owner settings at any block "
+            f"({result.get('error')}). Run: lnl up --real"
+        )
+    if result["what"].startswith("root"):
+        return (
+            "Real mode ready: subnet owners can change settings at any block, as on Lite "
+            "(the official localnet otherwise blocks them near each epoch)."
+        )
+    return "Real mode ready: subnet owners can already change settings at any block."
+
+
+def _log(result: dict) -> Path:
+    import datetime as dt
+
+    from ._connect import state_dir
+
+    path = state_dir() / LOG_NAME
+    path.parent.mkdir(parents=True, exist_ok=True)
+    line = result["what"] + ("" if result["ok"] else f" FAILED: {result.get('error')}")
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(f"{dt.datetime.now().isoformat(timespec='seconds')} {line}\n")
+    return path
+
+
 async def _main() -> int:
     import localnet_lite
 
     async with localnet_lite.connect() as client:
         result = await open_admin_window(client)
-    print(result["what"] + ("" if result["ok"] else f" FAILED: {result.get('error')}"))
+    log = _log(result)
+    print(describe(result))
+    if not result["ok"]:
+        print(f"  Details: {log}")
     return 0 if result["ok"] else 1
 
 

@@ -170,6 +170,7 @@ try {
 } finally {
     Stop-Miner
     if ($Real) { & uv run lnl down --real } else { & uv run lnl down }
+    $downOk = ($LASTEXITCODE -eq 0)
     Remove-Item Env:LNL_MODE -ErrorAction SilentlyContinue
     if ($failed -and (Test-Path .lnl-demo)) {
         $kept = ".lnl-demo-failed-" + (Get-Date -Format "yyyyMMdd-HHmmss")
@@ -180,6 +181,13 @@ try {
     }
     Remove-Item Env:LNL_HOME -ErrorAction SilentlyContinue
     Write-Host ""
-    Write-Host "  Done. Nothing left running." -ForegroundColor Green
+    if ($downOk) {
+        Write-Host "  Done. Nothing left running." -ForegroundColor Green
+    } else {
+        # Never claim a clean stop we couldn't confirm (a codespace may still be running).
+        Write-Host "  Couldn't confirm everything stopped (see the message above)." -ForegroundColor Yellow
+        if ($Real) { Write-Host "  Check with: gh codespace list   Stop it with: uv run lnl down --real" -ForegroundColor Yellow }
+        if (-not $failed) { $failed = "lnl down failed" }
+    }
 }
 if ($failed) { exit 1 }

@@ -13,6 +13,7 @@ import argparse
 import asyncio
 import json
 import random
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -87,6 +88,24 @@ async def run_round(client: bt.Client, wallet, subnet: int, rng: random.Random) 
     return {"scores": scores, "set_weights": None if result is None else result.success}
 
 
+def describe_round(result: dict, encoding: str | None = None) -> str:
+    """One readable line per round, e.g. "validator scored miner uid 1: 0.998 · weights set ✓".
+    Plain ASCII marks when the console can't show the others."""
+    encoding = encoding or getattr(sys.stdout, "encoding", None) or "utf-8"
+    try:
+        "·✓✗".encode(encoding)
+        dot, yes, no = "·", "✓", "✗"
+    except (UnicodeEncodeError, LookupError):
+        dot, yes, no = "-", "(ok)", "(FAILED)"
+    scores = {u: s for u, s in sorted(result["scores"].items()) if s}
+    if not scores:
+        return f"validator found no miner to score {dot} weights not set"
+    who = "miner" if len(scores) == 1 else "miners"
+    scored = ", ".join(f"uid {u}: {s:.3f}" for u, s in scores.items())
+    weights = "weights set " + yes if result["set_weights"] else "weights NOT set " + no
+    return f"validator scored {who} {scored} {dot} {weights}"
+
+
 async def wait_for_miners(client: bt.Client, wallet, subnet: int, timeout_s: float) -> int:
     """Wait until at least one other neuron has published an ip:port (the miner may still be
     registering); returns how many there are, 0 if none appeared in time."""
@@ -125,7 +144,7 @@ async def main() -> None:
         done, weights_set = 0, 0
         while args.rounds == 0 or done < args.rounds:
             result = await run_round(client, wallet, subnet, rng)
-            print(result)
+            print(describe_round(result), flush=True)
             weights_set += bool(result["set_weights"])
             done += 1
             target = await client.block() + args.blocks_per_round

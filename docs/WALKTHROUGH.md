@@ -113,7 +113,7 @@ uv run python -m examples.reference_subnet.validator --blocks-per-round 20
 only the owner holds a validator permit, as on the real chain). The **first round waits up to
 ~25 s**: the chain counts the 100-block weights rate limit from registration, and Lite does
 too. Then one line per round, every ~25 s:
-`{'scores': {1: 0.98…}, 'set_weights': True}`.
+`validator scored miner uid 1: 0.97… · weights set ✓` (on a console that can't show `·` and `✓`: `- weights set (ok)`).
 **In T5:** uid 0's `latest weights` becomes `1: 100%`, `validator` appears in the RAM table
 (~58 MB), and the total is ~140–170 MB.
 

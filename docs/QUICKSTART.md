@@ -62,7 +62,7 @@ taskkill /T /F /PID $miner.Id | Out-Null
 uv run lnl down
 ```
 
-The validator prints `{'scores': {1: ...}, 'set_weights': True}`. While the chain runs,
+The validator prints a line like `validator scored miner uid 1: 0.971 · weights set ✓`. While the chain runs,
 `uv run lnl top` shows the subnet, the neurons and the weights live.
 
 **5. Start your own subnet.** `lnl new subnet` copies the reference subnet into a new

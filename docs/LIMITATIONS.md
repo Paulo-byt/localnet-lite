@@ -33,6 +33,7 @@ parity "expected differences" rules, DECISIONS.md D8–D11, and REAL_MODE.md's K
 | U5 | On the official localnet's 0.25 s blocks, shielded registration (MEV Shield) often needs retries, even with a local node. | [D8 deviation 6](DECISIONS.md), [D10 finding 3](DECISIONS.md) |
 | U6 | The chain rejects exactly `127.0.0.1` in `serve_axon`, so local miners publish `127.0.0.2` (or the primary IPv4 on macOS). Lite enforces the same rule. | [D8 deviation 5](DECISIONS.md) |
 | U7 | `AddStake` with the SDK's default slippage protection failed with `SlippageTooHigh` on a new subnet. | [D8 Q1](DECISIONS.md) |
+| U8 | Real mode: the link to the codespace (the relay behind `gh`) stalls now and then for 10 to over 45 s, and the SDK allows a WebSocket handshake a fixed 10 s, once. Connecting is protected: `connect()` checks the link, restarts a stalled forwarder and retries. But a stall in the middle of a long-running command, after it has connected (a miner serving for an hour, say), ends that command with the one-line message (`Lost the link to the codespace ... Run: lnl up --real`); the next command restores the link. | [D16](DECISIONS.md), [investigation](evidence/real_forwarder_investigation.md) |
 
 ## By design
 

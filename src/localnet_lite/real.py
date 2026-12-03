@@ -85,30 +85,77 @@ def gh_path() -> str:
     return path
 
 
-def make_gh(timeout: float = 120.0) -> Gh:
+# What gh prints when it couldn't reach GitHub (live, 2 Dec: "net/http: TLS handshake timeout").
+NETWORK_ERRORS = (
+    "tls handshake timeout",
+    "i/o timeout",
+    "connection reset",
+    "connection refused",
+    "error connecting to api.github.com",
+    "no such host",
+    "context deadline exceeded",
+    "unexpected eof",
+    "temporary failure in name resolution",
+    "502 bad gateway",
+    "503 service unavailable",
+    "504 gateway timeout",
+)
+NETWORK_RETRIES = 2  # extra attempts after the first
+NETWORK_BACKOFF = (3.0, 8.0)  # seconds before each retry
+NOT_RETRIED = frozenset({"create", "delete"})  # a repeat could make or remove a second one
+NETWORK_HINT = "check your internet connection"
+
+
+def is_network_error(text: str) -> bool:
+    low = text.lower()
+    return any(s in low for s in NETWORK_ERRORS)
+
+
+def make_gh(
+    timeout: float = 120.0,
+    *,
+    run: Callable[..., subprocess.CompletedProcess] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Gh:
     exe = gh_path()
 
     def gh(args: list[str]) -> str:
-        try:
-            p = subprocess.run(
-                [exe, *args],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=timeout,
-                stdin=subprocess.DEVNULL,
-            )
-        except subprocess.TimeoutExpired:
-            raise RealModeError(
-                f"`gh {' '.join(args[:3])} ...` timed out after {timeout:.0f}s"
-            ) from None
-        if p.returncode != 0:
+        what = " ".join(args[:3])
+        retries = 0 if NOT_RETRIED & set(args[:2]) else NETWORK_RETRIES
+        for attempt in range(retries + 1):
+            try:
+                p = (run or subprocess.run)(
+                    [exe, *args],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=timeout,
+                    stdin=subprocess.DEVNULL,
+                )
+            except subprocess.TimeoutExpired:
+                if attempt < retries:
+                    sleep(NETWORK_BACKOFF[min(attempt, len(NETWORK_BACKOFF) - 1)])
+                    continue
+                raise RealModeError(
+                    f"`gh {what} ...` timed out after {timeout:.0f}s; {NETWORK_HINT}"
+                ) from None
+            if p.returncode == 0:
+                return p.stdout
             err = (p.stderr or p.stdout).strip()
             if "codespace" in err and "scope" in err:
                 raise RealModeError(f"your gh token lacks the `codespace` scope; run: {SCOPE_HINT}")
-            raise RealModeError(f"`gh {' '.join(args[:3])}` failed: {err[-600:]}")
-        return p.stdout
+            if not is_network_error(err):
+                raise RealModeError(f"`gh {what}` failed: {err[-600:]}")
+            if attempt < retries:
+                sleep(NETWORK_BACKOFF[min(attempt, len(NETWORK_BACKOFF) - 1)])
+                continue
+            tries = f" ({attempt + 1} tries)" if attempt else ""
+            raise RealModeError(
+                f"`gh {what}` couldn't reach GitHub{tries}: {err.splitlines()[-1][-200:]}; "
+                f"{NETWORK_HINT}"
+            )
+        raise AssertionError("unreachable")
 
     return gh
 
@@ -383,6 +430,56 @@ def up(
         )
     t0 = time.monotonic()
     ours = list_ours(gh, repo_name)
+    woken: list[str] = []  # codespaces this call asked GitHub to resume or create
+    try:
+        return _start_and_forward(
+            state_dir, gh, slow_gh, exe, repo_name, ports, ours, woken, t0, rpc_timeout, say, sleep
+        )
+    except BaseException as e:  # a failure (or Ctrl+C) after a resume/create was requested
+        if not woken:
+            raise
+        stopped = _stop_after_failure(state_dir, gh, repo_name, woken[0], say)
+        if not isinstance(e, Exception):
+            raise
+        raise RealModeError(f"{e}. {stopped}") from e
+
+
+def _stop_after_failure(state_dir: Path, gh: Gh, repo_name: str, name: str, say) -> str:
+    """Undo a resume or create that `lnl up --real` requested, so a failed start never leaves
+    a codespace running (and using quota) until its idle timeout. Returns what was done."""
+    run = read_state(state_dir)
+    if run is not None and _is_forwarder(run.forward_pid, run.forward_cmd):
+        _kill(run.forward_pid)
+    state_file(state_dir).unlink(missing_ok=True)
+    try:
+        names = [name] if name != "?" else [r["name"] for r in list_ours(gh, repo_name)]
+        for n in names:
+            stop(gh, n)
+        msg = f"Stopped codespace {', '.join(names) or name} again, so it isn't left running."
+    except RealModeError as err:
+        which = name if name != "?" else DISPLAY_NAME
+        msg = (
+            f"Couldn't stop codespace {which} ({err}). Stop it with: lnl down --real "
+            "(or in the browser at https://github.com/codespaces)."
+        )
+    say(msg)
+    return msg
+
+
+def _start_and_forward(
+    state_dir: Path,
+    gh: Gh,
+    slow_gh: Gh,
+    exe: str,
+    repo_name: str,
+    ports: tuple[int, int],
+    ours: list[dict],
+    woken: list[str],
+    t0: float,
+    rpc_timeout: float,
+    say: Callable[[str], None],
+    sleep: Callable[[float], None],
+) -> RealRun:
     created = False
     if ours:
         cs = ours[0]
@@ -391,11 +488,14 @@ def up(
             say(f"note: {len(ours)} codespaces named {DISPLAY_NAME}; using {name}")
         if cs.get("state") != "Available":
             say(f"resuming codespace {name} ({cs.get('state')})")
+            woken.append(name)  # before the call: the request may go through even if gh fails
             start(gh, name)
     else:
         machine = smallest_machine(gh, repo_name)
         say(f"creating codespace on {repo_name} ({machine}, idle timeout {IDLE_TIMEOUT})")
+        woken.append("?")  # its name is known only once create returns
         name = create(slow_gh, repo_name, machine)
+        woken[0] = name
         created = True
     wait_available(gh, repo_name, name)
     t_available = time.monotonic() - t0

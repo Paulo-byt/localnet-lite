@@ -312,3 +312,21 @@ Don't edit it.
   Ready in 14 s, 75 s and 78 s; run 3 with a 2-minute pause after `lnl up`
   ([transcripts](evidence/demo_real_reliability_2026-12-02.txt)).
 - **Codespace use:** 4 sessions (about an hour); lnl-real is Shutdown.
+
+### Polish before the demo recording (3 Dec)
+
+- **Validator:** one readable line per round, e.g. `validator scored miner uid 1: 0.971 ·
+  weights set ✓` (from a captured Lite demo run), in place of the raw dict. It falls back to
+  plain ASCII marks where the console can't show `·`/`✓`. Same in the `lnl new subnet`
+  template; `run_lite.py` counts the new line.
+- **real_setup:** prints "Real mode ready: subnet owners can change settings at any block, as
+  on Lite ...". The root call (AdminFreezeWindow 10 -> 0) goes to `<state dir>/real-setup.log`.
+- **`lnl up --real`:**
+  - Once it has asked GitHub to resume or create the codespace, any later failure (Ctrl+C
+    included) stops it again and says so, or says how to stop it if that fails too.
+  - `gh` network errors (such as a TLS handshake timeout) are retried twice, never for
+    `create`/`delete`, then reported with "check your internet connection".
+  - `demo.ps1` no longer says "Nothing left running" when `lnl down` failed.
+- **LIMITATIONS U8:** a link stall in the middle of a long-running command (D16).
+- No codespace used: the stop-on-failure and retries are covered by tests with a fake `gh`
+  (`tests/test_polish.py`).

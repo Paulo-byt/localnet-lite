@@ -168,7 +168,7 @@ def run(rounds: int = 2, block_time: float = 0.02, timeout: float = 240) -> dict
         vout, _ = validator.communicate(timeout=timeout)
         out["validator"] = vout.strip()[-1500:]
         out["validator_exit"] = validator.returncode
-        out["rounds_with_weights_set"] = vout.count("'set_weights': True")
+        out["rounds_with_weights_set"] = vout.count("weights set")
         out["status"] = service.status(lnl_home)
     finally:
         for p in procs:

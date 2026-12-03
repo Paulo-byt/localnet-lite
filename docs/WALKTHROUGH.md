@@ -54,8 +54,13 @@ uv run lnl doctor
 ```
 
 **You should see:** a table (OS Windows 11, Python 3.13, RAM total 7.9 GB, RAM available
-~1 GB, ports 9944/9945 free, Docker "found" but not needed), then:
-`Recommendation: Lite mode. 1.0 GB of 7.9 GB RAM is free, enough for Lite mode (measured ~168 MB for chain + miner + validator).`
+~1 GB, ports 9944/9945 free, Docker "found" but not needed), then a recommendation (D17). With
+0.7 GB or more free: `Recommendation: Lite mode. ... Lite uses about 170 MB (chain + miner +
+validator), which leaves room for Windows and your other apps.` With less, as in this capture
+on the test laptop (3 Dec, Chrome and VS Code open):
+`Recommendation: Lite mode, but close apps first. 644 MB of 7.9 GB RAM is free. Lite uses about 170 MB (chain + miner + validator), so it will run; but with under 0.7 GB free, Windows is near its limit and everything may slow down.`
+followed by the top apps by memory and `Closing these would free ~4.3 GB, enough to run Lite comfortably.`
+Either way, carry on: Lite runs.
 
 ## 2. T1: start the Lite chain
 

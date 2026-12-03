@@ -1,45 +1,45 @@
 {
-  "commit": "5a87180b1874a0a78474cfa0f9e82e54fe299acf",
+  "commit": "53d4095764b6301e963c76eb9b01df97c6d0bc25",
   "run_url": null,
   "machine": "the 7.9 GB Windows 11 test laptop (Chrome and VS Code open)",
   "os": "Windows 11",
-  "captured_at": "2026-12-02T12:48:46+00:00",
+  "captured_at": "2026-12-03T18:54:50+00:00",
   "entries": [
     {
       "cmd": "lnl --version",
       "output": "lnl 0.1.0",
       "exit": 0,
-      "seconds": 1.1
+      "seconds": 1.2
     },
     {
       "cmd": "lnl doctor",
-      "output": "                                    lnl doctor                                    \n┌───────────────┬────────────────────────────────────────────────────────────────┐\n│ Check         │ Result                                                         │\n├───────────────┼────────────────────────────────────────────────────────────────┤\n│ OS            │ Windows 11                                                     │\n│ Python        │ 3.13.18                                                        │\n│ RAM total     │ 7.9 GB                                                         │\n│ RAM available │ 1.2 GB                                                         │\n│ Port 9944     │ free                                                           │\n│ Port 9945     │ free                                                           │\n│ Docker        │ found: C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.EXE │\n└───────────────┴────────────────────────────────────────────────────────────────┘\nRecommendation: Lite mode. 1.2 GB of 7.9 GB RAM is free, enough for Lite mode (measured\n~168 MB for chain + miner + validator).",
+      "output": "                                    lnl doctor                                    \n┌───────────────┬────────────────────────────────────────────────────────────────┐\n│ Check         │ Result                                                         │\n├───────────────┼────────────────────────────────────────────────────────────────┤\n│ OS            │ Windows 11                                                     │\n│ Python        │ 3.13.18                                                        │\n│ RAM total     │ 7.9 GB                                                         │\n│ RAM available │ 0.6 GB                                                         │\n│ Port 9944     │ free                                                           │\n│ Port 9945     │ free                                                           │\n│ Docker        │ found: C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.EXE │\n└───────────────┴────────────────────────────────────────────────────────────────┘\nRecommendation: Lite mode, but close apps first. 644 MB of 7.9 GB RAM is free. Lite \nuses about 170 MB (chain + miner + validator), so it will run; but with under 0.7 GB \nfree, Windows is near its limit and everything may slow down.\nTop apps by memory:\n  chrome                     31 processes    2.9 GB\n  Code                       15 processes    1.0 GB\n  claude                      6 processes    0.4 GB\nClosing these would free ~4.3 GB, enough to run Lite comfortably.",
       "exit": 0,
-      "seconds": 1.1
+      "seconds": 3.8
     },
     {
       "cmd": "lnl up",
-      "output": "Lite chain up at 127.0.0.1:63070 in 0.78 s (pid 3724, network label \nws://lite.localnet-lite.invalid, 0.25 s blocks).\nDev accounts funded: //Alice, //Bob, //Charlie, //Dave, //Eve, //Ferdie\nUse it with: LNL_MODE=lite and localnet_lite.connect(). Stop it with: lnl down",
+      "output": "Lite chain up at 127.0.0.1:59128 in 0.99 s (pid 9776, network label \nws://lite.localnet-lite.invalid, 0.25 s blocks).\nDev accounts funded: //Alice, //Bob, //Charlie, //Dave, //Eve, //Ferdie\nUse it with: LNL_MODE=lite and localnet_lite.connect(). Stop it with: lnl down",
       "exit": 0,
-      "seconds": 2.0
+      "seconds": 2.3
     },
     {
       "cmd": "lnl status",
-      "output": "running pid 3724 at 127.0.0.1:63070 (ws://lite.localnet-lite.invalid)\nblock 4  subnets [0, 1]  neurons 1  uptime 1.2 s  RSS 27.7 MB (peak 27.7 MB)",
+      "output": "running pid 9776 at 127.0.0.1:59128 (ws://lite.localnet-lite.invalid)\nblock 5  subnets [0, 1]  neurons 1  uptime 1.6 s  RSS 27.5 MB (peak 27.5 MB)",
       "exit": 0,
-      "seconds": 1.3
+      "seconds": 1.6
     },
     {
       "cmd": "lnl scenario run scenarios/basic.yaml",
       "output": "   1. register_subnet as owner: ok\n   2. register as miner: ok\n   3. start_call as owner: ok\n   4. set_hyperparameter as owner: ok\n   5. serve_axon as miner: ok\n   6. set_weights as owner: ok\n   7. wait_blocks: ok\n   8. wait_epochs: ok\nscenario basic passed on Lite (netuid 2, 29.9 s)",
       "exit": 0,
-      "seconds": 33.3
+      "seconds": 34.2
     },
     {
       "cmd": "lnl down",
       "output": "Lite chain stopped.",
       "exit": 0,
-      "seconds": 1.5
+      "seconds": 2.0
     }
   ]
 }

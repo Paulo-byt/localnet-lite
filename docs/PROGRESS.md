@@ -330,3 +330,20 @@ Don't edit it.
 - **LIMITATIONS U8:** a link stall in the middle of a long-running command (D16).
 - No codespace used: the stop-on-failure and retries are covered by tests with a fake `gh`
   (`tests/test_polish.py`).
+
+### Fix: doctor's Lite threshold message (3 Dec, D17)
+
+- Doctor said "Lite mode needs about 0.7 GB" and recommended Real at 0.5 GB free, though Lite
+  uses about 170 MB and the demo then ran fine. 0.7 GB was Lite plus headroom.
+- **Now three levels:**
+  - 0.7 GB or more free: "Lite mode." ("... which leaves room for Windows and your other
+    apps.")
+  - 168 MB to 0.7 GB: "Lite mode, but close apps first." ("... so it will run; but with under
+    0.7 GB free, Windows is near its limit and everything may slow down."), with the top
+    apps.
+  - Under 168 MB, Lite's own measured peak: "Real mode." ("... less than Lite itself
+    needs."), with the top apps.
+- Amounts under 1 GB print in MB. Tests cover 10 free-RAM levels.
+- The landing-page transcript was recaptured on the laptop at `53d4095` (644 MB free: the
+  "close apps first" line, then the scenario passes on Lite). WALKTHROUGH, QUICKSTART and
+  TROUBLESHOOTING updated.

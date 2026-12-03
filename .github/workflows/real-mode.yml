@@ -63,14 +63,15 @@ jobs:
         run: |
           set -o pipefail
           uv run python tools/compat_parity.py --real ws://127.0.0.1:9944 2>&1 | tee parity-compat.txt
-      # Readiness A4: does the official localnet reveal timelocked (commit-reveal) weights?
-      - name: Commit-reveal end to end on the official localnet
+      # Readiness A4: timelocked (commit-reveal) weights revealed end to end, on both chains
+      # (scenarios/commit_reveal.yaml's parity runs in the loop above).
+      - name: Commit-reveal end to end, official localnet and Lite
         if: success() || failure()
-        continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
           set -o pipefail
           uv run python tools/crv3_probe.py ws://127.0.0.1:9944 2>&1 | tee parity-crv3-real.txt
+          uv run python tools/crv3_probe.py lite 2>&1 | tee parity-crv3-lite.txt
       - name: Summary
         if: always()
         run: |

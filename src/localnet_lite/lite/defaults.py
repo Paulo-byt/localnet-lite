@@ -43,6 +43,10 @@ UNCAPTURED_SUBNET_PARAMS: dict[str, Any] = {
     "Yuma3On": True,
     "LiquidAlphaOn": False,
     "BondsPenalty": 65535,
+    # commit-reveal (D18), the runtime's defaults at 24e1fc7b: DefaultRevealPeriodEpochs,
+    # DEFAULT_MAX_TIMELOCKED_COMMITS_PER_HOTKEY
+    "RevealPeriodEpochs": 1,
+    "MaxTimelockedCommitsPerHotkey": 10,
 }
 
 # The localnet's genesis subnets (0 = root, 1) run at tempo 100, not the 10 a new subnet gets.

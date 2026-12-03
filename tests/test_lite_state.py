@@ -304,7 +304,8 @@ def test_commit_reveal_toggle(chain) -> None:
     assert submit(chain, *call, C, netuid=n, enabled=False)["success"]
     assert submit(chain, *call, SUDO, netuid=n, enabled=False)["success"]  # root may too
     assert err(submit(chain, *call, C, netuid=99, enabled=False)) == "SubnetDoesNotExist"
-    assert err(submit(chain, *call, C, netuid=n, enabled=True)) == "LiteUnsupported"
+    assert submit(chain, *call, C, netuid=n, enabled=True)["success"]  # supported since A4
+    assert chain.subnets[n].params["CommitRevealWeightsEnabled"] is True
     chain.globals["AdminFreezeWindow"] = 10  # the localnet default: blocked except at epochs
     r = submit(chain, *call, C, netuid=n, enabled=False)
     assert err(r) == "AdminActionProhibitedDuringWeightsWindow"

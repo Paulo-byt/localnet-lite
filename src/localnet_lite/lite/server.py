@@ -53,6 +53,17 @@ class Server:
             await asyncio.sleep(self.block_time)
             await self.produce_block()
 
+    async def drand_worker(self, every: float = 0.25) -> None:
+        """What the chain's drand pallet offchain worker does: fetch the quicknet pulses
+        that pending commit-reveal commits wait for (lite/crv3.py). Idle, with no network
+        use, while nothing is committed; the fetch runs on a thread so blocks keep coming."""
+        while True:
+            await asyncio.sleep(every)
+            for round_number in self.chain.drand_rounds_needed()[:8]:
+                sig = await asyncio.to_thread(self.chain.drand.fetch, round_number)
+                if sig is not None:
+                    self.chain.add_pulse(round_number, sig)
+
     async def dispatch(self, op: str, args: dict):
         if op == "shutdown":
             self.stop.set()
@@ -164,10 +175,12 @@ async def serve(port: int, block_time: float, state_dir: Path | None, chain: Cha
         )
     print(f"LISTENING {real_port}", flush=True)
     clock = asyncio.create_task(server.clock())
+    drand = asyncio.create_task(server.drand_worker())
     try:
         await server.stop.wait()
     finally:
         clock.cancel()
+        drand.cancel()
         srv.close()
         for w in list(server.writers):
             w.close()

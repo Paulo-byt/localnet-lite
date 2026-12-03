@@ -11,6 +11,7 @@ of the official localnet (defaults.py). Emissions are an APPROXIMATION, not Yuma
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import ipaddress
 import math
@@ -20,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import fixed, yuma
+from . import crv3, fixed, yuma
 from .defaults import GENESIS_SUBNET_PARAMS, Defaults
 from .mlkem import encapsulation_key
 
@@ -148,6 +149,15 @@ def _ensure(cond: bool, name: str) -> None:
         raise LiteError(name)
 
 
+def _as_bytes(v: Any) -> bytes:
+    """A Vec<u8> call argument: bytes over the wire, or a 0x-hex string."""
+    if isinstance(v, (bytes, bytearray, memoryview)):
+        return bytes(v)
+    if isinstance(v, str):
+        return bytes.fromhex(v.removeprefix("0x"))
+    return bytes(v)
+
+
 def _hash(*parts: Any) -> str:
     return "0x" + hashlib.blake2b(repr(parts).encode(), digest_size=32).hexdigest()
 
@@ -219,6 +229,9 @@ class Subnet:
     tao_in: int = 0  # pool TAO reserve (rao); starts at the lock, as on the real chain
     alpha_in: int = 0  # pool alpha reserve
     stakes: dict[tuple[str, str], int] = field(default_factory=dict)  # (hotkey, coldkey) -> alpha
+    epoch_index: int = 0  # SubnetEpochIndex: +1 each time the epoch fires
+    # TimelockedWeightCommits (mechanism 0): epoch -> [(hotkey, block, commit, reveal round)]
+    commits: dict[int, list[tuple[str, int, bytes, int]]] = field(default_factory=dict)
 
     def uid_of(self, hotkey: str) -> int | None:
         return next((n.uid for n in self.neurons if n.hotkey == hotkey), None)
@@ -229,8 +242,15 @@ class Subnet:
 
 
 class Chain:
-    def __init__(self, defaults: Defaults, clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self,
+        defaults: Defaults,
+        clock: Callable[[], float] = time.time,
+        drand: crv3.DrandBackend | None = None,
+    ) -> None:
         self.d = defaults
+        self.drand = drand or crv3.DrandBackend()
+        self.pulses: OrderedDict[int, str] = OrderedDict()  # Drand.Pulses: round -> signature
         self.head = 0
         self.clock = clock
         self.genesis_ms = int(clock() * 1000)
@@ -242,6 +262,7 @@ class Chain:
         # (block_hash, ext_hash) -> result, oldest first, at most RECENT_RESULTS
         self.results: OrderedDict[tuple[str, str], dict] = OrderedDict()
         self.globals = dict(defaults.globals)
+        self.globals.setdefault("CommitRevealWeightsVersion", crv3.COMMIT_REVEAL_VERSION)
         self.mev_key = encapsulation_key()
         self.genesis = _hash("lnl-genesis", defaults.spec_version)
         self.free[DEV_COLDKEYS["alice"]] = defaults.alice_free_rao
@@ -806,10 +827,122 @@ class Chain:
         if sn is not None:
             self._ensure_admin_window_open(sn)
         _ensure(sn is not None, "SubnetDoesNotExist")
-        if enabled:
-            raise Unsupported("commit-reveal weights (drand timelock)")
-        sn.params["CommitRevealWeightsEnabled"] = False
+        sn.params["CommitRevealWeightsEnabled"] = bool(enabled)
         return [_event("SubtensorModule", "CommitRevealEnabled", [int(netuid), bool(enabled)])]
+
+    def _tx_AdminUtils_sudo_set_commit_reveal_weights_interval(
+        self, signer: str, netuid: int, interval: int
+    ) -> list:
+        """admin-utils sudo_set_commit_reveal_weights_interval: owner or root, window, exists,
+        then set_reveal_period's bounds."""
+        sn = self.subnets.get(int(netuid))
+        if sn is not None and signer not in (sn.owner_coldkey, SUDO):
+            raise LiteError("NotSubnetOwner")
+        if sn is not None:
+            self._ensure_admin_window_open(sn)
+        _ensure(sn is not None, "SubnetDoesNotExist")
+        _ensure(int(interval) <= crv3.MAX_REVEAL_PERIOD, "RevealPeriodTooLarge")
+        _ensure(int(interval) >= crv3.MIN_REVEAL_PERIOD, "RevealPeriodTooSmall")
+        sn.params["RevealPeriodEpochs"] = int(interval)
+        return [_event("SubtensorModule", "CommitRevealPeriodsSet", [int(netuid), int(interval)])]
+
+    # -- commit-reveal (lite/crv3.py; subnets/weights.rs, coinbase/reveal_commits.rs) -------
+    def _should_run_epoch(self, sn: Subnet) -> bool:
+        tempo = int(sn.params["Tempo"])
+        return tempo > 0 and self.head - sn.last_epoch >= tempo
+
+    def _current_epoch_with_lookahead(self, sn: Subnet) -> int:
+        """weights.rs: SubnetEpochIndex, +1 if this block's epoch hasn't fired yet."""
+        return sn.epoch_index + (1 if self._should_run_epoch(sn) else 0)
+
+    def _tx_SubtensorModule_commit_timelocked_weights(
+        self, hotkey: str, netuid: int, commit: Any, reveal_round: int, commit_reveal_version: int
+    ) -> list:
+        return self._tx_SubtensorModule_commit_timelocked_mechanism_weights(
+            hotkey, netuid, 0, commit, reveal_round, commit_reveal_version
+        )
+
+    def _tx_SubtensorModule_commit_timelocked_mechanism_weights(
+        self,
+        hotkey: str,
+        netuid: int,
+        mecid: int,
+        commit: Any,
+        reveal_round: int,
+        commit_reveal_version: int,
+    ) -> list:
+        """weights.rs internal_commit_timelocked_weights (exact order, Yuma mechanism)."""
+        netuid, mecid = int(netuid), int(mecid)
+        sn = self._subnet(netuid, "MechanismDoesNotExist")
+        _ensure(mecid < int(sn.params.get("MechanismCountCurrent", 1)), "MechanismDoesNotExist")
+        _ensure(bool(sn.params.get("CommitRevealWeightsEnabled")), "CommitRevealDisabled")
+        version = int(self.globals.get("CommitRevealWeightsVersion") or 0)
+        _ensure(int(commit_reveal_version) == version, "IncorrectCommitRevealVersion")
+        uid = sn.uid_of(hotkey)
+        _ensure(uid is not None, "HotKeyNotRegisteredInSubNet")
+        last, limit = sn.neurons[uid].last_update, int(sn.params["WeightsSetRateLimit"])
+        _ensure(last == 0 or self.head - last >= limit, "CommittingWeightsTooFast")
+        epoch = self._current_epoch_with_lookahead(sn)
+        data = _as_bytes(commit)
+        _ensure(len(data) <= crv3.YUMA_COMMIT_SIZE_BYTES, "CommitPayloadTooLarge")
+        queue = sn.commits.setdefault(epoch, [])
+        mine = sum(1 for who, *_ in queue if who == hotkey)
+        cap = int(sn.params.get("MaxTimelockedCommitsPerHotkey") or crv3.MAX_COMMITS_PER_HOTKEY)
+        if mine >= cap:
+            if not queue:
+                sn.commits.pop(epoch, None)
+            raise LiteError("TooManyUnrevealedCommits")
+        queue.append((hotkey, self.head, data, int(reveal_round)))
+        sn.neurons[uid].last_update = self.head
+        netuid_index = mecid * 4096 + netuid
+        return [
+            _event(
+                "SubtensorModule",
+                "TimelockedWeightsCommitted",
+                [hotkey, netuid_index, crv3.blake2_256(data), int(reveal_round)],
+            )
+        ]
+
+    def _reveal_commits(self, sn: Subnet) -> None:
+        """reveal_commits.rs reveal_crv3_commits_for_subnet, every block before the epoch."""
+        if not sn.commits:
+            return
+        period = int(sn.params.get("RevealPeriodEpochs") or crv3.DEFAULT_REVEAL_PERIOD)
+        cur = self._current_epoch_with_lookahead(sn)
+        reveal_epoch = max(0, cur - period)
+        for epoch in [e for e in sn.commits if e < reveal_epoch]:  # expired
+            del sn.commits[epoch]
+        if cur < period:
+            return
+        unrevealed = []
+        for who, block, data, round_number in sn.commits.pop(reveal_epoch, []):
+            sig = self.pulses.get(round_number)
+            if sig is None:  # the pulse hasn't arrived: retried every block of this epoch
+                unrevealed.append((who, block, data, round_number))
+                continue
+            plain = self.drand.decrypt(data, round_number, sig)
+            payload = None if plain is None else crv3.decode_payload(plain, crv3.account_id(who))
+            if payload is None:
+                continue
+            uids, values, version_key = payload
+            with contextlib.suppress(LiteError):  # a failed set is skipped, as on the chain
+                self._tx_SubtensorModule_set_mechanism_weights(
+                    who, sn.netuid, 0, uids, values, version_key
+                )
+        if unrevealed:
+            sn.commits[reveal_epoch] = unrevealed
+
+    def drand_rounds_needed(self) -> list[int]:
+        """Rounds of pending commits whose pulse Lite doesn't have yet and that are
+        published (the drand pallet's offchain worker fetches these on the chain)."""
+        now = crv3.current_round(self.clock())
+        want = {r for sn in self.subnets.values() for q in sn.commits.values() for *_, r in q}
+        return sorted(r for r in want if r not in self.pulses and r <= now)
+
+    def add_pulse(self, round_number: int, signature: str) -> None:
+        self.pulses[int(round_number)] = signature
+        while len(self.pulses) > crv3.KEEP_PULSES:
+            self.pulses.popitem(last=False)
 
     def next_epoch_start_block(self, netuid: int) -> int | None:
         """coinbase/run_coinbase.rs get_next_epoch_start_block (24e1fc7b): LastEpochBlock +
@@ -841,6 +974,7 @@ class Chain:
         pay), as on the real chain: they assign permits and activity."""
         if sn.netuid == 0:
             return
+        self._reveal_commits(sn)  # block_step.rs: reveal matured weights, then the coinbase
         if sn.first_emission is not None and self.head >= sn.first_emission:
             alpha_out = block_emission(sn.alpha_out_issued)
             sn.alpha_out_issued += alpha_out
@@ -883,6 +1017,7 @@ class Chain:
             )
         )
         sn.last_epoch = self.head
+        sn.epoch_index += 1  # SubnetEpochIndex, which commit-reveal keys commits by
         for n in ns:
             u = n.uid
             n.active = out.active[u]
@@ -925,6 +1060,8 @@ class Chain:
             "Burn",
             "CollateralLockShare",
             "CommitRevealWeightsEnabled",
+            "RevealPeriodEpochs",
+            "MaxTimelockedCommitsPerHotkey",
             "MaxWeightsLimit",
             "MechanismCountCurrent",
             "MinAllowedWeights",
@@ -953,6 +1090,9 @@ class Chain:
     )
 
     def read(self, module: str, item: str, p: list) -> Any:
+        if (module, item) == ("Drand", "LastStoredRound"):
+            # the round the chain's drand worker keeps up with (Lite fetches pulses on demand)
+            return crv3.current_round(self.clock())
         if (module, item) == ("Timestamp", "Now"):
             return self.timestamp_ms(self.head)  # a read pinned to an old block sees now (B2)
         if module == "SubtensorModule":
@@ -972,6 +1112,9 @@ class Chain:
             simple = {
                 "SubnetworkN": len(sn.neurons),
                 "LastEpochBlock": sn.last_epoch,
+                "SubnetEpochIndex": sn.epoch_index,
+                "BlocksSinceLastStep": self.head - sn.last_epoch,
+                "PendingEpochAt": 0,  # no owner-triggered epochs on Lite
                 "SubnetLocked": sn.locked,
                 "NetworkRegisteredAt": sn.registered_at,
                 "SubnetOwner": sn.owner_coldkey,
@@ -1012,13 +1155,21 @@ class Chain:
         """A per-subnet item queried for a subnet that doesn't exist: the storage default."""
         if item in {"LastUpdate", "ValidatorPermit", "Weights", "Bonds"}:
             return []
-        if item in {"SubnetworkN", "SubnetLocked", "NetworkRegisteredAt", "Burn", "LastEpochBlock"}:
+        if item in {"SubnetworkN", "SubnetLocked", "NetworkRegisteredAt", "Burn", "LastEpochBlock",
+                    "SubnetEpochIndex", "BlocksSinceLastStep", "PendingEpochAt"}:  # fmt: skip
             return 0
         if item in self.PARAM_ITEMS:  # ValueQuery: the runtime's default (e.g. DefaultTempo)
             return self.d.subnet.get(item)
         return None
 
     def read_map(self, module: str, item: str, p: list) -> list:
+        if (module, item) == ("SubtensorModule", "TimelockedWeightCommits") and p:
+            sn = self.subnets.get(int(p[0]) % 4096)
+            return (
+                []
+                if sn is None
+                else [[e, [list(c) for c in q]] for e, q in sorted(sn.commits.items())]
+            )
         if (module, item) == ("SubtensorModule", "TokenSymbol"):
             return [[n, s.symbol] for n, s in sorted(self.subnets.items())]
         if (module, item) == ("SubtensorModule", "NetworksAdded"):

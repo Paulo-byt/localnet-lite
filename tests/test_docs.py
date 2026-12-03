@@ -24,7 +24,10 @@ RAISE = re.compile(
     re.S,
 )
 # Programmer errors no CLI path can trigger (checked here so new ones are a conscious choice).
-INTERNAL = ("backend must be 'lite' or 'real'",)
+INTERNAL = (
+    "backend must be 'lite' or 'real'",
+    "not enough data",  # lite/crv3.py: a short SCALE payload, always caught (the commit is skipped)
+)
 PRINTS = re.compile(r"\[(?:red|yellow)\]([^\[\"]{12,})")
 
 

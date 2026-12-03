@@ -84,9 +84,9 @@ class StartCall(_ByRole):
 
 class SetHyperparameter(_ByRole):
     action: Literal["set_hyperparameter"]
-    # Lite models only this owner hyperparameter (commit-reveal is unsupported: D8).
+    # The owner hyperparameter scenarios set: commit-reveal off (basic) or on (D18).
     name: Literal["commit_reveal_weights_enabled"]
-    value: Literal[False]
+    value: bool
 
 
 class ServeAxon(_ByRole):

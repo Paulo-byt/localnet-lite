@@ -1,0 +1,23 @@
+﻿# Commit-reveal weights (CRV3, drand timelock), readiness A4: basic.yaml with commit-reveal ON.
+# The owner's set_weights becomes a timelocked commit (the SDK encrypts the weights to a
+# drand round); the chain reveals it at the next epoch with that round's drand pulse, then
+# the epoch runs Yuma on the revealed weights. Needs the internet for the drand pulse, on
+# Lite as on the official localnet (its drand pallet fetches pulses the same way).
+#
+#   lnl parity scenarios/commit_reveal.yaml
+name: commit_reveal
+description: Owner validates with commit-reveal on; weights are revealed at the next epoch.
+roles:
+  owner: charlie
+  miner: bob
+steps:
+  - {action: register_subnet, as: owner}
+  - {action: register, as: miner}
+  - {action: start_call, as: owner}
+  - {action: set_hyperparameter, as: owner, name: commit_reveal_weights_enabled, value: true}
+  - {action: serve_axon, as: miner, port: 8091}
+  # a timelocked commit, after WeightsSetRateLimit (100 blocks from registration)
+  - {action: set_weights, as: owner, weights: {miner: 1.0}}
+  - {action: wait_blocks, blocks: 1}
+  # revealed at the start of the next epoch; Yuma runs on it; observe after two
+  - {action: wait_epochs, epochs: 2}

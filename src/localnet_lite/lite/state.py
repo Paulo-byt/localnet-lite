@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import crv3, fixed, prices, yuma
-from .defaults import GENESIS_SUBNET_PARAMS, Defaults
+from .defaults import GENESIS_POOLS, GENESIS_SUBNET_PARAMS, Defaults
 from .mlkem import encapsulation_key
 
 U16_MAX = 65535
@@ -98,6 +98,27 @@ def swap_fee(amount: int) -> int:
 def pool_price_rao(sn) -> int:
     """Rao of TAO per alpha (current_alpha_price): tao_in / alpha_in at equal weights."""
     return sn.tao_in * RAO // sn.alpha_in if sn.alpha_in else 0
+
+
+def median_alpha_price_bits(subnets) -> int:
+    """stake_utils.rs get_median_subnet_alpha_price, as U64F64 bits: the median of the
+    non-root subnets' positive alpha prices (the mean of the middle two for an even count);
+    1.0 when there are none."""
+    one = 1 << 64
+    prices_ = sorted(
+        (sn.tao_in << 64) // sn.alpha_in
+        for sn in subnets
+        if sn.netuid != 0 and sn.alpha_in and sn.tao_in
+    )
+    if not prices_:
+        return one
+    lo, hi = prices_[(len(prices_) - 1) // 2], prices_[len(prices_) // 2]
+    return (lo + hi) // 2
+
+
+def pool_alpha_for_lock(lock: int, median_bits: int) -> int:
+    """subnet.rs do_register_network: the new pool's alpha = floor(lock / median price)."""
+    return ((lock << 128) // median_bits) >> 64 if median_bits else 0
 
 
 def alpha_for_tao(sn, tao: int) -> int:
@@ -579,8 +600,10 @@ class Chain:
         lock = self.network_lock_cost()  # root.rs get_network_lock_cost (B3)
         _ensure(self.free.get(coldkey, 0) >= lock, "CannotAffordLockCost")
         netuid = next(n for n in range(1, 1 << 16) if n not in self.subnets)
+        median = median_alpha_price_bits(self.subnets.values())  # before this subnet exists
         self.free[coldkey] -= lock
-        self._create_subnet(netuid, coldkey, hotkey, lock=lock, at=self.head)
+        sn = self._create_subnet(netuid, coldkey, hotkey, lock=lock, at=self.head)
+        sn.alpha_in = pool_alpha_for_lock(lock, median)  # the pool's alpha at the median price
         self.globals["NetworkLastLockCost"] = lock
         self.last_lock_block = self.head
         return [
@@ -592,6 +615,7 @@ class Chain:
         params = dict(self.d.subnet)
         if at == 0:  # the localnet's own genesis subnets
             params.update(GENESIS_SUBNET_PARAMS.get(netuid, {}))
+            lock = GENESIS_POOLS.get(netuid, lock)  # their pools (SubnetTAO = SubnetAlphaIn)
         symbol = self.d.token_symbols.get(netuid) or GREEK[(netuid - 1) % len(GREEK)]
         sn = Subnet(
             netuid=netuid,

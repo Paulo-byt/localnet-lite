@@ -57,6 +57,9 @@ UNCAPTURED_SUBNET_PARAMS: dict[str, Any] = {
 # (real-mode CI run 47199880581: Tempo 100 on both, root's LastEpochBlock 0, subnet 1's on
 # multiples of 100). Root never runs an epoch, on Lite as on the chain.
 GENESIS_SUBNET_PARAMS: dict[int, dict[str, Any]] = {0: {"Tempo": 100}, 1: {"Tempo": 100}}
+# Subnet 1's pool at genesis: SubnetTAO = SubnetAlphaIn = 10 TAO, price 1 (tools/pool_probe.py on
+# the official localnet, real-mode CI run 47221123279). It sets the median price new pools use.
+GENESIS_POOLS: dict[int, int] = {1: 10 * 10**9}
 
 
 @dataclass(frozen=True)

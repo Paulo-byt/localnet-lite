@@ -43,7 +43,9 @@ jobs:
       - name: lnl parity, every scenario
         run: |
           status=0
-          for f in scenarios/*.yaml; do
+          # staking first, on the fresh chain: a new pool starts from the chain's registration
+          # history (lock cost, median price; LIMITATIONS B12), which is then the same as Lite's
+          for f in scenarios/staking.yaml $(ls scenarios/*.yaml | grep -v staking.yaml); do
             s=$(basename "$f" .yaml)
             if ! uv run lnl parity "$f" --real-endpoint ws://127.0.0.1:9944 --json "parity-$s.json" \
                 > "parity-$s.txt" 2>&1; then

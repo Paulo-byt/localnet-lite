@@ -100,6 +100,47 @@ uv run --project ../localnet-lite python -m pytest
 uv run --project ../localnet-lite lnl scenario run scenario.yaml
 ```
 
+## Inside a GitHub Codespace
+
+The README's **Open in GitHub Codespaces** button needs nothing on your machine but a
+browser. The codespace has the repository, uv, and the **official localnet already running**
+on `localhost:9944`. So you can try Lite there, and Real mode against that node, without
+`lnl up --real`, which is for reaching a codespace from your laptop. In the codespace's
+terminal:
+
+```bash codespace
+uv sync --extra sdk
+uv run lnl doctor
+uv run lnl up
+export LNL_MODE=lite
+uv run python -m examples.reference_subnet.owner
+uv run python -m examples.reference_subnet.miner --port 8091 &
+MINER=$!
+uv run python -m examples.reference_subnet.validator --rounds 1
+kill "$MINER"
+uv run lnl down
+```
+
+Then the same subnet on the official localnet in this codespace, and the parity check:
+
+```bash codespace
+export LNL_MODE=real
+uv run python -m localnet_lite.real_setup
+uv run python -m examples.reference_subnet.owner
+uv run python -m examples.reference_subnet.miner --port 8091 &
+MINER=$!
+uv run python -m examples.reference_subnet.validator --rounds 1
+kill "$MINER"
+uv run lnl parity scenarios/basic.yaml
+```
+
+With `LNL_MODE=real` and no `lnl up --real`, `connect()` uses `ws://127.0.0.1:9944`: here,
+that is the codespace's own node. The miner and validator use subnet 2, the first one a fresh
+chain creates. If the owner prints another number (the chain has run before), run the
+`export LNL_NETUID=...` line it prints first. CI runs both blocks, as written, inside this devcontainer
+(`real-mode.yml`, job `devcontainer`). The codespace counts against your Codespaces quota
+([REAL_MODE.md](REAL_MODE.md#costs-and-quota)); stop it when you're done.
+
 ## Next
 
 - The real chain: `uv run lnl up --real` runs the official localnet in a GitHub Codespace

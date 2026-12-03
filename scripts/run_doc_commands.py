@@ -8,6 +8,9 @@ Collects every fenced block whose info string is `<shell> <tag>` (for example
 substitution: with `--repo PATH`, `git clone https://github.com/Paulo-byt/localnet-lite` is
 cloned from PATH instead, so CI tests the commit under test rather than whatever main is.
 Afterwards it always runs `lnl down` in the clone, so a failure leaves nothing running.
+
+With `--emit PATH` it only writes the script there (for running it somewhere else, such as
+inside the devcontainer: CI's Codespace check).
 """
 
 from __future__ import annotations
@@ -46,10 +49,17 @@ def main() -> int:
     ap.add_argument("doc", type=Path)
     ap.add_argument("tag")
     ap.add_argument("--shell", choices=["bash", "powershell"], required=True)
-    ap.add_argument("--workdir", type=Path, required=True)
+    ap.add_argument("--workdir", type=Path, default=None)
+    ap.add_argument("--emit", type=Path, default=None, help="write the script here; don't run")
     ap.add_argument("--repo", default=None, help="clone this path instead of GitHub")
     args = ap.parse_args()
     text = script(args.doc.read_text(encoding="utf-8"), args.shell, args.tag, args.repo)
+    if args.emit:
+        args.emit.write_text(text, encoding="utf-8", newline="\n")
+        print(f"wrote {args.emit} ({len(text.splitlines())} lines)")
+        return 0
+    if args.workdir is None:
+        ap.error("--workdir is required unless --emit is given")
     args.workdir.mkdir(parents=True, exist_ok=True)
     ext = ".sh" if args.shell == "bash" else ".ps1"
     path = args.workdir / f"doc-commands{ext}"

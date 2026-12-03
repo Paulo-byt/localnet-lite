@@ -28,6 +28,11 @@
     },
     "ghcr.io/devcontainers/features/sshd:1": {}
   },
+  // uv, so `uv run lnl ...` works in a codespace opened with the README's button
+  // (QUICKSTART "Inside a GitHub Codespace", checked in CI). One static binary from astral's
+  // installer, pinned; uv fetches Python 3.13 and the SDK on first use. No apt packages
+  // (D11: apt extras took 18 min).
+  "postCreateCommand": "curl -LsSf https://astral.sh/uv/0.13.10/install.sh | sudo env UV_INSTALL_DIR=/usr/local/bin INSTALLER_NO_MODIFY_PATH=1 sh",
   "hostRequirements": { "cpus": 2 },
   "customizations": {
     "codespaces": { "openFiles": ["docs/REAL_MODE.md"] }

@@ -145,7 +145,7 @@ jobs:
 
   devcontainer:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build and start the Real-mode devcontainer
@@ -166,6 +166,20 @@ jobs:
             exit 1'
           echo
           echo "RPC answered $(( $(date +%s) - start )) s after the container was up" | tee -a "$GITHUB_STEP_SUMMARY"
+      # The README's "Open in GitHub Codespaces" button opens this devcontainer. Run the
+      # QUICKSTART's "Inside a GitHub Codespace" blocks in it, as written: Lite and the
+      # reference subnet, then the same on the container's own official localnet, and parity.
+      - name: Inside the codespace, the QUICKSTART commands as written
+        run: |
+          set -o pipefail
+          python3 scripts/run_doc_commands.py docs/QUICKSTART.md codespace --shell bash --emit .codespace-commands.sh
+          npx --yes @devcontainers/cli@0.91.0 exec --workspace-folder . bash -c '
+            start=$(date +%s)
+            bash .codespace-commands.sh; code=$?
+            uv run --no-sync lnl down || true
+            echo "codespace commands: exit $code after $(( $(date +%s) - start )) s"
+            exit $code' 2>&1 | tee codespace-commands.log
+          { echo "## Inside a codespace (QUICKSTART)"; echo '```'; tail -40 codespace-commands.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       # Codespaces forwarding needs both (live run, 30 Nov): node in the workspace
       # container, and the port reachable from the host side.
       - name: Node in the workspace container; the RPC port from the host

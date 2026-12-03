@@ -1,0 +1,68 @@
+name: Soak (Lite, Windows)
+
+# Readiness A5: Lite + the reference miner and validator for a while on Windows; each
+# process's memory must stay flat (tools/soak.py). 10 minutes on every push to main; run it
+# by hand for longer (the 60-minute evidence: docs/evidence/soak_lite.md).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "How long to run"
+        default: "60"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soak-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  soak:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      attestations: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MINUTES: ${{ github.event.inputs.minutes || '10' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      # The SDK on Windows exactly as in ci.yml sdk-windows (our attested wheel).
+      - name: Download, verify and install the SDK
+        run: |
+          CORE=$(uv run --no-project --python 3.13 python spikes/windows_wheel/pins.py --print core_version)
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --json tagName -q '.[].tagName' \
+                | grep "^bittensor-core-${CORE}-win_amd64-" | head -1)
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir wheels
+          (cd wheels && sha256sum -c SHA256SUMS)
+          gh attestation verify wheels/*.whl --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/windows-wheel.yml"
+          uv sync --locked
+          uv export --extra sdk --no-hashes --no-emit-project --quiet -o sdk-requirements.txt
+          uv pip install --only-binary :all: --find-links wheels -r sdk-requirements.txt
+      - name: Soak for ${{ env.MINUTES }} minutes
+        run: |
+          set -o pipefail
+          uv run --no-sync python tools/soak.py --minutes "$MINUTES" --json soak.json --markdown soak.md 2>&1 | tail -60
+      - name: Summary
+        if: always()
+        run: cat soak.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: soak-${{ env.MINUTES }}min
+          path: |
+            soak.json
+            soak.md
+          if-no-files-found: warn

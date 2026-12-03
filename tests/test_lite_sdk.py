@@ -108,7 +108,9 @@ def test_blocks_stream_is_endless(chain) -> None:
 def test_reads_through_the_client(chain) -> None:
     async def body():
         async with bt.Client(LITE_NETWORK, substrate=lite(chain)) as c:
-            assert await c.query(S.Tempo, [1]) == load_defaults().subnet["Tempo"]
+            # the genesis subnet runs at 100, as on the official localnet (GENESIS_SUBNET_PARAMS)
+            assert await c.query(S.Tempo, [1]) == 100
+            assert await c.query(S.Tempo, [99]) == load_defaults().subnet["Tempo"]  # default
             assert await c.query(S.SubnetEpochConsensus, [1]) == "Yuma"
             assert dict(await c.query_map(S.TokenSymbol))[1] == "\N{GREEK SMALL LETTER ALPHA}"
             mg = await c.subnets.metagraph(1)

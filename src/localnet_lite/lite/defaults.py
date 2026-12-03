@@ -45,6 +45,12 @@ UNCAPTURED_SUBNET_PARAMS: dict[str, Any] = {
     "BondsPenalty": 65535,
 }
 
+# The localnet's genesis subnets (0 = root, 1) run at tempo 100, not the 10 a new subnet gets.
+# The capture didn't read them; tools/compat_parity.py read them from the official localnet
+# (real-mode CI run 47199880581: Tempo 100 on both, root's LastEpochBlock 0, subnet 1's on
+# multiples of 100). Root never runs an epoch, on Lite as on the chain.
+GENESIS_SUBNET_PARAMS: dict[int, dict[str, Any]] = {0: {"Tempo": 100}, 1: {"Tempo": 100}}
+
 
 @dataclass(frozen=True)
 class Defaults:

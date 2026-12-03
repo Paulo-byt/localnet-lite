@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import fixed, yuma
-from .defaults import Defaults
+from .defaults import GENESIS_SUBNET_PARAMS, Defaults
 from .mlkem import encapsulation_key
 
 U16_MAX = 65535
@@ -549,6 +549,8 @@ class Chain:
 
     def _create_subnet(self, netuid: int, coldkey: str, hotkey: str, lock: int, at: int) -> Subnet:
         params = dict(self.d.subnet)
+        if at == 0:  # the localnet's own genesis subnets
+            params.update(GENESIS_SUBNET_PARAMS.get(netuid, {}))
         symbol = self.d.token_symbols.get(netuid) or GREEK[(netuid - 1) % len(GREEK)]
         sn = Subnet(
             netuid=netuid,

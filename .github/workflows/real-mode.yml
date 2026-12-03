@@ -63,6 +63,14 @@ jobs:
         run: |
           set -o pipefail
           uv run python tools/compat_parity.py --real ws://127.0.0.1:9944 2>&1 | tee parity-compat.txt
+      # Readiness A4: does the official localnet reveal timelocked (commit-reveal) weights?
+      - name: Commit-reveal end to end on the official localnet
+        if: success() || failure()
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          uv run python tools/crv3_probe.py ws://127.0.0.1:9944 2>&1 | tee parity-crv3-real.txt
       - name: Summary
         if: always()
         run: |
@@ -184,8 +192,9 @@ jobs:
             start=$(date +%s)
             bash .codespace-commands.sh; code=$?
             echo "--- left running after the commands (should be none):"
-            ps -eo pid,args | grep -E "reference_subnet|lnl-state" | grep -v grep || echo "none"
-            pkill -f reference_subnet || true
+            # [r]: the pattern must not match this bash -c command line itself
+            ps -eo pid,args | grep -E "[r]eference_subnet|[l]nl-state" || echo "none"
+            pkill -f "[r]eference_subnet" || true
             uv run --no-sync lnl down || true
             echo "codespace commands: exit $code after $(( $(date +%s) - start )) s"
             exit $code' 2>&1 | tee codespace-commands.log

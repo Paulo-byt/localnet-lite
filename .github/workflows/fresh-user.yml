@@ -42,3 +42,64 @@ jobs:
           start=$(date +%s)
           uv run --no-project --python 3.13 python scripts/run_doc_commands.py docs/QUICKSTART.md quickstart --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/quickstart" --repo "$GITHUB_WORKSPACE"
           echo "QUICKSTART on $RUNNER_OS: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Readiness C1/C2: install from a wheel in ONE command, as from PyPI, on a clean runner with
+  # no checkout of this repository. Windows also finds our attested bittensor-core wheel on
+  # the GitHub release (--find-links); --only-binary bittensor-core makes a Rust build
+  # impossible everywhere.
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv build --wheel
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lnl-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+
+  install:
+    needs: wheel
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        installer: [pip, uv]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      INSTALLER: ${{ matrix.installer }}
+      FIND_LINKS: https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
+    steps:
+      # no checkout: only the wheel, as a user who installs from PyPI has
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lnl-wheel
+          path: wheel
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Install in one command (${{ matrix.installer }})
+        run: |
+          set -x
+          W=$(ls wheel/*.whl)
+          uv venv --seed --python 3.13 venv
+          if [ "$RUNNER_OS" = Windows ]; then PY=venv/Scripts/python; LINKS="--find-links $FIND_LINKS"; else PY=venv/bin/python; LINKS=""; fi
+          start=$(date +%s)
+          if [ "$INSTALLER" = pip ]; then
+            "$PY" -m pip install "$W[sdk]" --only-binary bittensor-core $LINKS
+          else
+            uv pip install --python "$PY" "$W[sdk]" --only-binary bittensor-core $LINKS
+          fi
+          echo "install: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          "$PY" -c "import importlib.metadata as m; print('bittensor', m.version('bittensor'), '| bittensor-core', m.version('bittensor-core'))" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: It works without the repository
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then source venv/Scripts/activate; else source venv/bin/activate; fi
+          lnl --version
+          lnl doctor
+          lnl new subnet smoke --dir .
+          lnl scenario run smoke/scenario.yaml --block-time 0.05
+          lnl up && lnl status && lnl down

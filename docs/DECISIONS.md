@@ -641,3 +641,80 @@ Lite plus 0.5 GB of headroom, and the message called the whole of it Lite's need
   "enough for Lite mode, still short of the comfortable 0.7 GB", or "still not enough for
   Lite mode".
 - macOS and Linux get their own name in place of "Windows".
+
+---
+
+## D18. Commit-reveal weights in Lite, ported from the runtime (2026-12-03)
+
+**Why.** Lite refused commit-reveal (B1). The official localnet reveals timelocked weights
+end to end: a CI probe saw a commit revealed 4 blocks later, with the drand pulse its drand
+pallet had fetched.
+
+**What.** `lite/crv3.py` and `state.py` port two functions at 24e1fc7b:
+- `subnets/weights.rs internal_commit_timelocked_weights`, the commit's checks in order;
+- `coinbase/reveal_commits.rs reveal_crv3_commits_for_subnet`. Each block, before the epoch,
+  commits made `RevealPeriodEpochs` epochs earlier are decrypted with their round's pulse
+  and applied through the normal set-weights path. A missing pulse is retried every block
+  of the reveal epoch. Undecryptable, mismatched-hotkey or failing commits are dropped, as
+  on the chain. Commits are keyed by `SubnetEpochIndex`, with the runtime's lookahead.
+
+**Drand.** lnl-state's worker does what the drand pallet's offchain worker does: it fetches
+the quicknet pulses that pending commits wait for. It only runs while commits are pending,
+and fetches on a thread. Decryption uses bittensor-core (the SDK's own native part), which
+wraps the stored ciphertext as its `UserData`; it is loaded on the first reveal.
+
+**Choices.**
+- Lite keeps commit-reveal off by default (B6), so it still works offline; a subnet opts in
+  with the hyperparameter.
+- Reveals need the internet, on Lite as on the chain.
+
+**Proof.** `scenarios/commit_reveal.yaml` reaches PARITY against the official localnet;
+`tools/crv3_probe.py` reveals end to end on both chains.
+
+---
+
+## D19. Real mode survives a link stall in the middle of a command (2026-12-03; extends D16)
+
+**Why.** D16 protected connecting; a stall after connecting still ended a long-running
+command, because the SDK's transport gives up after 5 reconnects (U8).
+
+**What.** On the link `lnl up --real` manages, Real mode's client:
+- builds the SDK client with its public `retry_forever`, so the transport keeps reconnecting
+  and resubmits pending requests (unanswered requests already trigger a reconnect). Each
+  connect attempt is capped at 60 s, so the first connect still fails clearly;
+- runs a link keeper while connected: every 10 s one RPC through the link; if it doesn't
+  answer, the forwarder is restored, and if that fails the command ends with the one-line
+  message;
+- re-subscribes block waits to the same target block, because a reconnect ends subscriptions.
+
+An `LNL_REAL_ENDPOINT` (not ours to manage) keeps the SDK defaults.
+
+**Proof.** The CI drill's step 6: one connection read and waited for 120 s while its
+forwarder was killed and then stalled, and carried on (block 696 to 1086).
+
+---
+
+## D20. Registration prices and the new pool, as the runtime; what's left of B12 (2026-12-04)
+
+**Ported** (24e1fc7b, to the rao, `lite/prices.py`):
+- the burn decays every block by f, where f^BurnHalfLife = 1/2 (Q32 binary search), and is
+  bumped by BurnIncreaseMult (U64F64 1.26) after each burned registration, within
+  [MinBurn, MaxBurn];
+- the network lock cost (`get_network_lock_cost`): twice the last lock minus
+  last_lock/100800 per block since, at least the minimum;
+- a new pool's alpha is lock / the median alpha price of the existing subnets, and subnet 1's
+  genesis pool is 10 TAO / 10 alpha (measured).
+
+The capture didn't record the burn half-life, the multiplier or the reduction interval; their
+runtime defaults are used.
+
+**Not ported, so B12 remains** (measured, [pool probe](evidence/pool_probe_2026-12-03.md)): the
+coinbase's TAO side. Each block, every emitting subnet gets a share of 1 TAO (by
+moving-average price, through an emission gate). What can't be injected as liquidity (capped
+by root proportion) buys alpha from the pool. On a fresh chain a lone subnet gets all of it,
+so its price climbs before anyone stakes. Exact parity needs the moving-average prices, the
+gate's fixed-point `ln`/`exp`, root proportion and the swap pallet's reservoir, bit for bit.
+That port was scoped out of this phase.
+
+The staking parity runs first in CI, on the fresh chain, so the pool starts alike on both;
+it still differs (owner dividends 0.840 against 0.861) and stays a documented gap.

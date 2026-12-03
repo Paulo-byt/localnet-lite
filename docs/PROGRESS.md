@@ -347,3 +347,50 @@ Don't edit it.
 - The landing-page transcript was recaptured on the laptop at `53d4095` (644 MB free: the
   "close apps first" line, then the scenario passes on Lite). WALKTHROUGH, QUICKSTART and
   TROUBLESHOOTING updated.
+
+## Readiness phase (3–4 Dec)
+
+### Part A: verify what had never been tested
+
+- **A1, own-code registration on Real: verified and fixed.**
+  - A developer's own `execute(bt.BurnedRegister)` was still MEV-shielded through
+    `connect()`. Real mode's client now registers in the clear (D13 amended).
+  - CI through the 300 ms-RTT proxy: a fresh `lnl new subnet` project and a direct SDK
+    call both register in the clear (`b76503a`; real-mode run 47184825948).
+- **A2, the Codespaces button: fixed.**
+  - Its container had no uv. The devcontainer now installs it.
+  - CI runs the QUICKSTART "Inside a GitHub Codespace" blocks in it, as written, through
+    to parity: PARITY 41/0 (`f362e8d`, `effba70`, `2930b51`).
+  - It also caught a miner race: the miner now trusts its peers before publishing its
+    axon.
+- **A3, real subnets: done** ([real_subnet_compat.md](evidence/real_subnet_compat.md)).
+  - The official template can't start on SDK v11 (U9).
+  - Desearch's (SN22) validator code runs on Lite after one changed line, with no refused
+    call. Lite gained `block_info`, the next-epoch API and `LastEpochBlock`.
+  - Compat parity then found the genesis subnets' tempo (100), now fixed (`b57874d`,
+    `2930b51`).
+- **A4, commit-reveal: implemented** (D18, `06f2a42`). `commit_reveal.yaml` reaches PARITY
+  against the official localnet, and the probe reveals on both chains.
+- **A5, soak: flat** ([soak_lite.md](evidence/soak_lite.md)). 60 minutes on Windows CI,
+  no growth in any process. Results and timestamps are now bounded. A 10-minute soak runs
+  on every push (`58140d8`).
+
+### Part B: limitations
+
+- Every entry reviewed: [LIMITATIONS.md](LIMITATIONS.md) now has Fixed, Upstream, By design
+  and Not yet sections.
+- **B2, mid-command link stall: fixed** (D19, `1e4befc`). CI drill step 6: one connection
+  carried on for 120 s through a forwarder kill and a stall.
+- **B3, lock cost and burn: fixed** (D20, `399c650`). A new pool also starts at the median
+  price (`68a948f`).
+- **B4:** not a limitation (burned registration has no per-interval limit in this runtime).
+- **Events:** supported.
+- **B1/B12, staking: not done.**
+  - Measured: the remaining gap is the coinbase's TAO side, an emission share with a
+    fixed-point gate, root proportion and the swap reservoir
+    ([pool probe](evidence/pool_probe_2026-12-03.md)).
+  - On a fresh chain, owner dividends are 0.840 on Lite against 0.861 on Real. It stays a
+    documented gap.
+- **Still refused (B8):** multisig, hashed accounts, out-of-process signing,
+  `estimate_weight`, `storage_exists`, `map_has_entries`, commitments. None is used by the
+  workloads tested.

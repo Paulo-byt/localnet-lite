@@ -90,7 +90,9 @@ validator ┘   (LNL_MODE=real)            compose: workspace (shares localnet's
   and `lnl parity` therefore check the link first, and restart a dead or stalled forwarder
   (up to 120 s). A connect that still lands in a stall is retried, up to 3 attempts. If
   nothing helps you get one line: `Lost the link to the codespace ... Run: lnl up --real`.
-  A stall in the middle of a long-running command still ends that command; run it again.
+  A stall in the middle of a long-running command (a miner serving for an hour) no longer
+  ends it: the client keeps reconnecting, a link keeper restores the forwarder within about
+  10 s, and block waits pick up where they were ([D19](DECISIONS.md)).
 - The SSH tunnel needs a key: on first use `gh` creates `~/.ssh/codespaces.auto` on your
   laptop, as it does for any `gh codespace ssh`.
 - **The chain starts from genesis every time the codespace starts.** Subnets, registrations

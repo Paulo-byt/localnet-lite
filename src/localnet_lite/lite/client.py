@@ -107,6 +107,7 @@ READ_ONLY_OPS = frozenset(
         "hello",
         "info",
         "block_hash",
+        "block",
         "header",
         "nonce",
         "mev_key",
@@ -373,8 +374,9 @@ class LiteSubstrate:
     async def query_batch(self, module, storage_function, param_sets, block_hash=None):
         return [await self.query(module, storage_function, p) for p in param_sets]
 
-    async def get_block(self, *a, **k):
-        self._unsupported("get_block")
+    async def get_block(self, block_number: int | None = None, block_hash: str | None = None):
+        """The SDK's substrate.get_block: {"header": ..., "extrinsics": [...]} or None."""
+        return await self._call("block", number=block_number, block_hash=block_hash)
 
     async def events(self, *a, **k):
         self._unsupported("events")

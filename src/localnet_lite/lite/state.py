@@ -14,6 +14,9 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import math
+import time
+from collections import OrderedDict, deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -23,6 +26,11 @@ from .mlkem import encapsulation_key
 
 U16_MAX = 65535
 EXTRINSIC_INDEX = 2  # real blocks carry two inherents (timestamp, ...) before extrinsics
+# Bounded so memory stays flat however long Lite runs (readiness A5): timestamps of the
+# last RECENT_BLOCKS blocks, and the last RECENT_RESULTS transaction results (find_extrinsic
+# looks a result up right after submitting it).
+RECENT_BLOCKS = 4096
+RECENT_RESULTS = 4096
 # The epoch's activity window is factor x tempo / 1000 blocks (utils/misc.rs
 # get_activity_cutoff_blocks); the stored ActivityCutoff (5000) is legacy and ignored.
 # 13889 is the runtime default (subtensor docs, hyperparameters/activity-cutoff-factor);
@@ -221,14 +229,18 @@ class Subnet:
 
 
 class Chain:
-    def __init__(self, defaults: Defaults) -> None:
+    def __init__(self, defaults: Defaults, clock: Callable[[], float] = time.time) -> None:
         self.d = defaults
         self.head = 0
+        self.clock = clock
+        self.genesis_ms = int(clock() * 1000)
+        self.stamps: deque[int] = deque(maxlen=RECENT_BLOCKS)  # ms of blocks head-len+1..head
         self.free: dict[str, int] = {}
         self.nonces: dict[str, int] = {}
         self.owner_of: dict[str, str] = {}  # hotkey -> coldkey (SubtensorModule.Owner)
         self.subnets: dict[int, Subnet] = {}
-        self.results: dict[tuple[str, str], dict] = {}  # (block_hash, ext_hash) -> result
+        # (block_hash, ext_hash) -> result, oldest first, at most RECENT_RESULTS
+        self.results: OrderedDict[tuple[str, str], dict] = OrderedDict()
         self.globals = dict(defaults.globals)
         self.mev_key = encapsulation_key()
         self.genesis = _hash("lnl-genesis", defaults.spec_version)
@@ -250,8 +262,57 @@ class Chain:
 
     def produce_block(self) -> None:
         self.head += 1
+        self.stamps.append(int(self.clock() * 1000))
         for sn in self.subnets.values():
             self._block_step(sn)
+
+    def timestamp_ms(self, n: int) -> int:
+        """Timestamp.set of block n: when Lite produced it. Older than the last RECENT_BLOCKS
+        blocks: estimated from the oldest one kept, at the configured block time."""
+        if n <= 0:
+            return self.genesis_ms
+        first = self.head - len(self.stamps) + 1
+        if n >= first:
+            return self.stamps[n - first]
+        oldest = self.stamps[0] if self.stamps else self.genesis_ms
+        return max(self.genesis_ms, oldest - int((first - n) * self.d.block_time * 1000))
+
+    def block_number_of(self, block_hash: str) -> int | None:
+        if block_hash == self.genesis:
+            return 0
+        low = max(1, self.head - RECENT_BLOCKS)
+        return next(
+            (n for n in range(self.head, low - 1, -1) if self.block_hash(n) == block_hash), None
+        )
+
+    def op_block(self, number: int | None = None, block_hash: str | None = None) -> dict | None:
+        """chain_getBlock as the SDK decodes it (substrate.get_block): the header with its hash,
+        the Timestamp.set inherent, then the block's transactions (Lite gives each its own
+        block). Lite keeps no state roots or digests (B2): those are fixed placeholders."""
+        n = (
+            self.head
+            if number is None and block_hash is None
+            else (int(number) if number is not None else self.block_number_of(block_hash))
+        )
+        if n is None or n < 0 or n > self.head:
+            return None
+        h = self.block_hash(n)
+        header = {
+            **self.header(n),
+            "stateRoot": _hash("lnl-state-root", n),
+            "extrinsicsRoot": _hash("lnl-extrinsics-root", n),
+            "digest": {"logs": []},
+            "hash": h,
+        }
+        now = {"name": "now", "type": "Moment", "value": self.timestamp_ms(n)}
+        stamp = {"call": {"call_module": "Timestamp", "call_function": "set", "call_args": [now]}}
+        txs = []
+        for (bh, _), r in self.results.items():
+            if bh == h:
+                module, function = r["call"].split(".", 1)
+                call = {"call_module": module, "call_function": function, "call_args": []}
+                txs.append({"extrinsic_hash": r["extrinsic_hash"], "call": call})
+        return {"header": header, "extrinsics": [stamp, *txs]}
 
     # -- server ops: reads --------------------------------------------------------------
     def op_info(self) -> dict:
@@ -285,6 +346,8 @@ class Chain:
         if (api, method) == ("SubnetInfoRuntimeApi", "get_metagraph"):
             sn = self.subnets.get(int(p[0]))
             return None if sn is None else self.metagraph(sn)
+        if (api, method) == ("SubnetInfoRuntimeApi", "get_next_epoch_start_block"):
+            return self.next_epoch_start_block(int(p[0]))
         if (api, method) == ("SubnetRegistrationRuntimeApi", "get_network_registration_cost"):
             return self.d.network_lock_cost_rao
         if (api, method) == ("SwapRuntimeApi", "current_alpha_price"):
@@ -454,6 +517,8 @@ class Chain:
             "call": call,
         }
         self.results[(block_hash, ext_hash)] = result
+        while len(self.results) > RECENT_RESULTS:
+            self.results.popitem(last=False)
         return result
 
     # -- transactions (each mirrors the named pallet function) ---------------------------
@@ -744,6 +809,17 @@ class Chain:
         sn.params["CommitRevealWeightsEnabled"] = False
         return [_event("SubtensorModule", "CommitRevealEnabled", [int(netuid), bool(enabled)])]
 
+    def next_epoch_start_block(self, netuid: int) -> int | None:
+        """coinbase/run_coinbase.rs get_next_epoch_start_block (24e1fc7b): LastEpochBlock +
+        tempo, or None when tempo is 0. PendingEpochAt (an owner-triggered epoch) is always 0
+        on Lite, which has no epoch trigger. A subnet that doesn't exist reads the storage
+        defaults, as the runtime does: LastEpochBlock 0 and the default tempo."""
+        sn = self.subnets.get(netuid)
+        tempo = int((sn.params if sn else self.d.subnet).get("Tempo") or 0)
+        if tempo == 0:
+            return None
+        return (sn.last_epoch if sn else 0) + tempo
+
     def _ensure_admin_window_open(self, sn: Subnet) -> None:
         """utils/misc.rs is_in_admin_freeze_window: remaining blocks < AdminFreezeWindow."""
         tempo = int(sn.params["Tempo"])
@@ -875,6 +951,8 @@ class Chain:
     )
 
     def read(self, module: str, item: str, p: list) -> Any:
+        if (module, item) == ("Timestamp", "Now"):
+            return self.timestamp_ms(self.head)  # a read pinned to an old block sees now (B2)
         if module == "SubtensorModule":
             if item in self.globals and not p:
                 return self.globals[item]
@@ -891,6 +969,7 @@ class Chain:
                 return sn.params.get(item)
             simple = {
                 "SubnetworkN": len(sn.neurons),
+                "LastEpochBlock": sn.last_epoch,
                 "SubnetLocked": sn.locked,
                 "NetworkRegisteredAt": sn.registered_at,
                 "SubnetOwner": sn.owner_coldkey,
@@ -931,8 +1010,10 @@ class Chain:
         """A per-subnet item queried for a subnet that doesn't exist: the storage default."""
         if item in {"LastUpdate", "ValidatorPermit", "Weights", "Bonds"}:
             return []
-        if item in {"SubnetworkN", "SubnetLocked", "NetworkRegisteredAt", "Burn"}:
+        if item in {"SubnetworkN", "SubnetLocked", "NetworkRegisteredAt", "Burn", "LastEpochBlock"}:
             return 0
+        if item in self.PARAM_ITEMS:  # ValueQuery: the runtime's default (e.g. DefaultTempo)
+            return self.d.subnet.get(item)
         return None
 
     def read_map(self, module: str, item: str, p: list) -> list:

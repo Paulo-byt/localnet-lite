@@ -179,3 +179,48 @@ jobs:
             probe.json
             trace.md
             trace.json
+
+  # Readiness A3: real subnets' own code on Lite (docs/evidence/real_subnet_compat.md).
+  subnet-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DESEARCH_SHA: dfc0af5a58c5743ab08e305dda5c3c77bf6b6eff
+      TEMPLATE_SHA: 539b77c30d60dea236ab1c48a3bde7f495caf516
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - name: Fetch the subnets at pinned commits
+        run: |
+          for r in "Desearch-ai/subnet-22 $DESEARCH_SHA desearch" "RaoFoundation/bittensor-subnet-template $TEMPLATE_SHA template"; do
+            set -- $r
+            git init -q "$RUNNER_TEMP/$3" && git -C "$RUNNER_TEMP/$3" fetch -q --depth 1 "https://github.com/$1" "$2"
+            git -C "$RUNNER_TEMP/$3" checkout -q FETCH_HEAD
+            echo "$1 @ $(git -C "$RUNNER_TEMP/$3" rev-parse HEAD)"
+          done
+      # Their requirements.txt, except bittensor (they pin 11.1.0; this repo pins one SDK).
+      - name: Desearch's other dependencies
+        run: uv pip install numpy==2.2.6 wandb==0.23.1 aiohttp==3.13.5 pyarrow==24.0.0 lxml==6.1.1 charset-normalizer==3.4.4
+      - name: Desearch (SN22) validator code on Lite
+        run: |
+          set -o pipefail
+          uv run --no-sync python tools/compat/desearch_on_lite.py "$RUNNER_TEMP/desearch" --json desearch.json | tee desearch.txt
+      - name: The official subnet template under SDK v11
+        run: |
+          set -o pipefail
+          uv run --no-sync python tools/compat/template_on_v11.py "$RUNNER_TEMP/template" | tee template.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo "## Desearch (SN22) on Lite"; echo '```'; cat desearch.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Official template on SDK v11"; echo '```'; cat template.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: subnet-compat
+          path: |
+            desearch.*
+            template.txt

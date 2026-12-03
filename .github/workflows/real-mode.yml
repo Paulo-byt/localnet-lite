@@ -57,6 +57,12 @@ jobs:
             cat "parity-$s.txt"
           done
           exit $status
+      # The calls added for real subnets (readiness A3): block_info and the epoch API.
+      - name: Parity of block_info and the epoch runtime API
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          uv run python tools/compat_parity.py --real ws://127.0.0.1:9944 2>&1 | tee parity-compat.txt
       - name: Summary
         if: always()
         run: |

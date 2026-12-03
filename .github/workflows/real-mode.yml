@@ -72,6 +72,18 @@ jobs:
           set -o pipefail
           uv run python tools/crv3_probe.py ws://127.0.0.1:9944 2>&1 | tee parity-crv3-real.txt
           uv run python tools/crv3_probe.py lite 2>&1 | tee parity-crv3-lite.txt
+      # Readiness B1 (diagnostic): which per-block pool terms are active on a localnet.
+      - name: Pool terms per block on the official localnet
+        if: success() || failure()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: uv run python tools/pool_probe.py ws://127.0.0.1:9944 --blocks 40 > pool-probe.jsonl 2>&1 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pool-probe
+          path: pool-probe.jsonl
+          if-no-files-found: warn
       - name: Summary
         if: always()
         run: |

@@ -22,12 +22,20 @@ GIB = 1024**3
 # Ports used by the official local chain (subtensor localnet): node RPC/WebSocket.
 CHAIN_PORTS: tuple[int, ...] = (9944, 9945)
 
-# Free RAM needed to recommend Lite mode (docs/DECISIONS.md D9): the measured peak of
-# lnl-state + 1 miner + 1 validator running the reference subnet (sum of each process's
-# own peak, the higher of this repo's dev laptop and windows-latest CI), plus headroom.
+MIB = 1024**2
+
+# What Lite itself uses (docs/DECISIONS.md D9): the measured peak of lnl-state + 1 miner +
+# 1 validator running the reference subnet (sum of each process's own peak, the higher of
+# this repo's dev laptop and windows-latest CI). With less free than this, Lite doesn't fit.
 LITE_MEASURED_PEAK_MB = 168.3
+LITE_FLOOR_BYTES = int(LITE_MEASURED_PEAK_MB * MIB)
+# Comfortable (D17): Lite plus at least 0.5 GB of headroom for the OS and the user's other
+# apps, rounded up to a number we can print exactly. Between the floor and this, Lite runs
+# (the owner's demo ran fine at 0.5 GB free) but the machine is near its limit.
 HEADROOM_GB = 0.5
-LITE_MIN_AVAILABLE_BYTES = int(LITE_MEASURED_PEAK_MB * 1024**2 + HEADROOM_GB * GIB)
+LITE_COMFORT_GB = 0.7
+LITE_COMFORT_BYTES = int(LITE_COMFORT_GB * GIB)
+assert LITE_COMFORT_BYTES >= LITE_FLOOR_BYTES + HEADROOM_GB * GIB
 
 # How many apps to list when RAM is short.
 TOP_APPS = 3
@@ -71,6 +79,22 @@ class Mode(StrEnum):
     REAL = "Real"
 
 
+class Fit(StrEnum):
+    """How Lite fits in the free RAM (D17)."""
+
+    COMFORTABLE = "comfortable"  # >= LITE_COMFORT_BYTES: Lite
+    TIGHT = "tight"  # fits, but the OS is near its limit: Lite, close apps first
+    TOO_LITTLE = "too little"  # < Lite's own peak: Real
+
+    @property
+    def headline(self) -> str:
+        return {
+            Fit.COMFORTABLE: "Lite mode.",
+            Fit.TIGHT: "Lite mode, but close apps first.",
+            Fit.TOO_LITTLE: "Real mode.",
+        }[self]
+
+
 @dataclass(frozen=True)
 class AppMemory:
     """All processes of one app, e.g. every chrome.exe, with the RAM they hold."""
@@ -91,9 +115,10 @@ class DoctorReport:
     docker_path: str | None
     mode: Mode
     reason: str
-    # Filled only when Real mode is recommended because RAM is short.
+    # Filled when RAM is short (Fit.TIGHT or Fit.TOO_LITTLE).
     top_apps: tuple[AppMemory, ...] = ()
     warnings: tuple[str, ...] = ()
+    fit: Fit = Fit.COMFORTABLE
 
     @property
     def busy_ports(self) -> list[int]:
@@ -104,8 +129,14 @@ class DoctorReport:
         return sum(a.bytes for a in self.top_apps)
 
     @property
-    def lite_fits_after_closing(self) -> bool:
-        return self.available_ram_bytes + self.freeable_bytes >= LITE_MIN_AVAILABLE_BYTES
+    def after_closing(self) -> str:
+        """What closing the top apps would get you, in the words doctor prints."""
+        after = self.available_ram_bytes + self.freeable_bytes
+        if after >= LITE_COMFORT_BYTES:
+            return "enough to run Lite comfortably"
+        if after >= LITE_FLOOR_BYTES:
+            return f"enough for Lite mode, still short of the comfortable {LITE_COMFORT_GB:.1f} GB"
+        return "still not enough for Lite mode"
 
 
 def os_info() -> tuple[str, str]:
@@ -238,25 +269,44 @@ def top_apps(n: int = TOP_APPS, exclude: set[int] | None = None) -> tuple[AppMem
     return tuple(apps[:n])
 
 
-def recommend(total_bytes: int, available_bytes: int) -> tuple[Mode, str]:
-    """Pick a mode from memory alone, with a one-line reason."""
-    avail = available_bytes / GIB
-    total = total_bytes / GIB
-    if available_bytes >= LITE_MIN_AVAILABLE_BYTES:
-        return Mode.LITE, (
-            f"{avail:.1f} GB of {total:.1f} GB RAM is free, enough for Lite mode "
-            f"(measured ~{LITE_MEASURED_PEAK_MB:.0f} MB for chain + miner + validator)."
+def size(n: int) -> str:
+    """'650 MB' under 1 GB, else '1.2 GB': never a rounded GB that contradicts a threshold."""
+    return f"{n / MIB:.0f} MB" if n < GIB else f"{n / GIB:.1f} GB"
+
+
+def os_word(os_name: str) -> str:
+    return {"Windows": "Windows", "Darwin": "macOS", "Linux": "Linux"}.get(os_name, "the system")
+
+
+def assess(total_bytes: int, available_bytes: int, os_name: str = "Windows") -> tuple[Fit, str]:
+    """How Lite fits in the free RAM, with the reason doctor prints (D17)."""
+    free = f"{size(available_bytes)} of {size(total_bytes)} RAM is free"
+    lite = f"Lite uses about {round(LITE_MEASURED_PEAK_MB, -1):.0f} MB (chain + miner + validator)"
+    osw = os_word(os_name)
+    if available_bytes >= LITE_COMFORT_BYTES:
+        return Fit.COMFORTABLE, f"{free}. {lite}, which leaves room for {osw} and your other apps."
+    if available_bytes >= LITE_FLOOR_BYTES:
+        return Fit.TIGHT, (
+            f"{free}. {lite}, so it will run; but with under {LITE_COMFORT_GB:.1f} GB free, "
+            f"{osw} is near its limit and everything may slow down."
         )
-    return Mode.REAL, (
-        f"Only {avail:.1f} GB of {total:.1f} GB RAM is free and Lite mode needs about "
-        f"{LITE_MIN_AVAILABLE_BYTES / GIB:.1f} GB. Real mode runs the chain in Codespaces instead."
+    return Fit.TOO_LITTLE, (
+        f"Only {free}: less than Lite itself needs. {lite}. "
+        "Real mode runs the chain in Codespaces instead."
     )
+
+
+def recommend(total_bytes: int, available_bytes: int, os_name: str = "Windows") -> tuple[Mode, str]:
+    """Pick a mode from memory alone, with a one-line reason (Real only when Lite won't fit)."""
+    fit, reason = assess(total_bytes, available_bytes, os_name)
+    return (Mode.REAL if fit is Fit.TOO_LITTLE else Mode.LITE), reason
 
 
 def run_checks() -> DoctorReport:
     os_name, os_release = os_info()
     total, available = memory()
-    mode, reason = recommend(total, available)
+    fit, reason = assess(total, available, os_name)
+    mode = Mode.REAL if fit is Fit.TOO_LITTLE else Mode.LITE
     return DoctorReport(
         os_name=os_name,
         os_release=os_release,
@@ -267,6 +317,7 @@ def run_checks() -> DoctorReport:
         docker_path=find_docker(),
         mode=mode,
         reason=reason,
-        top_apps=top_apps() if mode is Mode.REAL else (),
+        top_apps=top_apps() if fit is not Fit.COMFORTABLE else (),
         warnings=wallet_warnings(os_name),
+        fit=fit,
     )

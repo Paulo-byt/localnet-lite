@@ -301,7 +301,8 @@ target**, before the developer's own model code.
 168.3 MB + 0.5 GiB ≈ 0.66 GB** (`LITE_MEASURED_PEAK_MB`, `HEADROOM_GB` in `doctor.py`). The
 peak is the higher Windows figure, the sum of peaks, to stay conservative. On the dev laptop
 (1.3 GB free with Chrome and VS Code open) doctor now recommends Lite, where the provisional
-2.0 GB rule said Real.
+2.0 GB rule said Real. *(Superseded by D17: 0.66 GB is now the comfortable level, not a
+requirement; Real is recommended only below Lite's own 168 MB.)*
 
 **Caveat.** This is the reference workload (trivial miner work). A real subnet's model code
 adds its own memory on top; the headroom covers small workloads only.
@@ -594,3 +595,40 @@ took about 10 s longer than through an SSH tunnel to the same node
 
 **Limit.** A stall during a long-running command, after its connect, still ends that command
 (with the one-line message); the next command restores the link.
+
+---
+
+## D17. Doctor: Lite's own size, a comfortable level, and Real only when Lite won't fit (2026-12-03)
+
+**Problem.** With 0.5 GB free, doctor said "Real mode ... Lite mode needs about 0.7 GB". Yet the
+same demo then ran Lite fine (lnl top: lnl-state 43.5 MB + miner 57.4 MB), and the README, the
+landing page and doctor's other message all say Lite uses about 170 MB. The 0.66 GB of D9 was
+Lite plus 0.5 GB of headroom, and the message called the whole of it Lite's need.
+
+**Measurements behind the levels.**
+- **Lite itself:** 168.3 MB (D9 laptop peak, sum of the three processes' peaks); 168.4–179.1 MB
+  across the laptop and CI runners on 2 Dec. Below this, Lite's own processes don't fit in free
+  memory, so the OS must page them or the user's apps out: Lite is a bad idea.
+- **Lite runs below the old threshold:** the owner's demo ran Lite fine with 0.5 GB free
+  (3 Dec).
+- **Headroom:** free memory on the 7.9 GB laptop with a browser and an editor open measured
+  0.9–1.7 GB (PROPOSAL section 1), and it moves by hundreds of MB as those apps work. Keeping
+  0.5 GB beyond Lite (D9's headroom) leaves room for that before the OS has to trim working
+  sets and page. Pages Windows counts as available include its standby cache, so running
+  them down slows every app, not only Lite.
+
+**Decision.** Three levels (`doctor.assess`):
+
+| Free RAM | Doctor says |
+|---|---|
+| ≥ 0.7 GB (`LITE_COMFORT_GB`: 168 MB + ≥ 0.5 GB headroom, rounded up) | **Lite mode.** "Lite uses about 170 MB (chain + miner + validator), which leaves room for Windows and your other apps." |
+| 168 MB to 0.7 GB | **Lite mode, but close apps first.** "... so it will run; but with under 0.7 GB free, Windows is near its limit and everything may slow down." Plus the top apps by memory. |
+| < 168 MB (`LITE_FLOOR_BYTES`, Lite's measured peak) | **Real mode.** "Only N MB ... is free: less than Lite itself needs." Plus the top apps by memory. |
+
+- The comfortable level is rounded up from 0.66 to 0.7 GB, so the number printed is the
+  number tested.
+- Amounts under 1 GB print in MB, so "0.7 GB free" can't appear next to "under 0.7 GB".
+- The top-apps line says what closing them would give: "enough to run Lite comfortably",
+  "enough for Lite mode, still short of the comfortable 0.7 GB", or "still not enough for
+  Lite mode".
+- macOS and Linux get their own name in place of "Windows".

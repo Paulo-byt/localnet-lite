@@ -13,6 +13,9 @@ appears here.)
 | `unknown LNL_MODE=...: use 'lite' or 'real', or unset it for the normal SDK client` | `LNL_MODE` has a typo. It never falls back to mainnet silently. | Set `LNL_MODE=lite` or `LNL_MODE=real`, or unset it. |
 | `dev keys (//Alice, ...) have public secrets and are only allowed with LNL_MODE=lite or LNL_MODE=real` | `dev_wallet()` refuses outside a local chain, because anyone can sign with these keys. | Set `LNL_MODE=lite` (or `real`). On public networks use a real wallet. |
 | `unknown dev account ...; choose one of alice, bob, charlie, dave, eve, ferdie` | Only the standard Substrate dev accounts exist. | Use one of those names. |
+| `Recommendation: Lite mode. N GB of N GB RAM is free. Lite uses about 170 MB (chain + miner + validator), which leaves room for ...` (`lnl doctor`) | At least 0.7 GB is free: Lite plus headroom for the OS and your other apps ([D17](DECISIONS.md)). | Nothing: `uv run lnl up`. |
+| `Recommendation: Lite mode, but close apps first. ... so it will run; but with under 0.7 GB free, Windows is near its limit and everything may slow down.` | Lite fits, but little is left for everything else. | Close one of the listed top apps (the last line says whether that is enough to run comfortably), or carry on: Lite will run. |
+| `Recommendation: Real mode. Only N MB of N GB RAM is free: less than Lite itself needs.` | Less is free than Lite's own measured peak (about 170 MB, D9). | Close the listed top apps (the last line says whether that is enough for Lite), or use Real mode: `lnl up --real`. |
 
 ## The Lite chain (`lnl up`, `lnl down`, `lnl status`, `lnl top`)
 

@@ -10,7 +10,7 @@ from typer.testing import CliRunner
 
 from localnet_lite import __version__, doctor
 from localnet_lite.cli import app
-from localnet_lite.doctor import GIB, LITE_MIN_AVAILABLE_BYTES, Mode
+from localnet_lite.doctor import GIB, LITE_COMFORT_BYTES, LITE_FLOOR_BYTES, Mode
 
 VMem = namedtuple("VMem", "total available percent used free")
 WinMem = namedtuple("WinMem", "rss vms private")  # psutil pmem on Windows has .private
@@ -69,16 +69,61 @@ def test_recommend_lite_when_enough_memory() -> None:
     assert "8.0 GB of 16.0 GB" in reason
 
 
-def test_recommend_real_when_memory_is_short() -> None:
-    mode, reason = doctor.recommend(int(7.9 * GIB), int(0.5 * GIB))
-    assert mode is Mode.REAL
-    assert "Codespaces" in reason
-    assert "\n" not in reason
+MIB = 1024**2
+COMFORTABLE, TIGHT, TOO_LITTLE = doctor.Fit.COMFORTABLE, doctor.Fit.TIGHT, doctor.Fit.TOO_LITTLE
 
 
-def test_recommend_threshold_is_inclusive() -> None:
-    assert doctor.recommend(int(8 * GIB), LITE_MIN_AVAILABLE_BYTES)[0] is Mode.LITE
-    assert doctor.recommend(int(8 * GIB), LITE_MIN_AVAILABLE_BYTES - 1)[0] is Mode.REAL
+@pytest.mark.parametrize(
+    ("free", "fit"),
+    [
+        (int(8 * GIB), COMFORTABLE),
+        (int(1.2 * GIB), COMFORTABLE),
+        (LITE_COMFORT_BYTES, COMFORTABLE),  # 0.7 GB exactly: inclusive
+        (LITE_COMFORT_BYTES - 1, TIGHT),
+        (int(0.5 * GIB), TIGHT),  # the owner's demo: Lite ran fine here
+        (int(0.2 * GIB), TIGHT),
+        (LITE_FLOOR_BYTES, TIGHT),  # Lite's own measured peak: inclusive
+        (LITE_FLOOR_BYTES - 1, TOO_LITTLE),
+        (int(0.1 * GIB), TOO_LITTLE),
+        (0, TOO_LITTLE),
+    ],
+)
+def test_fit_at_each_free_ram_level(free, fit) -> None:
+    got, reason = doctor.assess(int(7.9 * GIB), free, "Windows")
+    assert got is fit
+    mode, _ = doctor.recommend(int(7.9 * GIB), free, "Windows")
+    assert mode is (Mode.REAL if fit is TOO_LITTLE else Mode.LITE)  # Real only if Lite won't fit
+    assert "Lite uses about 170 MB (chain + miner + validator)" in reason
+    assert "needs about 0.7" not in reason and "\n" not in reason
+
+
+def test_messages_word_for_word() -> None:
+    total = int(7.9 * GIB)
+    assert doctor.assess(total, int(1.2 * GIB))[1] == (
+        "1.2 GB of 7.9 GB RAM is free. Lite uses about 170 MB (chain + miner + validator), "
+        "which leaves room for Windows and your other apps."
+    )
+    assert doctor.assess(total, 512 * MIB)[1] == (
+        "512 MB of 7.9 GB RAM is free. Lite uses about 170 MB (chain + miner + validator), so "
+        "it will run; but with under 0.7 GB free, Windows is near its limit and everything may "
+        "slow down."
+    )
+    assert doctor.assess(total, 120 * MIB)[1] == (
+        "Only 120 MB of 7.9 GB RAM is free: less than Lite itself needs. Lite uses about "
+        "170 MB (chain + miner + validator). Real mode runs the chain in Codespaces instead."
+    )
+    assert "macOS is near its limit" in doctor.assess(total, 512 * MIB, "Darwin")[1]
+
+
+def test_amounts_under_1_gb_print_in_mb_so_they_never_contradict_the_threshold() -> None:
+    # 0.69 GB would round to "0.7 GB free" next to "under 0.7 GB"
+    reason = doctor.assess(int(7.9 * GIB), LITE_COMFORT_BYTES - 10 * MIB)[1]
+    assert reason.startswith("707 MB of 7.9 GB RAM is free.")
+
+
+def test_thresholds_come_from_the_measurement() -> None:
+    assert int(doctor.LITE_MEASURED_PEAK_MB * MIB) == LITE_FLOOR_BYTES  # D9: 168.3 MB
+    assert LITE_COMFORT_BYTES - LITE_FLOOR_BYTES >= 0.5 * GIB  # D17: >= 0.5 GB headroom
 
 
 # --- run_checks() -------------------------------------------------------------
@@ -144,7 +189,7 @@ def test_cli_doctor_recommends_lite(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_cli_doctor_recommends_real_and_flags_busy_ports(monkeypatch: pytest.MonkeyPatch) -> None:
     fake_env(
-        monkeypatch, total_gib=7.9, available_gib=0.5, busy_ports=(9944, 9945), docker="C:/d.exe"
+        monkeypatch, total_gib=7.9, available_gib=0.1, busy_ports=(9944, 9945), docker="C:/d.exe"
     )
     result = runner.invoke(app, ["doctor"], env=WIDE)
     assert result.exit_code == 0, result.output

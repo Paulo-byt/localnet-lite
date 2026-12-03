@@ -383,6 +383,12 @@ class Chain:
             "genesis": self.genesis,
         }
 
+    def op_events(self, block_hash: str | None = None) -> list:
+        """System.Events of a block as Lite records them: each transaction's events (Lite gives
+        every transaction its own block; the last RECENT_RESULTS are kept)."""
+        h = block_hash or self.block_hash(self.head)
+        return [e for (bh, _), r in self.results.items() if bh == h for e in r["events"]]
+
     def op_block_hash(self, block: int | None = None) -> str | None:
         return self.block_hash(self.head if block is None else int(block))
 

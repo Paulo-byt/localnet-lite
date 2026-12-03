@@ -98,3 +98,12 @@ def test_results_are_bounded(chain, monkeypatch) -> None:
     for _ in range(6):
         chain.op_submit("SubtensorModule", "burned_register", {"netuid": netuid, "hotkey": "x"}, C)
     assert len(chain.results) == 3
+
+
+def test_events_of_a_block_are_its_transactions_events(chain, clock) -> None:
+    netuid = new_subnet(chain)
+    r = register(chain, netuid, B, HOT_B)
+    names = [e["event_id"] for e in chain.op_events(r["block_hash"])]
+    assert "NeuronRegistered" in names and "ExtrinsicSuccess" in names
+    advance(chain, clock, 1)
+    assert chain.op_events() == []  # an empty block

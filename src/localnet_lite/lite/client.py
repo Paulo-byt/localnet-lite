@@ -108,6 +108,7 @@ READ_ONLY_OPS = frozenset(
         "info",
         "block_hash",
         "block",
+        "events",
         "header",
         "nonce",
         "mev_key",
@@ -378,8 +379,9 @@ class LiteSubstrate:
         """The SDK's substrate.get_block: {"header": ..., "extrinsics": [...]} or None."""
         return await self._call("block", number=block_number, block_hash=block_hash)
 
-    async def events(self, *a, **k):
-        self._unsupported("events")
+    async def events(self, block_hash: str | None = None):
+        """The SDK's substrate.events(block_hash): that block's events."""
+        return await self._call("events", block_hash=block_hash)
 
     async def decode_commitment_registration(self, *a, **k):
         self._unsupported("decode_commitment_registration")

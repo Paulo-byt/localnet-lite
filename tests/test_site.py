@@ -78,8 +78,7 @@ def test_page_content(tmp_path) -> None:
     for needed in (
         "git clone https://github.com/Paulo-byt/localnet-lite",
         "uv run lnl up",
-        '"localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite"'
-        " --only-binary bittensor-core",
+        'uv pip install "localnet-lite[sdk]" --only-binary bittensor-core',
         "releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5",
         "33af82f5ef739b00d0e7e8bfb81a459ea18802247722f3ad8bf4d4add68690d9",
         "gh attestation verify",

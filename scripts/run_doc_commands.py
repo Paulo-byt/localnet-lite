@@ -7,8 +7,9 @@ Collects every fenced block whose info string is `<shell> <tag>` (for example
 `set -euo pipefail`, or PowerShell 7 with native-command failures made fatal. Two
 substitutions, so CI tests the commit under test rather than whatever main is: with
 `--repo PATH`, `git clone https://github.com/Paulo-byt/localnet-lite` is cloned from PATH
-instead; with `--wheel FILE`, the install spec `localnet-lite[sdk] @ git+https://...` becomes
-`FILE[sdk]` (a wheel built from the checkout: the same install as from PyPI). Afterwards it
+instead; with `--wheel FILE`, the install spec `"localnet-lite[sdk]"` (from PyPI) becomes
+`"FILE[sdk]"` (a wheel built from the checkout: the same install, at the commit under test).
+Afterwards it
 always runs `lnl down` (in the clone, or with the docs' `.venv`), so a failure leaves nothing
 running.
 
@@ -26,7 +27,7 @@ import time
 from pathlib import Path
 
 REPO_URL = "https://github.com/Paulo-byt/localnet-lite"
-GIT_SPEC = f"localnet-lite[sdk] @ git+{REPO_URL}"
+SPEC = '"localnet-lite[sdk]"'  # the docs' install spec, quoted as the docs write it
 FENCE = re.compile(r"^```([^\n]*)\n(.*?)^```", re.M | re.S)
 
 
@@ -42,9 +43,9 @@ def script(markdown: str, shell: str, tag: str, repo: str | None, wheel: str | N
     if repo:
         body = body.replace(f"git clone {REPO_URL}", f"git clone {repo} localnet-lite")
     if wheel:
-        if GIT_SPEC not in body:
-            raise SystemExit(f"--wheel given but no `{GIT_SPEC}` in the {tag} blocks")
-        body = body.replace(GIT_SPEC, f"{Path(wheel).resolve().as_posix()}[sdk]")
+        if SPEC not in body:
+            raise SystemExit(f"--wheel given but no `{SPEC}` in the {tag} blocks")
+        body = body.replace(SPEC, f'"{Path(wheel).resolve().as_posix()}[sdk]"')
     if shell == "bash":
         return "set -euo pipefail\n" + body
     return (

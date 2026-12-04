@@ -101,13 +101,14 @@ def test_install_is_one_binary_only_command_as_ci_tests_it(doc, shell) -> None:
     body = "\n".join(rdc.blocks(README if doc == "README" else QUICKSTART, shell, doc.lower()))
     install = [c for c in commands(body.replace("`\n", " ")) if "localnet-lite[sdk]" in c]
     assert len(install) == 1, install
-    assert rdc.GIT_SPEC in install[0] and "--only-binary bittensor-core" in install[0]
+    assert rdc.SPEC in install[0] and "--only-binary bittensor-core" in install[0]
+    assert "git+" not in install[0]  # from PyPI since the first release
     assert (f"--find-links {FIND_LINKS}" in install[0]) == (shell == "powershell")
     assert "--only-binary bittensor-core" in FRESH_USER and "pip-git" in FRESH_USER
 
 
 def test_runner_installs_the_wheel_under_test(tmp_path) -> None:
-    md = f'```bash quickstart\nuv pip install "{rdc.GIT_SPEC}" --only-binary bittensor-core\n```\n'
+    md = f"```bash quickstart\nuv pip install {rdc.SPEC} --only-binary bittensor-core\n```\n"
     wheel = tmp_path / "localnet_lite-0.1.0-py3-none-any.whl"
     text = rdc.script(md, "bash", "quickstart", None, str(wheel))
     assert f'"{wheel.resolve().as_posix()}[sdk]" --only-binary bittensor-core' in text

@@ -36,7 +36,7 @@ jobs:
       - name: Which shell the docs use here
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then echo "DOC_SHELL=powershell" >> "$GITHUB_ENV"; else echo "DOC_SHELL=bash" >> "$GITHUB_ENV"; fi
-      # the docs install from GitHub until the first PyPI release; CI installs this wheel instead
+      # the docs install the released package from PyPI; CI installs this commit's wheel instead
       - name: Build the wheel under test
         run: |
           uv build --wheel --out-dir "$RUNNER_TEMP/dist"
@@ -115,7 +115,7 @@ jobs:
           if [ "$INSTALLER" = pip ]; then
             "$PY" -m pip install "$W[sdk]" --only-binary bittensor-core $LINKS
           elif [ "$INSTALLER" = pip-git ]; then
-            # the README's command until the first PyPI release, at the commit under test
+            # the README's spec for unreleased changes on main, at the commit under test
             "$PY" -m pip install "localnet-lite[sdk] @ git+https://github.com/$GITHUB_REPOSITORY@$GITHUB_SHA" \
               --only-binary bittensor-core $LINKS
           else

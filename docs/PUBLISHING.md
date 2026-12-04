@@ -94,8 +94,9 @@ can never be re-uploaded, so bump `version` in `pyproject.toml` for each release
 
 ## 4. After the first PyPI release
 
-The README, QUICKSTART and the landing page install
-`"localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite"` until then. Replace
-that spec with `"localnet-lite[sdk]"` everywhere, and `GIT_SPEC` in
-`scripts/run_doc_commands.py` with it, so fresh-user CI keeps substituting the wheel under
-test. Keep `--only-binary bittensor-core` and the Windows `--find-links`.
+Done: the README, QUICKSTART and the landing page install `"localnet-lite[sdk]"` from PyPI,
+with `--only-binary bittensor-core` and, on Windows, `--find-links`. Fresh-user CI still
+substitutes the wheel built from the commit under test (`SPEC` in
+`scripts/run_doc_commands.py`), and its `pip-git` job keeps the README's spec for unreleased
+changes (`@ git+https://...`) working. Then run **Install from the index** with index `pypi`
+and the released version.

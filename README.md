@@ -11,14 +11,14 @@ building the Rust chain locally.
 
 ## Quick start
 
-You need [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/) (uv
-installs Python 3.13 for you). Install it as a package, in a new folder:
+You need [uv](https://docs.astral.sh/uv/) (it installs Python 3.13 for you). Install it as a
+package, in a new folder:
 
 **Windows (PowerShell)**
 
 ```powershell readme
 uv venv --python 3.13
-uv pip install "localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite" --only-binary bittensor-core `
+uv pip install "localnet-lite[sdk]" --only-binary bittensor-core `
   --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
 uv run lnl up
 ```
@@ -27,7 +27,7 @@ uv run lnl up
 
 ```bash readme
 uv venv --python 3.13
-uv pip install "localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite" --only-binary bittensor-core
+uv pip install "localnet-lite[sdk]" --only-binary bittensor-core
 uv run lnl up
 ```
 
@@ -37,15 +37,17 @@ subnet, follow **[docs/QUICKSTART.md](https://github.com/Paulo-byt/localnet-lite
 then macOS/Linux). CI runs both of these on all three OSes exactly as written, installing a
 wheel built from the commit under test.
 
-- **Not on PyPI yet.** Until the first release ([docs/PUBLISHING.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/PUBLISHING.md)) the
-  package comes from GitHub; afterwards the spec is just `"localnet-lite[sdk]"`.
+- **From PyPI** ([releases](https://github.com/Paulo-byt/localnet-lite/blob/main/CHANGELOG.md)). To try unreleased
+  changes on `main`, use the spec `"localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite"`
+  instead (that needs git).
 - **`--only-binary bittensor-core`** means nothing is ever compiled. Upstream has no Windows
   wheel for the SDK's native part, so on Windows `--find-links` takes the one this project
   builds and attests ([below](#windows)).
 - **With pip instead of uv:** make a Python 3.13 venv, activate it, and run `pip install`
   with the same arguments. CI tests pip and uv on all three OSes.
 
-To work on Localnet Lite itself, or to run the bundled examples, clone it instead:
+To work on Localnet Lite itself, or to run the bundled examples, clone it instead (that needs
+[git](https://git-scm.com/downloads)):
 
 ```sh readme-clone
 git clone https://github.com/Paulo-byt/localnet-lite

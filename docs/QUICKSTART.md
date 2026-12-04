@@ -4,14 +4,15 @@ You'll install Localnet Lite and check your machine. Then you'll start the Lite 
 your own subnet project, and run its miner and validator against the chain. You don't need
 Docker, Rust or a wallet.
 
-**You need:** [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+**You need:** [uv](https://docs.astral.sh/uv/getting-started/installation/), and
+[git](https://git-scm.com/downloads) only to work from a clone.
 uv installs Python 3.13 for you. The install needs the internet; everything after it works
 offline (only commit-reveal weights, off by default, need the drand beacon online).
 
 CI runs every command on this page exactly as written, on Windows, macOS and Linux
 (`.github/workflows/fresh-user.yml`), so the page can't drift from what works. There it
-installs a wheel built from the commit under test in place of the GitHub URL below: the same
-install as from PyPI. Reading and typing make up most of the 5 minutes.
+installs a wheel built from the commit under test in place of the PyPI package below: the
+same install, at the commit under test. Reading and typing make up most of the 5 minutes.
 
 ## Windows (PowerShell)
 
@@ -22,14 +23,13 @@ it); `--only-binary bittensor-core` makes sure nothing is ever compiled.
 
 ```powershell quickstart
 uv venv --python 3.13
-uv pip install "localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite" --only-binary bittensor-core `
+uv pip install "localnet-lite[sdk]" --only-binary bittensor-core `
   --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
 .venv\Scripts\activate
 ```
 
 If PowerShell says running scripts is disabled, run
-`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again. Localnet Lite
-isn't on PyPI yet; after its first release the spec is just `"localnet-lite[sdk]"`.
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again.
 
 **2. Check the machine.** `lnl doctor` reports RAM, ports and Python, and recommends a mode:
 Lite (it uses about 170 MB), Lite but close apps first (under 0.7 GB free), or Real (less free
@@ -82,7 +82,7 @@ Edit `my_subnet/protocol.py` to change the task; `README.md` in the project show
 
 ```bash quickstart
 uv venv --python 3.13
-uv pip install "localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite" --only-binary bittensor-core
+uv pip install "localnet-lite[sdk]" --only-binary bittensor-core
 source .venv/bin/activate
 lnl doctor
 lnl new subnet my-subnet

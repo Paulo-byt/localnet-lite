@@ -69,3 +69,30 @@ stake at matching offsets.
 
 **H1:** the runner now records each step's inclusion block; `lnl parity` replays Lite at
 Real's offsets (D21). Tested on Lite: `test_replay_lands_each_step_at_the_given_block_offset`.
+
+## CI results, 4 Dec
+
+**Run 47264105739 (H1 and H2 in place, first try).** The replay landed every step on its
+offset, but Lite registered in block 1, where the stagger saturates, so its epochs ran one
+block late. **Fixed:** Lite now registers only once past one tempo (`8d281e0`).
+
+**Run 47265709562.** Aligned to the block (`basic` read at offset 159 on both). The moving
+price matched to the bit in every scenario (for example 371 = 371), which confirms H2's
+I96F32 timing. Staking dividends went from 0.840 / 0.863 to **0.8623 / 0.8627**. The pool
+still differed: Real held 0.971 TAO more after one registration (`basic`) and 2.21 TAO more
+after two (`staking`).
+
+**H5 (written after that run, before the fix): the registration burn enters the pool.**
+Lite simply removed the burn. *Test:* read `collateral.rs pay_registration_with_result`.
+*Result: true.* The burn is swapped into the pool with `swap_tao_for_alpha` (fee included),
+and the alpha it buys is recycled. Ported (`40191c9`).
+
+**Run 47271297840.** Staking dividends **0.8616 / 0.8616** (equal at four decimals);
+emission differs by 39,000 rao in 3.5 TAO. Lite's pool now held slightly *more* TAO: 0.0188
+after one registration and 0.0434 after two, about 1.94% of each burn.
+
+**H6 (written before the fix): a new subnet's burn starts at the wrong price.** 1.94% is
+about ten blocks of the burn's decay, or the ratio 1.0195 / 1. *Test:* compare Lite's
+starting burn with the runtime's. *Result: true.* Lite started from the capture's `Burn`
+(1.0195 TAO, one subnet's price after registrations and decay). `init_new_network` uses
+`DefaultNeuronBurnCost`, exactly 1 TAO. Fixed.

@@ -90,6 +90,7 @@ GREEK = "αβγδεζηθικλμνξοπρστυφχψω"
 SWAP_FEE_RATE = 33
 RAO = 1_000_000_000
 MIN_STAKE_RAO = 2_000_000  # DefaultMinStake (capture: InitialMinStake)
+DEFAULT_NEURON_BURN_COST = 1_000_000_000  # lib.rs DefaultNeuronBurnCost: 1 TAO
 
 
 def swap_fee(amount: int) -> int:
@@ -463,6 +464,32 @@ class Chain:
     def op_query_map(self, module: str, item: str, params: list | None = None) -> list:
         return self.read_map(module, item, list(params or []))
 
+    def op_exists(self, module: str, item: str, params: list | None = None) -> bool:
+        """storage_exists: is the key stored, rather than read back as its default? Lite
+        stores per-subnet items only for subnets that exist, and maps only for keys it has
+        written; anything that reads as None isn't stored."""
+        p = list(params or [])
+        if module == "SubtensorModule":
+            if item == "Owner":
+                return p[0] in self.owner_of
+            if p and item not in ("Owner",) and int(p[0]) not in self.subnets:
+                return False
+        try:
+            return self.read(module, item, p) is not None
+        except Unsupported:
+            return False
+
+    def op_has_entries(self, module: str, item: str, params: list | None = None) -> bool:
+        """map_has_entries: does the map hold any key under this prefix?"""
+        try:
+            return bool(self.read_map(module, item, list(params or [])))
+        except Unsupported:
+            return False
+
+    def op_weight(self, module: str, function: str) -> dict | None:
+        """The dispatch weight the real chain reported for this call, if captured."""
+        return self.d.weights.get(f"{module}.{function}")
+
     def op_runtime_call(self, api: str, method: str, params: list | None = None) -> Any:
         p = list(params or [])
         if (api, method) == ("SubnetInfoRuntimeApi", "get_metagraph"):
@@ -681,6 +708,9 @@ class Chain:
 
     def _create_subnet(self, netuid: int, coldkey: str, hotkey: str, lock: int, at: int) -> Subnet:
         params = dict(self.d.subnet)
+        # subnet.rs init_new_network: set_burn(DefaultNeuronBurnCost), 1 TAO. (The capture's
+        # Burn, 1.0195 TAO, is one subnet's price after registrations and decay; D21, H6.)
+        params["Burn"] = DEFAULT_NEURON_BURN_COST
         if at == 0:  # the localnet's own genesis subnets
             params.update(GENESIS_SUBNET_PARAMS.get(netuid, {}))
             lock = GENESIS_POOLS.get(netuid, lock)  # their pools (SubnetTAO = SubnetAlphaIn)

@@ -107,3 +107,8 @@ def test_tao_side_buys_alpha_every_block_from_the_second_emitting_block() -> Non
 
 def test_unused_names_keep_their_meaning() -> None:
     assert B  # the shared fixtures' names
+
+
+def test_a_new_subnets_registration_burn_starts_at_one_tao() -> None:
+    _, sn = emitting_chain()
+    assert int(sn.params["Burn"]) == TAO  # lib.rs DefaultNeuronBurnCost (H6)

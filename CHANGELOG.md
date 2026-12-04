@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.1 (4 Dec 2026)
+
+A metadata and docs release.
+
+- **Python 3.11 and 3.12 on Linux and macOS**, as well as 3.13. CI runs the full suite and
+  the SDK jobs on each. Windows stays on 3.13: `lnl doctor` reports an older Python as an
+  error, and other `lnl` commands refuse to run there (the SDK can't write wallet files on
+  Windows before 3.13). `lnl new subnet` projects allow the same range.
+- **The PyPI page:** the README now leads with the PyPI install, and says that a plain
+  `pip install localnet-lite` leaves out the SDK, which the `[sdk]` extra adds.
+- **Author:** Paul Adesola, with no email address in the package metadata. Reach the
+  author through [GitHub issues](https://github.com/Paulo-byt/localnet-lite/issues).
+
 ## 0.1.0 (4 Dec 2026)
 
 First release.

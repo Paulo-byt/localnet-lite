@@ -1,12 +1,13 @@
 [project]
 name = "localnet-lite"
-version = "0.1.0"
+version = "0.1.1"
 description = "Test Bittensor subnets on a laptop: a lightweight simulated chain, a remote real chain, and a parity check between them."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
+# No email on purpose: reach the author through GitHub issues (project.urls Issues).
 authors = [
-    { name = "Juwonlo", email = "141815043+Paulo-byt@users.noreply.github.com" }
+    { name = "Paul Adesola" }
 ]
 requires-python = ">=3.11,<3.14"
 keywords = ["bittensor", "subnet", "localnet", "testing", "simulator"]

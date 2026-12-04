@@ -9,6 +9,17 @@ Test a Bittensor subnet on an ordinary laptop, including 8 GB Windows machines (
 measured on a [7.9 GB Windows 11 laptop](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md)), without Docker and without
 building the Rust chain locally.
 
+**Installing from PyPI:** the plain `pip install localnet-lite` that PyPI shows installs only
+the `lnl` tool, without the bittensor SDK. The full install adds the `[sdk]` extra:
+
+```bash
+pip install "localnet-lite[sdk]" --only-binary bittensor-core
+```
+
+On Windows, add `--find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5`
+(upstream has no Windows wheel for the SDK's native part; [below](#windows)). Python 3.11 to
+3.13 on Linux and macOS; 3.13 on Windows.
+
 ## Quick start
 
 You need [uv](https://docs.astral.sh/uv/) (it installs Python 3.13 for you). Install it as a
@@ -43,8 +54,9 @@ wheel built from the commit under test.
 - **`--only-binary bittensor-core`** means nothing is ever compiled. Upstream has no Windows
   wheel for the SDK's native part, so on Windows `--find-links` takes the one this project
   builds and attests ([below](#windows)).
-- **With pip instead of uv:** make a Python 3.13 venv, activate it, and run `pip install`
-  with the same arguments. CI tests pip and uv on all three OSes.
+- **With pip instead of uv:** make a venv (Python 3.11 to 3.13 on Linux and macOS, 3.13 on
+  Windows), activate it, and run `pip install` with the same arguments. CI tests pip and uv
+  on all three OSes, and each Python version.
 
 To work on Localnet Lite itself, or to run the bundled examples, clone it instead (that needs
 [git](https://git-scm.com/downloads)):
@@ -114,7 +126,8 @@ Upstream publishes no Windows wheel for `bittensor-core`, the SDK's native part,
 install would try to compile Rust. This repository builds that wheel in CI from the official
 PyPI sdist and attaches it to a GitHub Release, with a `SHA256SUMS` file and a
 build-provenance attestation. Python 3.13 is required on Windows: on older Pythons the SDK
-can't write wallet files (`lnl doctor` warns you).
+can't write wallet files, so `lnl doctor` reports an error and `lnl` refuses to run there
+(Linux and macOS work on 3.11 to 3.13).
 
 The install above fetches it through `--find-links`; the clone steps download it and check
 its checksum. To verify the build provenance of a downloaded copy too:

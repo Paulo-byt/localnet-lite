@@ -91,6 +91,7 @@ the same order as the official localnet.
 |---|---|---|
 | `FILE: invalid scenario` followed by `field: reason` lines | The scenario doesn't validate. The lines name each field. | Fix those fields; `lnl scenario check FILE` re-checks without a chain. |
 | `the first step must be register_subnet (the scenario's subnet)` / `only one register_subnet per scenario` | A scenario creates exactly one subnet, first. | Start the steps with `{action: register_subnet, as: owner}`. |
+| `add_subnet needs a role other than the owner` | A scenario's `add_subnet` step adds another subnet next to the scenario's own, so it needs its own owner. | Declare another role (with its own dev account) and use it for `add_subnet` and its `start_call`. |
 | `unknown role ...; declared roles: ...` / `each role needs its own dev account; shared: ...` | A step uses an undeclared role, or two roles share an account. | Declare the role under `roles:` with a distinct dev account. |
 | `not valid YAML` / `expected a mapping with name, roles and steps` | The file isn't a scenario. | Compare with [scenarios/basic.yaml](../scenarios/basic.yaml). |
 | `failed: ERROR - UNEXPECTED, expected OUTCOME` next to a step, then `scenario NAME FAILED on Lite` | A step's outcome didn't match its `expect:` (success by default). | Read the error shown on that step. |

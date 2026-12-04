@@ -37,8 +37,8 @@ def chrome_code_procs() -> list[FakeProc]:
 
 def test_thresholds_are_the_measured_peak_and_0_7_gb() -> None:
     # D9: Lite itself (chain + miner + validator); D17: >= 0.5 GB headroom, rounded up
-    assert LITE_MEASURED_PEAK_MB == 168.3 and HEADROOM_GB == 0.5
-    assert int(168.3 * 1024**2) == LITE_FLOOR_BYTES
+    assert LITE_MEASURED_PEAK_MB == 169.9 and HEADROOM_GB == 0.5
+    assert int(169.9 * 1024**2) == LITE_FLOOR_BYTES
     assert gib(0.7) == LITE_COMFORT_BYTES
 
 
@@ -120,7 +120,7 @@ def test_cli_says_when_closing_top_apps_still_leaves_it_tight(monkeypatch) -> No
 
 def test_cli_says_when_closing_top_apps_is_still_not_enough(monkeypatch) -> None:
     procs = [FakeProc(1, "chrome.exe", WinMem(gib(0.02), gib(1), gib(0.02)))]
-    fake_env(monkeypatch, total_gib=4, available_gib=0.1, procs=procs)  # 0.12 < 168 MB
+    fake_env(monkeypatch, total_gib=4, available_gib=0.1, procs=procs)  # 0.12 < 170 MB
     out = runner.invoke(app, ["doctor"], env=WIDE).output
     assert "Recommendation: Real mode." in out
     assert "Closing these would free ~0.0 GB, still not enough for Lite mode." in out

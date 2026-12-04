@@ -293,6 +293,22 @@ method):
 
 Every figure is within 1 MB of the first measurement, so the threshold below stays at 168.3 MB.
 
+**Re-measured 2026-12-04** (readiness D), after commit-reveal, registration prices and events
+were added (same method):
+
+| Where | Python | lnl-state | miner | validator | sum of peaks | concurrent |
+|---|---|---|---|---|---|---|
+| Dev laptop, run 1 | 3.13.18 | 45.0 | 62.1 | 62.9 | **169.9 MB** | 168.3 MB |
+| Dev laptop, run 2 | 3.13.18 | 44.7 | 61.8 | 62.9 | 169.4 MB | 168.4 MB |
+| windows-latest ([CI run 47235037368](https://github.com/Paulo-byt/localnet-lite/actions/runs/47235037368)) | 3.13.17 | 40.2 | 62.3 | 67.0 | 169.5 MB | 167.1 MB |
+| ubuntu-latest (same run) | 3.13.18 | 35.4 | 70.1 | 69.6 | 175.1 MB | 174.5 MB |
+| macos-latest (same run) | 3.13.17 | 32.5 | 72.2 | 75.6 | 180.4 MB | 179.7 MB |
+
+The laptop peak rose by 1.6 MB, so the threshold follows it: **169.9 MB**
+(`LITE_MEASURED_PEAK_MB`). That is stricter, not looser: Real is recommended slightly sooner.
+The printed "about 170 MB" and D17's 0.7 GB comfort level don't change. `lnl doctor` itself
+peaked at 38.9 MB (D3 budget: 150 MB).
+
 Every run set weights in 2 of 2 rounds and left no process running and no file in the home
 directory. `lnl up` was ready in 0.05–1.7 s (target: under 10 s). About **9× under the 1.5 GB
 target**, before the developer's own model code.

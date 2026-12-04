@@ -122,7 +122,7 @@ def test_amounts_under_1_gb_print_in_mb_so_they_never_contradict_the_threshold()
 
 
 def test_thresholds_come_from_the_measurement() -> None:
-    assert int(doctor.LITE_MEASURED_PEAK_MB * MIB) == LITE_FLOOR_BYTES  # D9: 168.3 MB
+    assert int(doctor.LITE_MEASURED_PEAK_MB * MIB) == LITE_FLOOR_BYTES  # D9: 169.9 MB
     assert LITE_COMFORT_BYTES - LITE_FLOOR_BYTES >= 0.5 * GIB  # D17: >= 0.5 GB headroom
 
 

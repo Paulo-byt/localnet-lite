@@ -96,3 +96,30 @@ about ten blocks of the burn's decay, or the ratio 1.0195 / 1. *Test:* compare L
 starting burn with the runtime's. *Result: true.* Lite started from the capture's `Burn`
 (1.0195 TAO, one subnet's price after registrations and decay). `init_new_network` uses
 `DefaultNeuronBurnCost`, exactly 1 TAO. Fixed.
+**Run 47297960615: PARITY.** `staking`, first on the fresh chain, aligned to the block:
+dividends, emission and bonds equal on both chains, and the pool equal to the rao
+(SubnetTAO 1,145,199,558,624 and SubnetAlphaIn 873,210,256,271 on both; moving price 553 =
+553). The fresh-chain `basic` run's pool is identical too (1,097,967,310,603 TAO).
+
+What still differs: stake, by 10 rao (owner) and 2 rao (validator) out of about 120 and 19
+alpha, and 11 rao in `basic`.
+
+**H7 (written before checking): stake is held as shares.** *Test:* read
+`stake_utils.rs`. *Result: true.* `get_stake_for_hotkey_and_coldkey_on_subnet` reads a
+share pool (`share_pool`, with its own `SafeFloat` arithmetic) and truncates the value back.
+Lite holds exact rao. **Not ported**: the share pool's float arithmetic is its own, and its
+effect is at most a few rao. Parity now allows it explicitly, bounded at 100 rao
+(`SHARE_ROUNDING_RAO`); anything larger is a difference.
+
+## Where it stands
+
+- **Exact, verified against the official localnet:** the coinbase's TAO side with one
+  emitting subnet (shares, excess-TAO buys, the moving price), the swap and fee to the rao,
+  the registration burn through the pool, its 1-TAO starting price, the first-epoch
+  stagger; and with them the staking dividend split, emission and the pool.
+- **Bounded:** stake read-back, within 100 rao (share-pool rounding, H7).
+- **Not exact:** with several subnets emitting at once, the emission gate is computed in
+  floating point; and liquidity injection (it needs root stake, which Lite doesn't have) isn't
+  modelled. On Real's CI chain, after staking, other scenarios share the emission with
+  earlier subnets, so their pool and stake are reported against that chain history rather
+  than compared.

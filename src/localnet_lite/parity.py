@@ -40,11 +40,21 @@ EXACT_NEURON = (
     "trust",
     "emission_rao",
 )
-POOL_REASON = (
-    "depends on block timing and on the pool: stake accumulates every epoch since "
-    "start_call, and stake bought through the pool differs because Lite's pool omits the "
-    "runtime's per-block liquidity injection (LIMITATIONS.md)"
+# D21: aligned (Lite replayed Real's block offsets) and first on a fresh chain (the same
+# netuid on both: Real's subnet is then the only one emitting, like Lite's), the pool and
+# stake compare exactly, except that the runtime holds stake as shares (share_pool,
+# SafeFloat) and truncates reading it back. That rounding is bounded here.
+SHARE_ROUNDING_RAO = 100
+SHARE_REASON = (
+    f"share-pool rounding: the runtime holds stake as shares and truncates reading it back; "
+    f"Lite holds exact rao. Allowed up to {SHARE_ROUNDING_RAO} rao (D21, staking_gap.md H7)"
 )
+BUSY_CHAIN_REASON = (
+    "chain history: Real's chain has run other scenarios, whose subnets share each block's TAO "
+    "emission and the pool's path with this one; Lite's private chain has only this subnet "
+    "(compared exactly when the scenario runs first on a fresh chain, as staking does in CI)"
+)
+POOL_REASON = BUSY_CHAIN_REASON
 ROUNDING_REASON = (
     "fixed-point rounding: this neuron's stake differs by block timing, so the I32F32 "
     "normalization of active stake truncates differently; allowed only up to one I32F32 "
@@ -218,14 +228,14 @@ def compare(lite: dict, real: dict) -> Report:
     # the coinbase's TAO side (D21) is being verified against the chain (Phase 8 A,
     # docs/evidence/staking_gap.md). Its effect on stake and dividends is compared above.
     lp, rp = lo.get("pool") or {}, ro.get("pool") or {}
-    if lp or rp:
-        rep.notes.append(
-            "pool (reported, not compared yet): "
-            + "; ".join(
-                f"{name} lite {_fmt(lp.get(name))} | real {_fmt(rp.get(name))}"
-                for name in sorted(set(lp) | set(rp))
-            )
-        )
+    fresh = bool(lite.get("aligned")) and lite.get("netuid") == real.get("netuid")
+    for name in sorted(set(lp) | set(rp)):
+        a, b = lp.get(name), rp.get(name)
+        if fresh or a == b:
+            put(f"pool: {name}", a, b)
+        else:
+            reason = BUSY_CHAIN_REASON if lite.get("aligned") else STAKE_REASON
+            rep.expected.append(Finding(f"pool: {name}", _fmt(a), _fmt(b), reason))
     put("subnet: tempo", lo.get("tempo"), ro.get("tempo"))
     put(
         "subnet: commit-reveal weights enabled",
@@ -239,8 +249,9 @@ def compare(lite: dict, real: dict) -> Report:
     # One I32F32 unit (2^-32) of the epoch's emission budget, in rao, rounded up: the
     # largest emission difference that fixed-point truncation alone can cause when the
     # stakes feeding the epoch differ (D12). Exact equality is required otherwise.
-    staked = any(s.get("action") in ("add_stake", "remove_stake") for s in lite.get("steps") or [])
-    stake_reason = POOL_REASON if staked else STAKE_REASON
+    aligned = bool(lite.get("aligned"))
+    fresh = aligned and lite.get("netuid") == real.get("netuid")
+    stake_reason = SHARE_REASON if fresh else BUSY_CHAIN_REASON if aligned else STAKE_REASON
     budget = sum(int(n.get("emission_rao") or 0) for n in ln.values())
     rounding_bound = -(-budget // 2**32)
     for who in sorted(set(ln) | set(rn)):
@@ -271,6 +282,11 @@ def compare(lite: dict, real: dict) -> Report:
             if a.get(f) == b.get(f):
                 put(f"{who}.{f}", a.get(f), b.get(f))
                 continue
+            if f == "alpha_stake_rao" and fresh:
+                gap = abs(int(a.get(f) or 0) - int(b.get(f) or 0))
+                if gap > SHARE_ROUNDING_RAO:  # more than rounding: a real difference
+                    put(f"{who}.{f}", a.get(f), b.get(f))
+                    continue
             la, lb = _fmt(a.get(f)), _fmt(b.get(f))
             if f == "active":
                 la += f" (last_update {a.get('last_update')})"

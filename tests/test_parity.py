@@ -145,14 +145,46 @@ def test_emission_rounding_only_within_one_fixed_point_unit_with_stake_drift() -
     assert any(f.what == "miner.emission_rao" for f in rep.differences)
 
 
-def test_staked_runs_name_the_pool_as_a_stake_cause() -> None:
+def aligned_pair(same_netuid: bool = True):
     lite, real = run("lite"), run("real")
+    lite["aligned"] = True
+    real["netuid"] = lite["netuid"] if same_netuid else lite["netuid"] + 3
     for side in (lite, real):
-        side["steps"].append(step(4, "add_stake", "miner"))
+        side["observed"]["pool"] = {"tao_in": 1100, "alpha_in": 900, "moving_price_bits": 357}
+    return lite, real
+
+
+def test_aligned_on_a_fresh_chain_stake_allows_only_share_pool_rounding() -> None:
+    """D21: replayed at Real's offsets and first on a fresh chain, stake differs only by
+    the runtime's share-pool truncation (H7), within SHARE_ROUNDING_RAO."""
+    lite, real = aligned_pair()
+    stake = lite["observed"]["neurons"]["miner"]["alpha_stake_rao"]
+    real["observed"]["neurons"]["miner"]["alpha_stake_rao"] = stake - 11  # as measured
+    rep = parity.compare(lite, real)
+    exp = next(f for f in rep.expected if f.what == "miner.alpha_stake_rao")
+    assert "share-pool rounding" in exp.note
+    real["observed"]["neurons"]["miner"]["alpha_stake_rao"] = stake - 101  # beyond the bound
+    rep = parity.compare(lite, real)
+    assert any(f.what == "miner.alpha_stake_rao" for f in rep.differences)
+
+
+def test_aligned_on_a_fresh_chain_the_pool_is_compared_exactly() -> None:
+    lite, real = aligned_pair()
+    real["observed"]["pool"]["tao_in"] = 1101
+    rep = parity.compare(lite, real)
+    assert any(f.what == "pool: tao_in" for f in rep.differences)
+    assert any(f.what == "pool: alpha_in" for f in rep.matches)
+
+
+def test_on_a_busy_real_chain_pool_and_stake_name_the_chain_history() -> None:
+    lite, real = aligned_pair(same_netuid=False)
+    real["observed"]["pool"]["tao_in"] = 5000
     real["observed"]["neurons"]["miner"]["alpha_stake_rao"] = 777
     rep = parity.compare(lite, real)
-    note = next(f.note for f in rep.expected if f.what == "miner.alpha_stake_rao")
-    assert "per-block liquidity injection" in note
+    for what in ("pool: tao_in", "miner.alpha_stake_rao"):
+        note = next(f.note for f in rep.expected if f.what == what)
+        assert "chain history" in note
+    assert rep.ok
 
 
 def test_stake_and_activity_depend_on_timing_so_they_are_expected() -> None:

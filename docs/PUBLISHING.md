@@ -56,7 +56,7 @@ before anything is uploaded.
    a real dependency (dependency confusion). Replace `0.1.0` with the version you published.
 
 ```bash
-python3.13 -m venv /tmp/lnl-test && . /tmp/lnl-test/bin/activate
+uv venv --seed --python 3.13 /tmp/lnl-test && . /tmp/lnl-test/bin/activate
 # 1) the package alone, from TestPyPI only
 pip install --no-deps --index-url https://test.pypi.org/simple/ "localnet-lite==0.1.0"
 # 2) its dependencies, from PyPI only (localnet-lite 0.1.0 is already installed, so pip
@@ -68,7 +68,7 @@ lnl --version && lnl doctor
 On Windows (PowerShell), step 2 also takes this project's attested `bittensor-core` wheel:
 
 ```powershell
-py -3.13 -m venv $env:TEMP\lnl-test; & $env:TEMP\lnl-test\Scripts\Activate.ps1
+uv venv --seed --python 3.13 $env:TEMP\lnl-test; & $env:TEMP\lnl-test\Scripts\Activate.ps1
 pip install --no-deps --index-url https://test.pypi.org/simple/ "localnet-lite==0.1.0"
 pip install "localnet-lite[sdk]==0.1.0" --only-binary bittensor-core `
   --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
@@ -76,7 +76,13 @@ lnl --version; lnl doctor
 ```
 
 `--find-links` points at this repository's own GitHub release, not a package index anyone
-can publish to, and `--only-binary bittensor-core` rules out source builds.
+can publish to, and `--only-binary bittensor-core` rules out source builds. (`uv venv --seed`
+makes the venv with pip in it; `py -3.13` finds only a python.org install, not uv's.)
+
+CI runs the same check on Linux, Windows and macOS, on clean runners with no checkout:
+**Actions → Install from the index → Run workflow**, index `testpypi`, the version. The
+workflow (`index-install.yml`) then runs `lnl --version`, `doctor`, `new subnet`,
+`scenario run`, `up`, `status` and `down`.
 
 The workflow's own check (step 2 above, the `build` job) installs the wheel it just built from
 `dist/`, with its dependencies from PyPI's default index only, so it has no such exposure.

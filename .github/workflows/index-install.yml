@@ -1,0 +1,81 @@
+# After a publish: install localnet-lite from the index it went to, on all three OSes, on clean
+# runners with no checkout of this repository, exactly as docs/PUBLISHING.md says.
+#   testpypi: only localnet-lite itself from TestPyPI (--no-deps, exact version), then its
+#             dependencies from PyPI alone. Never TestPyPI as an extra index.
+#   pypi:     one command, from PyPI alone.
+# Manual only: Actions -> "Install from the index" -> Run workflow.
+name: Install from the index
+
+on:
+  workflow_dispatch:
+    inputs:
+      index:
+        description: "Which index the version was published to"
+        type: choice
+        options: [testpypi, pypi]
+        default: testpypi
+      version:
+        description: "The exact version, e.g. 0.1.0"
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      INDEX: ${{ inputs.index }}
+      VERSION: ${{ inputs.version }}
+      FIND_LINKS: https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
+    steps:
+      # no checkout: only what the index serves, as a user has
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Install localnet-lite ${{ inputs.version }} from ${{ inputs.index }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([a-z]+[0-9]+)?$ ]] || { echo "::error::bad version '$VERSION'"; exit 1; }
+          uv venv -q --seed --python 3.13 "$RUNNER_TEMP/lnl-test"
+          if [ "$RUNNER_OS" = Windows ]; then
+            source "$RUNNER_TEMP/lnl-test/Scripts/activate"; LINKS="--find-links $FIND_LINKS"
+          else
+            source "$RUNNER_TEMP/lnl-test/bin/activate"; LINKS=""
+          fi
+          start=$(date +%s)
+          if [ "$INDEX" = testpypi ]; then
+            # 1) the package alone, from TestPyPI only (retried: a new upload can take a
+            #    minute to reach the index)
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              pip install --no-deps --index-url https://test.pypi.org/simple/ "localnet-lite==$VERSION" && break
+              [ "$i" = 10 ] && exit 1; sleep 30
+            done
+            # 2) its dependencies, from PyPI only
+            pip install "localnet-lite[sdk]==$VERSION" --only-binary bittensor-core $LINKS
+          else
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              pip install "localnet-lite[sdk]==$VERSION" --only-binary bittensor-core $LINKS && break
+              [ "$i" = 10 ] && exit 1; sleep 30
+            done
+          fi
+          echo "install on $RUNNER_OS: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          python -c "import importlib.metadata as m; print('localnet-lite', m.version('localnet-lite'), '| bittensor', m.version('bittensor'), '| bittensor-core', m.version('bittensor-core'))" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$(python -c "import importlib.metadata as m; print(m.version('localnet-lite'))")" = "$VERSION"
+      - name: It works without the repository
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then source "$RUNNER_TEMP/lnl-test/Scripts/activate"; else source "$RUNNER_TEMP/lnl-test/bin/activate"; fi
+          cd "$RUNNER_TEMP"
+          lnl --version
+          lnl --version | grep -F "$VERSION"
+          lnl doctor
+          lnl new subnet smoke --dir .
+          lnl scenario run smoke/scenario.yaml --block-time 0.05
+          lnl up && lnl status && lnl down
+          if [ -e "$HOME/.bittensor" ]; then echo "::error::wrote to ~/.bittensor"; find "$HOME/.bittensor" -ls; exit 1; fi
+          echo "lnl --version, doctor, new subnet, scenario run, up/status/down: OK" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from localnet_lite.lite import prices
+from localnet_lite.lite import pool, prices
 from localnet_lite.lite.defaults import LITE_OVERRIDES, RAO, load_defaults
 from localnet_lite.lite.state import (
     DEV_COLDKEYS,
@@ -507,20 +507,36 @@ def test_staking_needs_start_call_and_a_known_hotkey(chain) -> None:
     assert err(stake(chain, n, 10**9)) == "NotEnoughBalanceToStake"
 
 
-def test_stake_swaps_through_a_constant_product_pool_with_the_fee(chain) -> None:
+def test_registration_burn_buys_alpha_through_the_pool(chain) -> None:
+    """collateral.rs pay_registration_with_result: the burn (less the swap fee) enters the
+    pool and buys alpha, which is recycled; it isn't simply destroyed (D21, H5)."""
+    n = new_subnet(chain)
+    sn = chain.subnets[n]
+    assert (sn.tao_in, sn.alpha_in) == (1000 * TAO, 1000 * TAO)  # the lock, as captured
+    sn.params["BurnHalfLife"] = 0  # no per-block decay: the burn paid is exactly this
+    burn = int(sn.params["Burn"])
+    register(chain, n, cold=D, hot=HOT_D)
+    net = burn - pool.fee_amount(burn, 33)
+    assert sn.tao_in == 1000 * TAO + net
+    assert sn.alpha_in == 1000 * TAO - pool.buy_alpha(1000 * TAO, 1000 * TAO, net)
+    assert not sn.stakes  # the bought alpha is recycled, not staked
+
+
+def test_stake_swaps_through_the_pool_with_the_fee(chain) -> None:
     n = new_subnet(chain)
     register(chain, n, cold=D, hot=HOT_D)
     submit(chain, "SubtensorModule", "start_call", C, netuid=n)
     sn = chain.subnets[n]
-    assert (sn.tao_in, sn.alpha_in) == (1000 * TAO, 1000 * TAO)  # the lock, as captured
+    tao, alpha = sn.tao_in, sn.alpha_in
     free_before = chain.free[D]
     assert stake(chain, n, 10)["success"]
-    net = 10 * TAO - 10 * TAO * 33 // 65_535  # 0.05% fee
-    expected_alpha = 1000 * TAO * net // (1000 * TAO + net)
+    net = 10 * TAO - pool.fee_amount(10 * TAO, 33)  # 0.05% fee
+    expected_alpha = pool.buy_alpha(alpha, tao, net)
+    assert abs(expected_alpha - alpha * net // (tao + net)) <= 1  # constant product, to a rao
     assert sn.stakes[(HOT_D, D)] == expected_alpha
     assert sn.neurons[sn.uid_of(HOT_D)].alpha_stake == expected_alpha
     assert chain.free[D] == free_before - 10 * TAO
-    assert (sn.tao_in, sn.alpha_in) == (1000 * TAO + net, 1000 * TAO - expected_alpha)
+    assert (sn.tao_in, sn.alpha_in) == (tao + net, alpha - expected_alpha)
 
 
 def test_slippage_limit(chain) -> None:

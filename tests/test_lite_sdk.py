@@ -300,3 +300,35 @@ def test_connect_lite_keeps_the_sdk_cache_out_of_home(monkeypatch, chain) -> Non
     _connect.connect()
     path = os.environ["BTCLI_TOKEN_SYMBOLS_CACHE"]
     assert os.path.dirname(path) == str(chain[1].resolve())
+
+
+def test_commitments_through_the_sdk(chain) -> None:
+    """Phase 8 B: a subnet's miner publishes a commitment (legacy, hotkey-signed, as SDK v10
+    subnets do; and a channel commitment, coldkey-signed, the v11 intent), and validators
+    read them back through the SDK's own reads and metagraph."""
+
+    async def body():
+        owner, miner = dev_wallet("charlie"), dev_wallet("bob")
+        async with bt.Client(LITE_NETWORK, substrate=lite(chain)) as c:
+            netuid = (await c.execute(bt.RegisterSubnet(), owner)).data["netuid"]
+            assert (await c.execute(bt.BurnedRegister(netuid=netuid), miner)).success
+            hot = miner.hotkey.ss58_address
+            info = {"fields": [{"Raw13": b"model-v1@8091"}]}
+            call = bt.calls.Commitments.set_commitment(netuid, info)
+            r = await c.submit_call(call, miner, signer="hotkey", shielded=False)
+            assert r.success, r.message
+            got = await c.identity.commitment(netuid, hot)
+            assert got.data == "model-v1@8091"
+            every = await c.subnets.commitments(netuid)
+            assert every[hot].data == "model-v1@8091"
+            r = await c.execute(bt.SetChannelCommitment(netuid=netuid, channel=3, data="ep"), miner)
+            assert r.success, r.message
+            chan = await c.identity.channel_commitment(netuid, 0, 3, hot)
+            assert chan.data == "ep"
+            assert await c.identity.commit_burn(netuid, 0, 3) is None  # no burn configured
+            r = await c.submit_call(
+                bt.calls.Commitments.set_commitment(netuid, info), owner, signer="hotkey"
+            )
+            assert r.success  # the owner hotkey is registered (uid 0) too
+
+    go(body())

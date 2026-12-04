@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import crv3, fixed, pool, prices, yuma
+from .commitments import GLOBAL_MAX_SUBNET_COUNT, CommitError, Commitments
 from .defaults import GENESIS_POOLS, GENESIS_SUBNET_PARAMS, Defaults
 from .mlkem import encapsulation_key
 
@@ -294,6 +295,7 @@ class Chain:
         self.globals.setdefault("NetworkLockReductionInterval", prices.LOCK_REDUCTION_INTERVAL)
         self.last_lock_block = 0  # RateLimitKey::NetworkLastRegistered
         self.gate_bar = 0  # EmissionGateBar (U64F64 bits); 0 until first computed
+        self.commitments = Commitments()  # the Commitments pallet (lite/commitments.py)
         self.mev_key = encapsulation_key()
         self.genesis = _hash("lnl-genesis", defaults.spec_version)
         self.free[DEV_COLDKEYS["alice"]] = defaults.alice_free_rao
@@ -321,6 +323,9 @@ class Chain:
                 int(p["Burn"]), int(p.get("MinBurn") or 0), int(p.get("MaxBurn") or prices.U64_MAX),
                 int(p.get("BurnHalfLife") or 0), self.head,
             )  # fmt: skip
+        # Commitments on_initialize: reveal timelocked commitments whose pulse is in (Lite
+        # records only transactions' events, so the reveal events aren't kept)
+        self.commitments.reveal(self.head, self.pulses, self.drand.decrypt)
         for sn in self.subnets.values():  # block_step 3: reveal matured weights
             if sn.netuid != 0:
                 self._reveal_commits(sn)
@@ -467,6 +472,12 @@ class Chain:
             return self.next_epoch_start_block(int(p[0]))
         if (api, method) == ("SubnetRegistrationRuntimeApi", "get_network_registration_cost"):
             return self.network_lock_cost()
+        if (api, method) == ("SubnetRegistrationRuntimeApi", "get_commit_burn"):
+            return None  # no commitment burns on Lite: disabled, as by default on the chain
+        if (api, method) == ("SubnetRegistrationRuntimeApi", "get_channel_commitment"):
+            netuid, mecid, channel, hotkey = int(p[0]), int(p[1]), int(p[2]), str(p[3])
+            index = mecid * GLOBAL_MAX_SUBNET_COUNT + netuid
+            return self.commitments.channel_of.get((index, hotkey, channel))
         if (api, method) == ("SwapRuntimeApi", "current_alpha_price"):
             sn = self.subnets.get(int(p[0]))
             return RAO if sn is None or sn.netuid == 0 else pool_price_rao(sn)
@@ -727,6 +738,14 @@ class Chain:
         uid = self._append_neuron(sn, hotkey, coldkey)
         self.owner_of.setdefault(hotkey, coldkey)
         self.free[coldkey] -= burn
+        # collateral.rs pay_registration_with_result: the burn buys alpha through the pool
+        # (swap_tao_for_alpha with the fee, at any price), and that alpha is recycled. So the
+        # pool keeps the TAO less the fee, which goes to the block author (D21, H5).
+        fee = swap_fee(burn)
+        bought = alpha_for_tao(sn, burn - fee)
+        if bought > 0:
+            sn.tao_in += burn - fee
+            sn.alpha_in -= bought
         p = sn.params  # bump_registration_price_after_registration (B3)
         p["Burn"] = prices.bumped_burn(
             burn,
@@ -956,6 +975,52 @@ class Chain:
         sn.params["RevealPeriodEpochs"] = int(interval)
         return [_event("SubtensorModule", "CommitRevealPeriodsSet", [int(netuid), int(interval)])]
 
+    # -- the Commitments pallet (lite/commitments.py) -------------------------------------
+    def _tx_Commitments_set_commitment(self, who: str, netuid: int, info: Any) -> list:
+        """lib.rs set_commitment, signed by the hotkey: AllowCommitments (subnet exists, the
+        hotkey is registered on it), then the pallet's own checks. A ResetBondsFlag field
+        clears the bonds to this hotkey when the subnet has BondsResetOn."""
+        netuid = int(netuid)
+        sn = self.subnets.get(netuid)
+        _ensure(sn is not None and sn.uid_of(who) is not None, "AccountNotAllowedCommit")
+        try:
+            out = self.commitments.set_commitment(netuid, who, info, self.head, sn.epoch_index)
+        except CommitError as e:
+            raise LiteError(e.name) from None
+        if (netuid, who) in self.commitments.bonds_reset and sn.params.get("BondsResetOn"):
+            uid = sn.uid_of(who)
+            for row_uid, row in list(sn.bonds.items()):  # run_epoch.rs do_reset_bonds
+                sn.bonds[row_uid] = [(j, v) for j, v in row if j != uid]
+        return [_event("Commitments", name, attrs) for name, attrs in out]
+
+    def _tx_Commitments_set_commitment_to(
+        self,
+        coldkey: str,
+        netuid: int,
+        mecid: int,
+        channel: int,
+        hotkey: str,
+        info: Any,
+        max_burn: int = 0,
+    ) -> list:
+        """lib.rs set_commitment_to, signed by the hotkey's coldkey. No burn is configured
+        on Lite, so the commitment is free apart from the fee and max_burn isn't touched."""
+        netuid, mecid = int(netuid), int(mecid)
+        sn = self.subnets.get(netuid)
+        _ensure(
+            sn is not None and mecid < int(sn.params.get("MechanismCountCurrent", 1)),
+            "MechanismDoesNotExist",
+        )
+        _ensure(sn.uid_of(hotkey) is not None, "AccountNotAllowedCommit")
+        _ensure(self.owner_of.get(hotkey) == coldkey, "AccountNotAuthorized")
+        try:
+            out = self.commitments.set_commitment_to(
+                netuid, mecid, int(channel), hotkey, info, self.head, sn.epoch_index
+            )
+        except CommitError as e:
+            raise LiteError(e.name) from None
+        return [_event("Commitments", name, attrs) for name, attrs in out]
+
     # -- commit-reveal (lite/crv3.py; subnets/weights.rs, coinbase/reveal_commits.rs) -------
     def _should_run_epoch(self, sn: Subnet) -> bool:
         tempo = int(sn.params["Tempo"])
@@ -1050,6 +1115,7 @@ class Chain:
         time (about 1 s, 4 blocks, on a home connection). Off everywhere: no network use."""
         now = crv3.current_round(self.clock())
         want = {r for sn in self.subnets.values() for q in sn.commits.values() for *_, r in q}
+        want |= self.commitments.rounds_needed()  # timelocked commitments wait for these too
         if any(sn.params.get("CommitRevealWeightsEnabled") for sn in self.subnets.values()):
             want.add(now)
         return sorted(r for r in want if r not in self.pulses and r <= now)
@@ -1262,6 +1328,8 @@ class Chain:
                 return [list(x) for x in sn.weights.get(int(p[1]), [])]
             if item == "Bonds":
                 return [list(x) for x in sn.bonds.get(int(p[1]), [])]
+        if module == "Commitments":
+            return self.commitments.read(item, p)
         if module == "System" and item == "Account":
             return {
                 "nonce": self.nonces.get(p[0], 0),
@@ -1295,8 +1363,10 @@ class Chain:
             return [[n, s.symbol] for n, s in sorted(self.subnets.items())]
         if (module, item) == ("SubtensorModule", "NetworksAdded"):
             return [[n, True] for n in sorted(self.subnets)]
-        if module == "Commitments" and item in {"CommitmentOf", "RevealedCommitments"}:
-            return []  # v1: no commitments
+        if module == "Commitments":
+            rows = self.commitments.read_map(item, p)
+            if rows is not None:
+                return rows
         if (module, item) == ("SubtensorModule", "Uids") and p:
             sn = self.subnets.get(int(p[0]))
             return [] if sn is None else [[n.hotkey, n.uid] for n in sn.neurons]

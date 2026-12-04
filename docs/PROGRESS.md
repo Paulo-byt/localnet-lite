@@ -429,3 +429,14 @@ Don't edit it.
 - Claims sweep: every number on the landing page links to its proof (`test_site`), every
   relative link in the docs resolves (`test_docs`), and README's figures match D9 and the
   evidence files.
+## Small fix: demo step 6's blank entries (4 Dec)
+
+- `compat`, `crv3-lite` and `crv3-real` showed no result. They aren't scenarios: the
+  readiness phase's compat check (A3) and commit-reveal probes (A4) write their reports into
+  the same CI artifact, and step 6 only looked for a scenario's `Result:` line.
+- `scripts/parity_summary.py` now builds step 6. It lists the scenarios first, then those
+  checks with their own verdicts in plain words: "SDK calls used by real subnets: PARITY
+  (13 of 13 checks match)", "commit-reveal probe, Lite/Real: weights committed, then revealed
+  after N s". A report without a verdict says so; no line is blank. Tests cover the current
+  artifact, failures and truncated reports.
+- The landing page and README don't read this artifact, so they had no blank entries.

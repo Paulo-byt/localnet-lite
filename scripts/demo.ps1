@@ -82,15 +82,10 @@ function Show-CiParity {
     if ($files.Count -gt 0) {
         Write-Host ("  Latest CI run against the official localnet: https://github.com/Paulo-byt/localnet-lite/actions/runs/{0}" -f $id)
         Write-Host ""
-        foreach ($f in ($files | Sort-Object Name)) {
-            $name = $f.BaseName -replace "^parity-", ""
-            $result = (Select-String -Path $f.FullName -Pattern "^Result:").Line -replace "^Result: ", ""
-            $yaml = "scenarios\$name.yaml"
-            if ((Test-Path $yaml) -and (Select-String -Path $yaml -Pattern "^parity_known_gap:" -Quiet) -and $result -match "DIFFERENCES") {
-                $result += "  (documented gap: LIMITATIONS.md B12)"
-            }
-            Write-Host ("  {0,-22} {1}" -f $name, $result) -ForegroundColor White
-        }
+        # one line per scenario, then the compat check and the commit-reveal probes, each
+        # with its result in plain words (scripts/parity_summary.py)
+        & uv run python scripts/parity_summary.py $tmp |
+            ForEach-Object { Write-Host ("  " + $_) -ForegroundColor White }
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
     } else {
         Write-Host "  (GitHub not reachable: the committed live-codespace report)" -ForegroundColor DarkGray

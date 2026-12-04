@@ -41,6 +41,10 @@ jobs:
         run: |
           uv build --wheel --out-dir "$RUNNER_TEMP/dist"
           echo "WHEEL=$(ls "$RUNNER_TEMP"/dist/*.whl)" >> "$GITHUB_ENV"
+      # Phase 8 E: no documented command may write to ~/.bittensor (the SDK's default cache
+      # and wallet folder). A fresh runner has none; this fails if the docs leave one.
+      - name: ~/.bittensor before the docs (must be absent)
+        run: test ! -e "$HOME/.bittensor" || { echo "::error::~/.bittensor exists before the docs ran"; exit 1; }
       - name: README quick start, as written
         run: |
           RUN="uv run --no-project --python 3.13 python scripts/run_doc_commands.py README.md"
@@ -55,6 +59,13 @@ jobs:
           start=$(date +%s)
           $RUN clone --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/clone" --repo "$GITHUB_WORKSPACE"
           echo "QUICKSTART (from a clone) on $RUNNER_OS: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: ~/.bittensor after the docs (must still be absent)
+        if: success() || failure()
+        run: |
+          if [ -e "$HOME/.bittensor" ]; then
+            echo "::error::a documented command wrote to ~/.bittensor:"; find "$HOME/.bittensor" -ls; exit 1
+          fi
+          echo "~/.bittensor: absent, as before" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Readiness C1/C2: install from a wheel in ONE command, as from PyPI, on a clean runner with
   # no checkout of this repository. Windows also finds our attested bittensor-core wheel on
@@ -120,3 +131,4 @@ jobs:
           lnl new subnet smoke --dir .
           lnl scenario run smoke/scenario.yaml --block-time 0.05
           lnl up && lnl status && lnl down
+          if [ -e "$HOME/.bittensor" ]; then echo "::error::wrote to ~/.bittensor"; find "$HOME/.bittensor" -ls; exit 1; fi

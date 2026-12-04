@@ -58,9 +58,10 @@ def fake_env(
     )
     monkeypatch.setattr(doctor, "find_docker", lambda: docker)
     monkeypatch.setattr(doctor, "path_python_version", lambda: None)
+    monkeypatch.setattr(doctor, "this_python", lambda: (3, 13))
 
 
-# --- recommend() --------------------------------------------------------------
+# --- recommend()--------------------------------------------------------------
 
 
 def test_recommend_lite_when_enough_memory() -> None:
@@ -225,16 +226,82 @@ def test_wallet_python_warning(os_name, version, warns) -> None:
         assert "os.fchmod" in w and "3.13" in w and doctor.WALLET_FIX in w
 
 
-def test_wallet_warnings_check_this_python_and_path_python(monkeypatch) -> None:
-    class FakeSys:
-        version_info = (3, 13, 0)
-
-    monkeypatch.setattr(doctor, "sys", FakeSys)
+def test_wallet_warnings_check_the_path_python(monkeypatch) -> None:
+    monkeypatch.setattr(doctor, "this_python", lambda: (3, 13))
     monkeypatch.setattr(doctor, "path_python_version", lambda: (3, 12))
     (w,) = doctor.wallet_warnings("Windows")
     assert w.startswith("`python` on your PATH is Python 3.12")
+    assert doctor.wallet_warnings("Linux") == ()
     monkeypatch.setattr(doctor, "path_python_version", lambda: None)
     assert doctor.wallet_warnings("Windows") == ()
+    monkeypatch.setattr(doctor, "path_python_version", lambda: (3, 13))  # this one: no warning
+    assert doctor.wallet_warnings("Windows") == ()
+
+
+# --- D23: Linux and macOS 3.11-3.13, Windows 3.13 only ------------------------------
+
+
+@pytest.mark.parametrize(
+    ("os_name", "version", "refused"),
+    [
+        ("Windows", (3, 11), True),
+        ("Windows", (3, 12), True),
+        ("Windows", (3, 13), False),
+        ("Linux", (3, 11), False),
+        ("Linux", (3, 12), False),
+        ("Darwin", (3, 11), False),
+        ("Darwin", (3, 13), False),
+    ],
+)
+def test_windows_needs_python_3_13(os_name, version, refused) -> None:
+    from localnet_lite import pyversion
+
+    e = pyversion.windows_python_error(os_name, version)
+    assert (e is not None) is refused
+    if refused:
+        assert f"this is Python {version[0]}.{version[1]}" in e and pyversion.FIX in e
+        assert "Linux and macOS support 3.11 to 3.13" in e
+
+
+def test_the_supported_range_matches_the_package_metadata() -> None:
+    import tomllib
+    from pathlib import Path
+
+    meta = tomllib.loads(
+        (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    )["project"]
+    assert meta["requires-python"] == ">=3.11,<3.14"
+    for v in ("3.11", "3.12", "3.13"):
+        assert f"Programming Language :: Python :: {v}" in meta["classifiers"]
+
+
+def test_cli_doctor_fails_on_windows_before_3_13(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_env(monkeypatch, total_gib=8, available_gib=4)
+    monkeypatch.setattr(doctor, "os_info", lambda: ("Windows", "11"))
+    monkeypatch.setattr(doctor, "this_python", lambda: (3, 12))
+    r = runner.invoke(app, ["doctor"], env={"COLUMNS": "200"})
+    assert r.exit_code == 1
+    assert "Error:" in r.output and "needs Python 3.13" in r.output
+    assert "Recommendation:" in r.output  # the rest of the report still prints
+
+
+def test_cli_doctor_passes_on_linux_3_11(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_env(monkeypatch, total_gib=8, available_gib=4)
+    monkeypatch.setattr(doctor, "os_info", lambda: ("Linux", "6.8"))
+    monkeypatch.setattr(doctor, "this_python", lambda: (3, 11))
+    r = runner.invoke(app, ["doctor"], env={"COLUMNS": "200"})
+    assert r.exit_code == 0 and "Error:" not in r.output
+
+
+def test_every_other_command_refuses_on_windows_before_3_13(monkeypatch) -> None:
+    from localnet_lite import pyversion
+
+    monkeypatch.setattr(pyversion.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(pyversion, "this_python", lambda: (3, 11))
+    r = runner.invoke(app, ["status"], env={"COLUMNS": "200"})
+    assert r.exit_code == 1 and "needs Python 3.13" in r.output
+    v = runner.invoke(app, ["--version"])  # still answers: it tells you what is installed
+    assert v.exit_code == 0 and v.output.startswith("lnl ")
 
 
 def test_path_python_version_handles_a_missing_or_broken_python(monkeypatch) -> None:
@@ -254,7 +321,7 @@ def test_cli_doctor_prints_the_wallet_warning(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(doctor, "os_info", lambda: ("Windows", "11"))
     monkeypatch.setattr(doctor, "path_python_version", lambda: (3, 12))
     r = runner.invoke(app, ["doctor"], env={"COLUMNS": "200"})
-    assert r.exit_code == 0
+    assert r.exit_code == 0  # this Python is 3.13 (fake_env); only the PATH one is old
     assert (
         "Warning:" in r.output and "Python 3.12" in r.output and "uv venv --python 3.13" in r.output
     )

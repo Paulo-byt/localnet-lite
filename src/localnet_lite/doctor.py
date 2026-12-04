@@ -17,6 +17,8 @@ from enum import StrEnum
 
 import psutil
 
+from localnet_lite.pyversion import FIX, this_python, windows_python_error
+
 GIB = 1024**3
 
 # Ports used by the official local chain (subtensor localnet): node RPC/WebSocket.
@@ -119,6 +121,8 @@ class DoctorReport:
     top_apps: tuple[AppMemory, ...] = ()
     warnings: tuple[str, ...] = ()
     fit: Fit = Fit.COMFORTABLE
+    # Problems that stop Localnet Lite running here: doctor prints them and exits 1.
+    errors: tuple[str, ...] = ()
 
     @property
     def busy_ports(self) -> list[int]:
@@ -148,7 +152,7 @@ def python_version() -> str:
     return platform.python_version()
 
 
-WALLET_FIX = "uv python install 3.13, then recreate the environment: uv venv --python 3.13"
+WALLET_FIX = FIX
 
 
 def wallet_python_warning(os_name: str, version: tuple[int, int], where: str) -> str | None:
@@ -182,11 +186,19 @@ def path_python_version() -> tuple[int, int] | None:
 
 
 def wallet_warnings(os_name: str) -> tuple[str, ...]:
-    found = [wallet_python_warning(os_name, tuple(sys.version_info[:2]), "This Python")]
+    """A warning for a `python` on PATH other than this one (what a miner may be run with).
+    This Python itself is checked by python_errors: on Windows before 3.13 it is an error."""
     on_path = path_python_version()
-    if on_path is not None and on_path != tuple(sys.version_info[:2]):
-        found.append(wallet_python_warning(os_name, on_path, "`python` on your PATH"))
-    return tuple(w for w in found if w)
+    if on_path is None or on_path == this_python():
+        return ()
+    w = wallet_python_warning(os_name, on_path, "`python` on your PATH")
+    return (w,) if w else ()
+
+
+def python_errors(os_name: str) -> tuple[str, ...]:
+    """This Python can't run Localnet Lite here (Windows before 3.13: pyversion, D23)."""
+    e = windows_python_error(os_name, this_python())
+    return (e,) if e else ()
 
 
 def memory() -> tuple[int, int]:
@@ -320,4 +332,5 @@ def run_checks() -> DoctorReport:
         top_apps=top_apps() if fit is not Fit.COMFORTABLE else (),
         warnings=wallet_warnings(os_name),
         fit=fit,
+        errors=python_errors(os_name),
     )

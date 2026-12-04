@@ -41,6 +41,7 @@ def _version_callback(value: bool) -> None:
 
 @app.callback()
 def main(
+    ctx: typer.Context,
     version: Annotated[
         bool,
         typer.Option(
@@ -53,6 +54,14 @@ def main(
     ] = False,
 ) -> None:
     """Localnet Lite: test Bittensor subnets on a laptop."""
+    # Windows needs Python 3.13 (D23). `lnl doctor` reports it with the rest of its checks.
+    if ctx.invoked_subcommand != "doctor":
+        from localnet_lite import pyversion
+
+        problem = pyversion.check()
+        if problem:
+            Console(stderr=True).print(f"[red]Can't run here:[/] {problem}")
+            raise typer.Exit(1)
 
 
 @app.command()
@@ -99,6 +108,11 @@ def doctor() -> None:
             f"Closing these would free ~{report.freeable_bytes / GIB:.1f} GB, "
             f"{report.after_closing}."
         )
+
+    for error in report.errors:
+        console.print(f"[red]Error:[/] {error}")
+    if report.errors:
+        raise typer.Exit(1)
 
 
 def _state_dir():

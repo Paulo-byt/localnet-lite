@@ -840,3 +840,25 @@ session, measured 188.0 MB, because lnl-state alone peaked at 62.3 MB. It didn't
 repeats, including one with the package's bytecode deleted, so it wasn't compilation. It's
 recorded here unexplained rather than left out. `lnl doctor` peaked at 39.4 MB. CI (run 47337527199):
 windows-latest 169.0 MB, macOS 179.1, Linux 184.6 (Linux as explained above).
+
+---
+
+## D23. Python 3.11 to 3.13 on Linux and macOS; Windows stays 3.13 (2026-12-04; amends D6)
+
+**Decision.** From 0.1.1 the package allows `requires-python = ">=3.11,<3.14"` (and the
+`lnl new subnet` template the same). On Windows, Localnet Lite supports Python 3.13 only:
+`lnl doctor` reports an older Python as an error and exits 1, and every other `lnl` command
+refuses to run with the same message (`src/localnet_lite/pyversion.py`; `lnl --version`
+still answers). Development stays on 3.13 (`.python-version`).
+
+**Why.** D6's reason applies only to Windows: before 3.13 the SDK's `keyfiles.py` calls
+`os.fchmod`, which CPython lacks on Windows, so wallet files can't be written. Linux and macOS
+have `os.fchmod` on every version. Python 3.11 is the floor because the code uses a 3.11 API
+(`enum.StrEnum`). Package metadata can't set a minimum per OS, so the Windows rule
+is enforced at run time instead.
+
+**Evidence.** CI runs the full suite on 3.11 and 3.12 on Linux and macOS (`test`), and the
+SDK jobs too (`sdk-extra`: the suite with the SDK, the scaffold, every scenario). Fresh user's
+`install` job and **Install from the index** install on 3.11 and 3.12 on Linux and macOS as
+well as 3.13 everywhere. Re-locking for the wider range changed no locked version; it only
+added the cp311 and cp312 wheels of the same versions.

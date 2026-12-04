@@ -35,7 +35,8 @@ e) **Never commit wallets, keys, mnemonics or `.env` files.** This includes test
 
 ## Working conventions
 
-- Python 3.13 only (`.python-version` and `requires-python`; DECISIONS.md D6).
+- Develop on Python 3.13 (`.python-version`). The package supports 3.11 to 3.13 on Linux
+  and macOS and 3.13 only on Windows (`requires-python`, `pyversion.py`; DECISIONS.md D6, D23).
   Use uv for everything: `uv sync`, `uv run lnl ...`, `uv run pytest`,
   `uv run ruff check .`, `uv run ruff format .`.
 - Make small, focused commits with conventional prefixes (`feat:`, `fix:`, `docs:`,

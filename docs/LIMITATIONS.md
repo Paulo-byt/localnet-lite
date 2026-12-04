@@ -49,7 +49,7 @@ checks `MaxRegistrationsPerBlock`); demand is priced through the burn (L15).
 | # | Limitation | Evidence |
 |---|---|---|
 | U1 | `bittensor-core` ships no Windows wheel. We build and publish an attested one. | [release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5) |
-| U2 | The SDK's `keyfiles.py` calls `os.fchmod`, which Windows lacks before Python 3.13, so wallet files can't be written there. We require 3.13. | [UPSTREAM_ISSUE_FCHMOD.md](UPSTREAM_ISSUE_FCHMOD.md), [D6](DECISIONS.md) |
+| U2 | The SDK's `keyfiles.py` calls `os.fchmod`, which Windows lacks before Python 3.13, so wallet files can't be written there. We require 3.13 on Windows (`lnl doctor` and `lnl` enforce it); Linux and macOS support 3.11 to 3.13. | [UPSTREAM_ISSUE_FCHMOD.md](UPSTREAM_ISSUE_FCHMOD.md), [D6](DECISIONS.md), [D23](DECISIONS.md) |
 | U3 | The sdist's `Cargo.lock` is slightly stale, and `zstd-sys` comes from a fork pinned only in the lockfile. | [UPSTREAM_PROPOSAL.md](UPSTREAM_PROPOSAL.md) |
 | U4 | Bittensor's guides don't support mining or validating on Windows. Lite runs both for development only; production is still Linux or macOS. | [PROPOSAL.md §1](PROPOSAL.md) |
 | U5 | On the official localnet's 0.25 s blocks, an MEV-shielded registration often needs retries, even with a local node: its key window is two blocks. Real mode registers in the clear (L1, L10); Lite never needs to. | [D8 deviation 6](DECISIONS.md) |

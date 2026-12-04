@@ -37,6 +37,8 @@ jobs:
       - name: The wheel works on its own (fresh venv, outside the repo)
         run: |
           cd "$RUNNER_TEMP"
+          # the wheel just built, with its dependencies from PyPI's default index only (no
+          # second index, so nothing can stand in for a dependency: PUBLISHING.md step 3)
           uv venv -q --python 3.13 smoke
           uv pip install -q --python smoke/bin/python "$GITHUB_WORKSPACE"/dist/*.whl
           export LNL_HOME="$RUNNER_TEMP/lnl-home"

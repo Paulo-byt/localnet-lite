@@ -136,3 +136,18 @@ def test_relative_links_resolve(doc) -> None:
         if "://" in target or target.startswith("mailto:"):
             continue
         assert (doc.parent / target).exists(), f"{doc.name}: broken link {target}"
+
+
+def test_publishing_never_mixes_testpypi_with_another_index() -> None:
+    """Phase 8B: the TestPyPI checks take only localnet-lite from TestPyPI (--no-deps), and
+    its dependencies from PyPI alone: no --extra-index-url, so no dependency confusion."""
+    text = (ROOT / "docs" / "PUBLISHING.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"```\w*\n(.*?)```", text, re.S)
+    assert blocks
+    code = "\n".join(blocks)
+    assert "--extra-index-url" not in code
+    for line in code.replace("`\n", " ").replace("\\\n", " ").splitlines():
+        if "test.pypi.org" in line:
+            assert "--no-deps" in line and "localnet-lite==" in line, line
+    workflow = (ROOT / ".github" / "workflows" / "publish-pypi.yml").read_text(encoding="utf-8")
+    assert "--extra-index-url" not in workflow

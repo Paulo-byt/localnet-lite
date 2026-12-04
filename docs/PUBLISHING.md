@@ -49,25 +49,37 @@ before anything is uploaded.
 2. The `build` job builds the sdist and wheel, runs `twine check --strict`, and installs the
    wheel in a clean venv: `lnl --version`, `doctor`, `new subnet`, `up`, `status`, `down`.
    The `publish` job then uploads to TestPyPI through OIDC.
-3. Check it installs from TestPyPI (its dependencies come from the real PyPI):
+3. Check it installs from TestPyPI. Take **only `localnet-lite` itself** from TestPyPI, with
+   `--no-deps` and the exact version, then its dependencies from PyPI alone. Never add
+   TestPyPI as an extra index: anyone can upload a package there under any free name, so
+   `--extra-index-url https://test.pypi.org/simple/` would let a TestPyPI package stand in for
+   a real dependency (dependency confusion). Replace `0.1.0` with the version you published.
 
 ```bash
-python -m venv /tmp/lnl-test && . /tmp/lnl-test/bin/activate
-pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ \
-  "localnet-lite[sdk]" --only-binary bittensor-core
+python3.13 -m venv /tmp/lnl-test && . /tmp/lnl-test/bin/activate
+# 1) the package alone, from TestPyPI only
+pip install --no-deps --index-url https://test.pypi.org/simple/ "localnet-lite==0.1.0"
+# 2) its dependencies, from PyPI only (localnet-lite 0.1.0 is already installed, so pip
+#    fetches nothing named localnet-lite here)
+pip install "localnet-lite[sdk]==0.1.0" --only-binary bittensor-core
 lnl --version && lnl doctor
 ```
 
-On Windows (PowerShell), add our release for `bittensor-core`:
+On Windows (PowerShell), step 2 also takes this project's attested `bittensor-core` wheel:
 
 ```powershell
 py -3.13 -m venv $env:TEMP\lnl-test; & $env:TEMP\lnl-test\Scripts\Activate.ps1
-pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ `
-  "localnet-lite[sdk]" --only-binary bittensor-core `
+pip install --no-deps --index-url https://test.pypi.org/simple/ "localnet-lite==0.1.0"
+pip install "localnet-lite[sdk]==0.1.0" --only-binary bittensor-core `
   --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
 lnl --version; lnl doctor
 ```
 
+`--find-links` points at this repository's own GitHub release, not a package index anyone
+can publish to, and `--only-binary bittensor-core` rules out source builds.
+
+The workflow's own check (step 2 above, the `build` job) installs the wheel it just built from
+`dist/`, with its dependencies from PyPI's default index only, so it has no such exposure.
 Stop here. Publishing to the real PyPI is the same workflow with index **`pypi`**. A version
 can never be re-uploaded, so bump `version` in `pyproject.toml` for each release.
 

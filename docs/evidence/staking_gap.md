@@ -1,0 +1,71 @@
+# The staking dividend gap (LIMITATIONS B12): hypotheses and evidence
+
+Phase 8, Part A, from 4 Dec 2026. The source is the runtime the official localnet image was
+built from: subtensor 24e1fc7b (the same commit as D12). Each hypothesis is written down here
+**before** it is tested. Its result is added after the test.
+
+## Starting point
+
+`scenarios/staking.yaml`, real-mode run 47257040908 (Real on a fresh chain):
+
+| | Lite | Real |
+|---|---|---|
+| owner.dividends | 0.8401 | 0.8627 |
+| owner.alpha_stake_rao | 111,739,656,374 | 120,769,645,856 |
+| validator.alpha_stake_rao (bought with 20 TAO, plus dividends) | 20,918,428,731 | 18,926,773,038 |
+| chain state read at block | 132 | 274 |
+
+The split follows the two stakes almost exactly. Lite: 111.7 / (111.7 + 20.9) = 0.842.
+Real: 120.8 / (120.8 + 18.9) = 0.865. So the question is why each stake differs.
+
+## Hypotheses (written before testing)
+
+**H1: block timing.** On Lite every transaction gets its own block (B5). On Real a step takes
+as many blocks as its round trips need. The owner's stake grows every block after
+`start_call`, so Real's owner holds more when the dividends are split. The validator buys
+later on Real too, after more of the price rise in H2.
+*Test:* record each step's inclusion block on both chains and compare offsets from the
+registration block. *Fix if true:* in `lnl parity`, run Real first, then replay each Lite
+step at the same block offset. This controls for B5 without loosening any comparison.
+
+**H2: the coinbase's TAO side.** On a fresh localnet, root holds no TAO, so
+`root_proportion` = 0 (`block_step.rs`). The alpha-injection cap in `get_subnet_terms` is
+then 0, and the subnet's whole TAO emission becomes excess TAO. `inject_and_maybe_swap`
+spends it on alpha with `swap_tao_for_alpha(.., drop_fees = true)` every block, which raises
+the pool price. With one emitting subnet its share is 1 (`get_shares_price_ema`). That holds
+from the second block after `start_call`: in the first, the moving price is still 0, so the
+share is 0/0 → 0, because `update_moving_price` runs after the coinbase. Lite has no TAO side,
+so its pool price stays flat.
+*Test:* read SubnetTAO and SubnetAlphaIn on both chains at the same block offsets after
+`start_call`.
+
+**H3: the swap formula.** With weights at exactly 0.5 the balancer's buy
+`∆x = x·(1 − (y/(y+∆y))^(w2/w1))` equals Lite's constant product to the rao. The weights stay
+0.5 because no TAO or alpha is injected (H2), only bought. A fee-free protocol buy and a
+user's fee-paying buy differ only by the fee.
+*Test:* the validator's alpha for 20 TAO at an identical pool state.
+
+**H4: epoch anchoring.** A new subnet's epochs fall at the same offsets from its registration
+block on both chains, so aligned steps see aligned epochs.
+*Test:* `LastEpochBlock` minus the registration block, on both chains, at the end.
+
+## Results
+
+**H4: false, and a Lite bug.** Read from the source rather than measured: `init_new_network`
+(subnet.rs 3.1) sets `LastEpochBlock = now − netuid mod tempo`, a per-netuid stagger. Lite
+used the registration block itself, so its epochs fell 2 blocks later for netuid 2 at
+tempo 10. Fixed (D21). Tested: `test_a_new_subnets_first_epoch_is_staggered_by_netuid`.
+
+**H2: refined before testing.** Porting `update_moving_price` showed that the moving price is
+stored as I96F32, so its first updates truncate to 0. The subnet's TAO share therefore stays
+0 for about 16 blocks after `start_call` at price 1, not one block. Unit-tested on Lite
+(`test_tao_side_buys_alpha_every_block_from_the_second_emitting_block`, which now waits for
+the moving price). The CI comparison of SubnetTAO, SubnetAlphaIn and SubnetMovingPrice at
+matching offsets is the test against the chain.
+
+**H3:** within one rao of the exact ratio, by construction, with the runtime's own truncations
+(`test_the_runtimes_rounding_steps_are_reproduced`). The chain test is the validator's
+stake at matching offsets.
+
+**H1:** the runner now records each step's inclusion block; `lnl parity` replays Lite at
+Real's offsets (D21). Tested on Lite: `test_replay_lands_each_step_at_the_given_block_offset`.

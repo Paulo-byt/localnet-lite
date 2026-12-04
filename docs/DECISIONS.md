@@ -738,3 +738,39 @@ That port was scoped out of this phase.
 
 The staking parity runs first in CI, on the fresh chain, so the pool starts alike on both;
 it still differs (owner dividends 0.840 against 0.861) and stays a documented gap.
+
+---
+
+## D21. The coinbase's TAO side, exact pool arithmetic, and parity at matching block offsets (2026-12-04)
+
+**Why.** B12: after staking, the dividend split differed (owner 0.840 on Lite, 0.863 on
+Real). The split follows the two stakes, and both stakes depend on block timing as much as on
+the pool ([staking_gap.md](evidence/staking_gap.md)).
+
+**Ported** (24e1fc7b, `lite/pool.py`):
+- **The TAO side of `run_coinbase`.** Each block's 1 TAO is shared by moving price
+  (`get_shares`). Of a subnet's share, `get_subnet_terms` injects alpha up to
+  `root_proportion` x its alpha emission. Lite has no root stake, so that cap is 0 and the
+  whole share is excess TAO, which `inject_and_maybe_swap` spends on alpha, fee-free; the
+  protocol keeps it (`SubnetProtocolAlpha`).
+- **The moving price** (`update_moving_price`), after the coinbase and stored as I96F32.
+  Its first updates truncate to 0, so a subnet gets no TAO share for about 16 blocks after
+  `start_call`.
+- **The swap, to the rao.** Without injections the balancer's weights stay at exactly 0.5,
+  and `pow_ratio_scaled` takes its exact branch. Each U64F64 truncation of
+  `convert_deltas`, and of the fee, is reproduced.
+- **The first-epoch stagger** (`init_new_network`): a new subnet's `LastEpochBlock` is the
+  registration block minus netuid mod tempo. Lite had used the registration block itself.
+
+**Not ported**, because Lite never reaches it: injection as liquidity and the balancer's
+weight updates and reservoirs (all need root stake). The emission gate is ported exactly for
+one emitting subnet (it renormalizes away) and in floating point for several.
+
+**Parity at matching block offsets.** On Lite every transaction gets its own block (B5); on
+Real a step takes as many blocks as its round trips need. Stake and the pool change every
+block, so comparing them after different block counts compares different moments. `lnl
+parity` now runs Real first and records the block each step's extrinsic landed in. Lite then
+replays the scenario, landing each extrinsic at the same offset from the subnet's
+registration block. The report says whether every step landed on its offset. Nothing is
+compared more loosely: the change only controls a variable that both chains define the same
+way. `--no-align` restores the old order.

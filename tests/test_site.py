@@ -53,9 +53,10 @@ def test_caption_names_the_machine_and_explains_what_could_confuse(tmp_path) -> 
 
 def test_long_commands_wrap_instead_of_scrolling(tmp_path) -> None:
     page = built(tmp_path)
-    block = re.search(r'<pre class="code wrap">(.*?)</pre>', page, re.S).group(1)
-    assert "gh attestation verify `" in block
+    blocks = re.findall(r'<pre class="code wrap">(.*?)</pre>', page, re.S)
+    (block,) = [b for b in blocks if "gh attestation verify `" in b]
     assert max(len(line) for line in block.splitlines()) <= 72
+    assert len(blocks) == 3  # and the two install blocks, whose URLs can't break
     assert "pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }" in page
 
 
@@ -77,6 +78,9 @@ def test_page_content(tmp_path) -> None:
     for needed in (
         "git clone https://github.com/Paulo-byt/localnet-lite",
         "uv run lnl up",
+        '"localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite"'
+        " --only-binary bittensor-core",
+        "releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5",
         "33af82f5ef739b00d0e7e8bfb81a459ea18802247722f3ad8bf4d4add68690d9",
         "gh attestation verify",
         "docs/LIMITATIONS.md",

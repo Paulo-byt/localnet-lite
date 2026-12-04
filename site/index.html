@@ -79,13 +79,27 @@
 
   <h2>Install</h2>
   <p>You need <a href="https://git-scm.com/downloads">git</a> and
-    <a href="https://docs.astral.sh/uv/">uv</a> (uv installs Python 3.13 for you):</p>
+    <a href="https://docs.astral.sh/uv/">uv</a> (uv installs Python 3.13 for you). Install it
+    as a package, in a new folder. macOS and Linux:</p>
+  <pre class="code wrap">uv venv --python 3.13
+uv pip install "localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite" --only-binary bittensor-core
+uv run lnl up</pre>
+  <p>Windows (PowerShell) adds this project's attested <code>bittensor-core</code> wheel
+    (below) to the same install:</p>
+  <pre class="code wrap">uv venv --python 3.13
+uv pip install "localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite" --only-binary bittensor-core `
+  --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
+uv run lnl up</pre>
+  <p>It isn't on PyPI yet; after the first release the spec is just
+    <code>"localnet-lite[sdk]"</code>. <code>--only-binary bittensor-core</code> means nothing
+    is ever compiled. To work on Localnet Lite itself, clone it instead:</p>
   <pre class="code">git clone https://github.com/Paulo-byt/localnet-lite
 cd localnet-lite
 uv run lnl up</pre>
   <p>Then follow the <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/QUICKSTART.md">5-minute
-    quickstart</a>, which runs a miner and a validator and creates your own subnet. CI runs it
-    as written on Windows, macOS and Linux.</p>
+    quickstart</a>, which creates your own subnet and runs its miner and validator. CI runs it
+    as written on Windows, macOS and Linux, installing a wheel built from the commit under
+    test.</p>
 
   <h2>Windows build of <code>bittensor-core</code></h2>
   <p>Upstream ships no Windows wheel for the SDK's native part. This project builds one in CI

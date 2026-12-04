@@ -77,7 +77,7 @@ jobs:
           uv run python -m examples.reference_subnet.run_lite --rounds 2 --block-time 0.25 --json ram.json
           { echo "## Lite RAM on ${{ matrix.os }}"; echo '```json'; cat ram.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-  # The SDK on Windows, installed exactly as the README says: our published, attested
+  # The SDK on Windows, installed as QUICKSTART's clone steps do: our published, attested
   # bittensor-core wheel (verified), binaries only. Then the whole suite, Lite end to end
   # and trace parity included, and a RAM measurement of lnl-state + miner + validator.
   sdk-windows:
@@ -108,7 +108,7 @@ jobs:
           (cd wheels && sha256sum -c SHA256SUMS)
           gh attestation verify wheels/*.whl --repo "$GITHUB_REPOSITORY" \
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/windows-wheel.yml"
-      - name: Install as the README says
+      - name: Install as QUICKSTART's clone steps do
         run: |
           uv sync --locked
           uv export --extra sdk --no-hashes --no-emit-project --quiet -o sdk-requirements.txt

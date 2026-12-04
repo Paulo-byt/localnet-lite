@@ -4,10 +4,13 @@
 
 Collects every fenced block whose info string is `<shell> <tag>` (for example
 ```` ```bash quickstart ````), in order, and runs them as one script in DIR: bash with
-`set -euo pipefail`, or PowerShell 7 with native-command failures made fatal. The only
-substitution: with `--repo PATH`, `git clone https://github.com/Paulo-byt/localnet-lite` is
-cloned from PATH instead, so CI tests the commit under test rather than whatever main is.
-Afterwards it always runs `lnl down` in the clone, so a failure leaves nothing running.
+`set -euo pipefail`, or PowerShell 7 with native-command failures made fatal. Two
+substitutions, so CI tests the commit under test rather than whatever main is: with
+`--repo PATH`, `git clone https://github.com/Paulo-byt/localnet-lite` is cloned from PATH
+instead; with `--wheel FILE`, the install spec `localnet-lite[sdk] @ git+https://...` becomes
+`FILE[sdk]` (a wheel built from the checkout: the same install as from PyPI). Afterwards it
+always runs `lnl down` (in the clone, or with the docs' `.venv`), so a failure leaves nothing
+running.
 
 With `--emit PATH` it only writes the script there (for running it somewhere else, such as
 inside the devcontainer: CI's Codespace check).
@@ -23,6 +26,7 @@ import time
 from pathlib import Path
 
 REPO_URL = "https://github.com/Paulo-byt/localnet-lite"
+GIT_SPEC = f"localnet-lite[sdk] @ git+{REPO_URL}"
 FENCE = re.compile(r"^```([^\n]*)\n(.*?)^```", re.M | re.S)
 
 
@@ -31,12 +35,16 @@ def blocks(markdown: str, shell: str, tag: str) -> list[str]:
     return [body for info, body in FENCE.findall(markdown) if info.strip() in want]
 
 
-def script(markdown: str, shell: str, tag: str, repo: str | None) -> str:
+def script(markdown: str, shell: str, tag: str, repo: str | None, wheel: str | None = None) -> str:
     body = "\n".join(blocks(markdown, shell, tag))
     if not body.strip():
         raise SystemExit(f"no ```{shell} {tag} blocks found")
     if repo:
         body = body.replace(f"git clone {REPO_URL}", f"git clone {repo} localnet-lite")
+    if wheel:
+        if GIT_SPEC not in body:
+            raise SystemExit(f"--wheel given but no `{GIT_SPEC}` in the {tag} blocks")
+        body = body.replace(GIT_SPEC, f"{Path(wheel).resolve().as_posix()}[sdk]")
     if shell == "bash":
         return "set -euo pipefail\n" + body
     return (
@@ -52,8 +60,10 @@ def main() -> int:
     ap.add_argument("--workdir", type=Path, default=None)
     ap.add_argument("--emit", type=Path, default=None, help="write the script here; don't run")
     ap.add_argument("--repo", default=None, help="clone this path instead of GitHub")
+    ap.add_argument("--wheel", default=None, help="install this wheel instead of from GitHub")
     args = ap.parse_args()
-    text = script(args.doc.read_text(encoding="utf-8"), args.shell, args.tag, args.repo)
+    doc = args.doc.read_text(encoding="utf-8")
+    text = script(doc, args.shell, args.tag, args.repo, args.wheel)
     if args.emit:
         args.emit.write_text(text, encoding="utf-8", newline="\n")
         print(f"wrote {args.emit} ({len(text.splitlines())} lines)")
@@ -71,10 +81,13 @@ def main() -> int:
     t0 = time.monotonic()
     try:
         code = subprocess.run(cmd, cwd=args.workdir).returncode
-    finally:
+    finally:  # never leave a chain running (CLAUDE.md rule b)
         clone = args.workdir / "localnet-lite"
-        if clone.exists():  # never leave a chain running (CLAUDE.md rule b)
+        if clone.exists():
             subprocess.run(["uv", "run", "--no-sync", "lnl", "down"], cwd=clone, check=False)
+        for lnl in (args.workdir / ".venv/Scripts/lnl.exe", args.workdir / ".venv/bin/lnl"):
+            if lnl.exists():
+                subprocess.run([str(lnl), "down"], cwd=args.workdir, check=False)
     print(f"--- exit {code} after {time.monotonic() - t0:.0f} s ---")
     return code
 

@@ -1,25 +1,114 @@
 # Quickstart: a subnet running on your laptop in about 5 minutes
 
-You'll install Localnet Lite and check your machine. Then you'll start the Lite chain, run a
-miner and a validator against it, and create your own subnet project. You don't need
+You'll install Localnet Lite and check your machine. Then you'll start the Lite chain, create
+your own subnet project, and run its miner and validator against the chain. You don't need
 Docker, Rust or a wallet.
 
 **You need:** [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 uv installs Python 3.13 for you.
 
 CI runs every command on this page exactly as written, on Windows, macOS and Linux
-(`.github/workflows/fresh-user.yml`), so the page can't drift from what works. There the
-whole page takes 1–2 minutes per OS (59 s Linux, 66 s Windows, 111 s macOS in
-[run 46773717483](https://github.com/Paulo-byt/localnet-lite/actions/runs/46773717483));
-reading and typing make up the rest of the 5 minutes.
+(`.github/workflows/fresh-user.yml`), so the page can't drift from what works. There it
+installs a wheel built from the commit under test in place of the GitHub URL below: the same
+install as from PyPI. Reading and typing make up most of the 5 minutes.
 
 ## Windows (PowerShell)
 
-**1. Install.** Upstream has no Windows wheel for the SDK's native part (`bittensor-core`),
-so this downloads the one this project builds in CI and publishes with a checksum and a
-build-provenance attestation (see the README to verify the attestation too).
+**1. Install** into a new folder's `.venv`. Upstream has no Windows wheel for the SDK's native
+part (`bittensor-core`), so `--find-links` takes the one this project builds in CI and
+publishes with a checksum and a build-provenance attestation (the README shows how to verify
+it); `--only-binary bittensor-core` makes sure nothing is ever compiled.
 
 ```powershell quickstart
+uv venv --python 3.13
+uv pip install "localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite" --only-binary bittensor-core `
+  --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
+.venv\Scripts\activate
+```
+
+If PowerShell says running scripts is disabled, run
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again. Localnet Lite
+isn't on PyPI yet; after its first release the spec is just `"localnet-lite[sdk]"`.
+
+**2. Check the machine.** `lnl doctor` reports RAM, ports and Python, and recommends a mode:
+Lite (it uses about 170 MB), Lite but close apps first (under 0.7 GB free), or Real (less free
+than Lite itself uses).
+
+```powershell quickstart
+lnl doctor
+```
+
+**3. Start the Lite chain.** It runs in the background, ready in about a second, with the
+dev accounts funded.
+
+```powershell quickstart
+lnl up
+```
+
+**4. Create your subnet and run it.** `lnl new subnet` writes a ready-to-run project (a copy
+of the reference subnet: miner, validator, protocol, scenario, tests). The owner creates the
+subnet, the miner registers and serves, and the validator queries it, scores it and sets
+weights. (Normally you'd run the miner in its own terminal; here it runs in the background
+and is stopped at the end.)
+
+```powershell quickstart
+lnl new subnet my-subnet
+cd my-subnet
+$env:LNL_MODE = "lite"
+python -m my_subnet.owner
+$miner = Start-Process python -ArgumentList "-m", "my_subnet.miner", "--port", "8091" -NoNewWindow -PassThru
+python -m my_subnet.validator --rounds 1
+taskkill /T /F /PID $miner.Id | Out-Null
+lnl down
+```
+
+The validator prints a line like `validator scored miner uid 1: 0.971 · weights set ✓`. While
+the chain runs, `lnl top` shows the subnet, the neurons and the weights live.
+
+**5. Test it.** The project's tests cover the protocol and the signed miner/validator
+exchange; its scenario replays the subnet's chain actions on a private Lite chain:
+
+```powershell quickstart
+uv pip install pytest
+python -m pytest
+lnl scenario run scenario.yaml
+```
+
+Edit `my_subnet/protocol.py` to change the task; `README.md` in the project shows the rest.
+
+## macOS and Linux
+
+```bash quickstart
+uv venv --python 3.13
+uv pip install "localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite" --only-binary bittensor-core
+source .venv/bin/activate
+lnl doctor
+lnl up
+lnl new subnet my-subnet
+cd my-subnet
+export LNL_MODE=lite
+python -m my_subnet.owner
+python -m my_subnet.miner --port 8091 &
+MINER=$!
+python -m my_subnet.validator --rounds 1
+kill "$MINER"
+lnl down
+uv pip install pytest
+python -m pytest
+lnl scenario run scenario.yaml
+```
+
+The steps are the ones explained under Windows above.
+
+## From a clone
+
+To work on Localnet Lite itself, or to run the bundled examples (`examples/reference_subnet`),
+clone the repository. CI runs these blocks as written too.
+
+**Windows (PowerShell).** This downloads the attested `bittensor-core` wheel and checks it
+against the release's `SHA256SUMS` before installing.
+
+```powershell clone
 git clone https://github.com/Paulo-byt/localnet-lite
 cd localnet-lite
 uv sync
@@ -33,55 +122,26 @@ $want = (Select-String -Path wheels/SHA256SUMS -Pattern $wheel).Line.Split(" ")[
 if ((Get-FileHash "wheels/$wheel" -Algorithm SHA256).Hash -ne $want) { throw "checksum mismatch: $wheel" }
 uv export --extra sdk --no-hashes --no-emit-project --quiet -o sdk-requirements.txt
 uv pip install --only-binary :all: --find-links wheels -r sdk-requirements.txt
-```
-
-**2. Check the machine.** `lnl doctor` reports RAM, ports and Python, and recommends a mode:
-Lite (it uses about 170 MB), Lite but close apps first (under 0.7 GB free), or Real (less free
-than Lite itself uses).
-
-```powershell quickstart
 uv run lnl doctor
-```
-
-**3. Start the Lite chain.** It runs in the background, ready in about a second, with the
-dev accounts funded.
-
-```powershell quickstart
 uv run lnl up
-```
-
-**4. Run the reference subnet.** The owner creates the subnet, the miner registers and
-serves, and the validator queries it, scores it and sets weights. (Normally you'd run the
-miner in its own terminal; here it runs in the background and is stopped at the end.)
-
-```powershell quickstart
 $env:LNL_MODE = "lite"
 uv run python -m examples.reference_subnet.owner
 $miner = Start-Process uv -ArgumentList "run", "python", "-m", "examples.reference_subnet.miner", "--port", "8091" -NoNewWindow -PassThru
 uv run python -m examples.reference_subnet.validator --rounds 1
 taskkill /T /F /PID $miner.Id | Out-Null
 uv run lnl down
-```
-
-The validator prints a line like `validator scored miner uid 1: 0.971 · weights set ✓`. While the chain runs,
-`uv run lnl top` shows the subnet, the neurons and the weights live.
-
-**5. Start your own subnet.** `lnl new subnet` copies the reference subnet into a new
-project with its own scenario and tests:
-
-```powershell quickstart
 uv run lnl new subnet my-subnet --dir ..
 cd ../my-subnet
 uv run --project ../localnet-lite python -m pytest
 uv run --project ../localnet-lite lnl scenario run scenario.yaml
 ```
 
-Edit `my_subnet/protocol.py` to change the task; `README.md` in the new folder shows how to
-run it.
+`uv run` keeps the installed SDK packages; a plain `uv sync` removes them (it syncs exactly),
+so re-run the last two install lines after one.
 
-## macOS and Linux
+**macOS and Linux**
 
-```bash quickstart
+```bash clone
 git clone https://github.com/Paulo-byt/localnet-lite
 cd localnet-lite
 uv sync --extra sdk
@@ -143,8 +203,8 @@ chain creates. If the owner prints another number (the chain has run before), ru
 
 ## Next
 
-- The real chain: `uv run lnl up --real` runs the official localnet in a GitHub Codespace
-  ([REAL_MODE.md](REAL_MODE.md)), and `uv run lnl parity scenarios/basic.yaml` compares
-  Lite with Real.
+- The real chain: `lnl up --real` runs the official localnet in a GitHub Codespace
+  ([REAL_MODE.md](REAL_MODE.md)), and `lnl parity scenario.yaml` (in your project) compares
+  Lite with Real. In a clone, prefix them with `uv run`.
 - Something failed? See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 - What Lite doesn't do (yet): [LIMITATIONS.md](LIMITATIONS.md).

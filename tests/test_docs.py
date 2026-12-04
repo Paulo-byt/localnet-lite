@@ -61,19 +61,57 @@ def test_every_error_message_is_in_troubleshooting(where, fragment) -> None:
     assert norm(fragment) in norm(TROUBLESHOOTING), f"{where}: {fragment!r} not documented"
 
 
-def test_quickstart_has_runnable_blocks_for_both_shells() -> None:
-    q = (ROOT / "docs" / "QUICKSTART.md").read_text(encoding="utf-8")
-    for shell in ("powershell", "bash"):
-        body = "\n".join(rdc.blocks(q, shell, "quickstart"))
-        for step in ("lnl doctor", "lnl up", "reference_subnet.validator", "lnl new subnet"):
-            assert step in body, (shell, step)
+QUICKSTART = (ROOT / "docs" / "QUICKSTART.md").read_text(encoding="utf-8")
+README = (ROOT / "README.md").read_text(encoding="utf-8")
+FRESH_USER = (ROOT / ".github" / "workflows" / "fresh-user.yml").read_text(encoding="utf-8")
+FIND_LINKS = re.search(r"FIND_LINKS: (\S+)", FRESH_USER).group(1)
 
 
-def test_readme_quickstart_is_three_commands() -> None:
-    r = (ROOT / "README.md").read_text(encoding="utf-8")
-    (block,) = rdc.blocks(r, "bash", "readme")
-    assert len([ln for ln in block.splitlines() if ln.strip()]) == 3
-    assert "codespaces.new/Paulo-byt/localnet-lite" in r and "LIMITATIONS.md" in r
+def commands(block: str) -> list[str]:
+    """A block's commands: continuation lines (indented) belong to the line above."""
+    return [ln for ln in block.splitlines() if ln.strip() and not ln[0].isspace()]
+
+
+@pytest.mark.parametrize("shell", ["powershell", "bash"])
+def test_quickstart_has_runnable_blocks_for_both_shells(shell) -> None:
+    main = "\n".join(rdc.blocks(QUICKSTART, shell, "quickstart"))
+    for step in ("lnl doctor", "lnl up", "lnl new subnet", "my_subnet.validator", "pytest"):
+        assert step in main, (shell, step)
+    clone = "\n".join(rdc.blocks(QUICKSTART, shell, "clone"))
+    for step in ("git clone", "uv run lnl up", "reference_subnet.validator", "lnl new subnet"):
+        assert step in clone, (shell, step)
+
+
+@pytest.mark.parametrize("shell", ["powershell", "bash"])
+def test_readme_quickstart_is_three_commands(shell) -> None:
+    (block,) = rdc.blocks(README, shell, "readme")
+    assert len(commands(block)) == 3
+    (clone,) = rdc.blocks(README, shell, "readme-clone")
+    assert len(commands(clone)) == 3
+    assert "codespaces.new/Paulo-byt/localnet-lite" in README and "LIMITATIONS.md" in README
+
+
+@pytest.mark.parametrize("doc", ["README", "QUICKSTART"])
+@pytest.mark.parametrize("shell", ["powershell", "bash"])
+def test_install_is_one_binary_only_command_as_ci_tests_it(doc, shell) -> None:
+    """The docs' install is the one the fresh-user `install` job runs: binaries only for
+    bittensor-core (never a Rust build), and on Windows our release's wheel via --find-links."""
+    body = "\n".join(rdc.blocks(README if doc == "README" else QUICKSTART, shell, doc.lower()))
+    install = [c for c in commands(body.replace("`\n", " ")) if "localnet-lite[sdk]" in c]
+    assert len(install) == 1, install
+    assert rdc.GIT_SPEC in install[0] and "--only-binary bittensor-core" in install[0]
+    assert (f"--find-links {FIND_LINKS}" in install[0]) == (shell == "powershell")
+    assert "--only-binary bittensor-core" in FRESH_USER and "pip-git" in FRESH_USER
+
+
+def test_runner_installs_the_wheel_under_test(tmp_path) -> None:
+    md = f'```bash quickstart\nuv pip install "{rdc.GIT_SPEC}" --only-binary bittensor-core\n```\n'
+    wheel = tmp_path / "localnet_lite-0.1.0-py3-none-any.whl"
+    text = rdc.script(md, "bash", "quickstart", None, str(wheel))
+    assert f'"{wheel.resolve().as_posix()}[sdk]" --only-binary bittensor-core' in text
+    assert "git+" not in text
+    with pytest.raises(SystemExit):
+        rdc.script("```bash quickstart\nlnl up\n```\n", "bash", "quickstart", None, str(wheel))
 
 
 def test_runner_clones_the_commit_under_test() -> None:

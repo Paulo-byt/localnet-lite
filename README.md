@@ -12,18 +12,46 @@ building the Rust chain locally.
 ## Quick start
 
 You need [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/) (uv
-installs Python 3.13 for you):
+installs Python 3.13 for you). Install it as a package, in a new folder:
 
-```sh readme
-git clone https://github.com/Paulo-byt/localnet-lite
-cd localnet-lite
+**Windows (PowerShell)**
+
+```powershell readme
+uv venv --python 3.13
+uv pip install "localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite" --only-binary bittensor-core `
+  --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
+uv run lnl up
+```
+
+**macOS and Linux**
+
+```bash readme
+uv venv --python 3.13
+uv pip install "localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite" --only-binary bittensor-core
 uv run lnl up
 ```
 
 That starts the Lite chain with the dev accounts funded. `uv run lnl top` shows it live, and
 `uv run lnl down` stops it. To run a miner and a validator against it and create your own
 subnet, follow **[docs/QUICKSTART.md](docs/QUICKSTART.md)** (about 5 minutes; Windows first,
-then macOS/Linux). CI runs both of these on all three OSes exactly as written.
+then macOS/Linux). CI runs both of these on all three OSes exactly as written, installing a
+wheel built from the commit under test.
+
+- **Not on PyPI yet.** Until the first release ([docs/PUBLISHING.md](docs/PUBLISHING.md)) the
+  package comes from GitHub; afterwards the spec is just `"localnet-lite[sdk]"`.
+- **`--only-binary bittensor-core`** means nothing is ever compiled. Upstream has no Windows
+  wheel for the SDK's native part, so on Windows `--find-links` takes the one this project
+  builds and attests ([below](#windows)).
+- **With pip instead of uv:** make a Python 3.13 venv, activate it, and run `pip install`
+  with the same arguments. CI tests pip and uv on all three OSes.
+
+To work on Localnet Lite itself, or to run the bundled examples, clone it instead:
+
+```sh readme-clone
+git clone https://github.com/Paulo-byt/localnet-lite
+cd localnet-lite
+uv run lnl up
+```
 
 ## What it does
 
@@ -62,25 +90,25 @@ Each claim links to the run or file that shows it.
 | The docs work as written | [fresh-user](https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml) |
 
 **Limitations:** everything Lite doesn't do, or does differently from the real chain, is listed
-in [docs/LIMITATIONS.md](docs/LIMITATIONS.md), each item FIXED (with evidence), UPSTREAM or
-BY DESIGN.
+in [docs/LIMITATIONS.md](docs/LIMITATIONS.md), each item FIXED (with evidence), UPSTREAM,
+BY DESIGN or NOT YET.
 
 ## The bittensor SDK
 
-The SDK is an optional extra, pinned in `pyproject.toml`.
-
-**Linux and macOS:** `uv sync --extra sdk`.
+The SDK is an optional extra (`[sdk]`), pinned in `pyproject.toml`. The install above
+includes it. In a clone: `uv sync --extra sdk` on Linux and macOS; Windows needs the steps in
+[QUICKSTART.md](docs/QUICKSTART.md#from-a-clone).
 
 ### Windows
 
-Upstream publishes no Windows wheel for `bittensor-core`, the SDK's native part, so
-`uv sync --extra sdk` would try to compile Rust. This repository builds that wheel in CI from
-the official PyPI sdist and attaches it to a GitHub Release, with a `SHA256SUMS` file and a
+Upstream publishes no Windows wheel for `bittensor-core`, the SDK's native part, so a plain
+install would try to compile Rust. This repository builds that wheel in CI from the official
+PyPI sdist and attaches it to a GitHub Release, with a `SHA256SUMS` file and a
 build-provenance attestation. Python 3.13 is required on Windows: on older Pythons the SDK
 can't write wallet files (`lnl doctor` warns you).
 
-[QUICKSTART.md](docs/QUICKSTART.md) downloads and checks the wheel in one block. To verify the
-build provenance too:
+The install above fetches it through `--find-links`; the clone steps download it and check
+its checksum. To verify the build provenance of a downloaded copy too:
 
 ```powershell
 gh attestation verify wheels/bittensor_core-0.1.14-cp310-abi3-win_amd64.whl --repo Paulo-byt/localnet-lite `

@@ -154,8 +154,8 @@ jobs:
           gh attestation verify wheels/*.whl --repo "$GITHUB_REPOSITORY" \
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/windows-wheel.yml"
 
-      # Exactly the README's Windows install steps (binaries only: no Rust, no sdist builds).
-      - name: Install as the README says
+      # Exactly QUICKSTART's Windows clone install steps (binaries only: no Rust, no sdist builds).
+      - name: Install as QUICKSTART's clone steps do
         run: |
           uv sync --locked
           uv export --extra sdk --no-hashes --no-emit-project --quiet -o sdk-requirements.txt

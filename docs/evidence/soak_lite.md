@@ -15,6 +15,19 @@ stays between 25 and 38 MB.
 
 A 10-minute version runs on every push to main (`.github/workflows/soak.yml`).
 
+**Re-run at the end of Phase 8** (4 Dec, commit `50f50e7`, run
+[47309629289](https://github.com/Paulo-byt/localnet-lite/actions/runs/47309629289)), with the
+coinbase's TAO side, commitments and the pool in Lite: **FLAT** again. Weights were set 140
+times (12 in the last 5 minutes), and nothing was left running.
+
+| Process | after warm-up | at the end | growth | slope | min / max |
+|---|---|---|---|---|---|
+| lnl-state | 27.2 MB | 26.1 MB | -1.1 MB | -1.36 MB/h | 26.1 / 37.8 MB |
+| miner | 37.3 MB | 20.0 MB | -17.3 MB | -4.31 MB/h | 19.7 / 60.0 MB |
+| validator | 40.1 MB | 19.9 MB | -20.2 MB | -7.27 MB/h | 19.8 / 63.9 MB |
+
+The 3 Dec run's full minute-by-minute report follows.
+
 What changed to keep it flat (A3): Lite now keeps block timestamps and transaction results
 for the last 4096 only (before, results grew by one per transaction).
 

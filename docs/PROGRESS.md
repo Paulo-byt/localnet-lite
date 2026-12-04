@@ -521,3 +521,25 @@ calls ([real_subnet_compat.md](evidence/real_subnet_compat.md)).
 Checked by hand: `lnl up`, then owner, miner and validator as separate processes, with
 `LNL_MODE=lite` and no `LNL_HOME`, then `lnl down`. `~/.bittensor` stayed absent.
 Fresh-user CI now fails if it exists before or after any documented command, on three OSes.
+### Part F: final audit
+
+- **F1, claims sweep.** README's parity claim now covers staking and links its run. The
+  Windows scenario claim is 6 of 6 (today's run). WALKTHROUGH's memory range was updated.
+  The landing page's numbers each link to their proof (`test_site`).
+- **F1, memory.** Laptop 170.4 / 168.8 MB; Windows CI 169.2, macOS 180.9, Linux 184.1. Doctor
+  peaks at 39.7 MB; its floor follows to 170.4 MB (D9).
+- **F1, soak.** 60 minutes on Windows CI: FLAT (run 47309629289).
+- **F1, demo.** `scripts/demo.ps1` (Lite) ran clean end to end. Step 6 shows every scenario
+  at PARITY, staking included, and both commit-reveal probes on time.
+- **F1, LIMITATIONS.** Final state: L1–L22 fixed; U1–U7 and U9 upstream; seven by design.
+  Two NOT YET entries are narrowed to what's left:
+  - B12: the multi-subnet gate, liquidity injection, and stake read-back within 100 rao;
+  - B8: multisig, hashed accounts, out-of-process signing, uncaptured weights, and commitment
+    burns.
+- **F2, offline.** README, QUICKSTART and LIMITATIONS say Lite needs no network unless
+  commit-reveal is on. Offline with commit-reveal on, `lnl status` and the state log say the
+  drand beacon can't be reached, and count the commits waiting and those dropped at the end
+  of their reveal epoch (the runtime's rule). Tested.
+- **D2.** `uv build` and `twine check --strict` pass (sdist and wheel; their metadata pins
+  bittensor 11.3.7 and bittensor-core 0.1.14). The no-checkout installs pass 9 of 9 (pip, uv,
+  git+https × 3 OSes), all on core 0.1.14. Nothing is published.

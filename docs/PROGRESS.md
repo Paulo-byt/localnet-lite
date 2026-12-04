@@ -585,3 +585,20 @@ push and fails if the weights change. Other calls are refused by name.
 The TestPyPI check takes only `localnet-lite` from TestPyPI (`--no-deps`, the exact version),
 then its dependencies from PyPI alone, on every OS. The publish workflow's own check uses PyPI
 only. A test forbids `--extra-index-url` in both.
+### 6. Final audit
+
+- **Claims sweep.** README's parity claim now reads: every field, every scenario, 0 expected
+  differences (run 47331475059). Windows runs 7 of 7 (run 47337527199). The chain process
+  alone measures 30–46 MB.
+- **Memory.** Laptop 170.1–171.4 MB over six runs (one unexplained 188.0 MB outlier recorded
+  in D9); Windows CI 169.0, macOS 179.1, Linux 184.6 (explained); doctor 39.4 MB; floor 171.4 MB.
+- **Demo.** `scripts/demo.ps1` (Lite) ran clean: step 6 shows all six scenarios at PARITY with
+  0 expected differences, and both commit-reveal probes on time.
+- **LIMITATIONS, final:**
+  - **Fixed:** L1–L24.
+  - **Upstream:** U1–U7 and U9.
+  - **By design:** B2, B5, B6, B7, B10, B11 and B13.
+  - **Not yet:** one entry, B8 (multisig, hashed accounts, out-of-process signing, commitment
+    burns, `estimate_weight` beyond the 17 calls).
+  - Liquidity injection is recorded as no difference.
+- CI on `4511325`: all five workflows green.

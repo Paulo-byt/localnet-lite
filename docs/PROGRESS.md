@@ -543,3 +543,45 @@ Fresh-user CI now fails if it exists before or after any documented command, on 
 - **D2.** `uv build` and `twine check --strict` pass (sdist and wheel; their metadata pins
   bittensor 11.3.7 and bittensor-core 0.1.14). The no-checkout installs pass 9 of 9 (pip, uv,
   git+https × 3 OSes), all on core 0.1.14. Nothing is published.
+## Phase 8B (4 Dec): closing the remaining gaps
+
+### 1. Parity on a fresh chain for every scenario
+
+Each scenario now gets its own runner and its own fresh official localnet (`real-mode.yml`,
+a matrix job). Pool and stake are compared on every scenario; nothing is report-only. The
+probes run on their own fresh chain; a final job merges every report for demo step 6.
+
+### 2. Multi-subnet accuracy
+
+- **The gate:** its fixed-point power is ported from substrate-fixed v0.6.0 (I32F32 `ln` and
+  `exp`, its constants and rounding).
+- **New scenario:** `scenarios/multi_subnet.yaml` has three subnets emitting at once, using
+  the new `add_subnet` step.
+- **H7 was wrong.** A sole member's share pool reads back exactly. The real cause, H8: each
+  dividend is split into the take and the nominators' part, and each is truncated to rao.
+  Ported.
+- **Result** (run 47331475059): every scenario reaches PARITY with **0 expected
+  differences**, `multi_subnet` included (all three pools exact). The 100-rao stake allowance
+  is removed.
+- **Liquidity injection:** the official localnet refuses root stake (`SubtokenEnabled[0]` is
+  false, `SubtokenDisabled`), as Lite does (`tools/root_probe.py`). Root holds 0 TAO, so
+  injection can't happen on either chain: not a difference.
+
+### 3. Linux memory
+
+Not a regression. Private memory is identical; the rise is file-backed pages of native
+libraries after uv freshly downloaded them when the lock changed (D9, runs 47343403787 and
+47343411419).
+
+### 4. estimate_weight
+
+`defaults/weights.json` holds the localnet's declared weights for the 17 calls the reference
+subnet, `lnl new subnet` projects and the compat subnets submit (captured in real-mode run
+47335025102; one commit message cites 47335128893, which is wrong). CI recaptures it on every
+push and fails if the weights change. Other calls are refused by name.
+
+### 5. PUBLISHING security
+
+The TestPyPI check takes only `localnet-lite` from TestPyPI (`--no-deps`, the exact version),
+then its dependencies from PyPI alone, on every OS. The publish workflow's own check uses PyPI
+only. A test forbids `--extra-index-url` in both.

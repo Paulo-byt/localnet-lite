@@ -31,9 +31,9 @@
     "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d9-measured-lite-ram-doctors-threshold-2026-11-29-supersedes-d4s-20-gb"
   },
   {
-    "number": "6 / 6 on Windows",
-    "shows": "Every scenario (basic, commit_reveal, many_miners, no_permit_validator, staking) and a freshly scaffolded subnet's scenario run end to end on Lite on a Windows CI runner, with the real SDK.",
-    "link": "https://github.com/Paulo-byt/localnet-lite/actions/runs/47307510710/job/144954166770"
+    "number": "7 / 7 on Windows",
+    "shows": "Every scenario (basic, commit_reveal, many_miners, multi_subnet, no_permit_validator, staking) and a freshly scaffolded subnet's scenario run end to end on Lite on a Windows CI runner, with the real SDK.",
+    "link": "https://github.com/Paulo-byt/localnet-lite/actions/runs/47337527199/job/145056600790"
   },
   {
     "number": "3 OSes",

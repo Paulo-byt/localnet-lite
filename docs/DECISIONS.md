@@ -324,6 +324,33 @@ The floor follows the laptop peak to **170.4 MB** (still "about 170 MB"). Linux 
 MB since the morning (the miner, 70.1 to 75.1 MB); Windows and macOS moved by under 2 MB.
 `lnl doctor` peaked at 39.7 MB.
 
+**The Linux rise, explained (Phase 8B).** The miner's Linux RSS stepped from about 71 to 75 MB
+at commit `0fccb5e` and stayed there. It wasn't the runner image: the morning's commit re-run
+on today's image measured 70.2 MB. It wasn't Python or the packages either: same uv 0.13.12,
+the same CPython 3.13.18 build, and the same 41 locked versions and wheels. The one runtime-relevant
+change in `0fccb5e` was `uv.lock` (the bittensor-core pin), which gave CI's uv cache a new key,
+so uv freshly downloaded several wheels instead of restoring them.
+
+`tools/miner_mem_profile.py` (workflow `memory-diag.yml`, runs 47343403787 and 47343411419)
+breaks the miner's RSS down by mapping, from each lock with its own cache:
+
+| | old lock, old cache | new lock, new cache |
+|---|---|---|
+| anonymous memory | 29,040 kB | 29,036 kB |
+| heap | 11,356 kB | 11,384 kB |
+| python3.13 binary | 19,892 kB | 19,892 kB |
+| `bittensor_core.abi3.so` | 4,164 kB | 6,660 kB |
+| `_pydantic_core.so` | 3,244 kB | 4,364 kB |
+| `_regex.so`, `libc.so.6` | 2,364 kB | 2,624 kB |
+| **miner total** | **72,632 kB** | **76,484 kB** |
+
+The private memory the miner allocates is identical. The difference is all in file-backed
+pages of native extension libraries, the same files at the same versions. How many of a
+library's pages are resident depends on the kernel's page cache and its fault-around, which
+depend on how the files got onto the disk (fresh download or cache restore). So this is not a
+regression and nothing to fix in our code. It also explains why only Linux moved. The Lite
+floor (Windows and the laptop) is unaffected.
+
 Every run set weights in 2 of 2 rounds and left no process running and no file in the home
 directory. `lnl up` was ready in 0.05–1.7 s (target: under 10 s). About **9× under the 1.5 GB
 target**, before the developer's own model code.
@@ -805,3 +832,11 @@ every OS installs the version CI tests. The bittensor SDK pin itself is unchange
 pin from the installed metadata, compares it with PyPI's latest, and warns when a newer one
 is out, saying whether it has a Windows wheel. Moving the pin needs a new entry here, and on
 Windows a new attested wheel release.
+
+**Re-measured at the end of Phase 8B** (dividend take split, the gate, commitments): on the
+laptop, six runs at 170.1–171.4 MB (sum of peaks; lnl-state 45.0–46.4, miner 62.0–62.3,
+validator 63.0–63.3), so the floor follows to **171.4 MB**. One further run, the first of the
+session, measured 188.0 MB, because lnl-state alone peaked at 62.3 MB. It didn't recur in six
+repeats, including one with the package's bytecode deleted, so it wasn't compilation. It's
+recorded here unexplained rather than left out. `lnl doctor` peaked at 39.4 MB. CI (run 47337527199):
+windows-latest 169.0 MB, macOS 179.1, Linux 184.6 (Linux as explained above).

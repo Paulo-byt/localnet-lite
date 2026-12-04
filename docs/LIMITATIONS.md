@@ -9,7 +9,7 @@ Every known limitation of Localnet Lite, in one place. Each entry is one of:
 - **NOT YET**: fixable in our code, not done yet; the reason and the workaround are given.
 
 _Inventory: 30 Nov 2026 (Phase 6, A0); reviewed entry by entry in the readiness phase and again
-at the end of Phase 8, 4 Dec 2026. Sources: the code (`Unsupported`, `_unsupported`), the parity "expected differences"
+at the end of Phase 8 and Phase 8B, 4 Dec 2026. Sources: the code (`Unsupported`, `_unsupported`), the parity "expected differences"
 rules, DECISIONS.md, and REAL_MODE.md's Known issues._
 
 ## Fixed
@@ -37,6 +37,8 @@ rules, DECISIONS.md, and REAL_MODE.md's Known issues._
 | L20 | Over a slow link, Lite revealed commits up to 3 blocks after their due block. | **FIXED.** Lite prefetches each drand pulse as it's published, as the chain's drand pallet does, while commit-reveal is on. CI's probe reports reveals in blocks: on time on both chains. | [D18 amendment](DECISIONS.md) |
 | L21 | Offline with commit-reveal on, nothing said why commits weren't revealed. | **FIXED.** `lnl status` and the state log say the drand beacon can't be reached, and count the commits waiting and dropped. | [tests/test_crv3.py](../tests/test_crv3.py), [TROUBLESHOOTING](TROUBLESHOOTING.md) |
 | L22 | Real subnets' code was shown running on Lite only for Desearch's validator. | **FIXED** (Phase 8 C). Desearch's miner and Numinous's validator also run on Lite, unedited, in CI, with no refused call. | [real_subnet_compat.md](evidence/real_subnet_compat.md) |
+| L23 | With several subnets emitting at once, the emission gate was floating point; stake read back differed by up to 11 rao; parity compared pool and stake only on CI's first scenario (was B12). | **FIXED** (Phase 8B). The gate's I32F32 `ln`/`exp` are ported from substrate-fixed; the dividend take split (H8) is ported; every CI scenario runs on its own fresh localnet. All six scenarios, `multi_subnet` (three subnets) included, reach PARITY with 0 expected differences: every field compared, stake and all pools exact. | [staking_gap.md](evidence/staking_gap.md), run 47331475059 |
+| L24 | `estimate_weight` knew 3 calls. | **FIXED** (Phase 8B). It knows the official localnet's declared weight for all 17 calls the reference subnet, `lnl new subnet` projects and the compat subnets submit (`defaults/weights.json`, recaptured and checked in CI). Others: B8. | [tools/capture_weights.py](../tools/capture_weights.py) |
 
 Former **B4** ("Lite doesn't limit registrations per interval") was not a difference: in this
 runtime a burned registration has no per-block or per-interval limit (only PoW registration
@@ -65,11 +67,15 @@ checks `MaxRegistrationsPerBlock`); demand is priced through the burn (L15).
 | B7 | Lite never decrypts MEV Shield submissions; its ML-KEM key is format-valid only. | Lite's own signer records the inner call, so nothing needs decrypting. | [D8 ML-KEM](DECISIONS.md) |
 | B10 | The Real-mode chain starts from block 0 every time the codespace starts. | The official localnet image is a fresh dev chain each time it starts. | [live run](evidence/real_mode_live_2026-11-30.md) |
 | B11 | Real mode needs `gh` with the `codespace` scope and uses your Codespaces quota. The same image on any Docker host is the alternative. | It's a hosted service. | [REAL_MODE.md](REAL_MODE.md) |
-| B13 | With `lnl parity --no-align`, `active` and alpha stake can differ between Lite and Real. On Real's CI chain, scenarios after the first also differ in stake and pool. | Without alignment, a run takes a different number of blocks on each chain (B5). By default parity replays Lite at Real's block offsets (D21), so the first scenario on a fresh chain compares exactly. On a chain that has already run other subnets, they share each block's TAO emission, which Lite's private chain can't reproduce; parity names that as the cause. | [D21](DECISIONS.md) |
+| B13 | With `lnl parity --no-align`, or against a Real chain that has already run other subnets, `active`, stake and the pool can differ from Lite. | Without alignment a run takes a different number of blocks on each chain (B5). On a used chain, earlier subnets share each block's TAO, which Lite's private chain can't reproduce. Parity names the cause. CI runs every scenario aligned on its own fresh localnet, where everything is compared exactly (L23). | [D21](DECISIONS.md) |
 
 ## Not yet
 
 | # | Limitation | Why not yet, and the workaround | Evidence |
 |---|---|---|---|
-| B12 | What's left of the TAO side: with several subnets emitting at once, the emission gate's power is computed in floating point (exact for one subnet); liquidity injection and the balancer's weight updates aren't modelled; stake read back can differ from Real by a few rao (share-pool rounding). | Injection needs root stake, which Lite doesn't have, so it never happens on Lite. The gate's fixed-point `ln`/`exp` and the share pool's `SafeFloat` aren't ported; measured effect: at most 11 rao of stake, and parity bounds it at 100 (D21). Workaround: Real mode for exact numbers across several emitting subnets. | [staking_gap.md](evidence/staking_gap.md) |
-| B8 | Lite refuses multisig, hashed accounts, out-of-process signing (`prepare`, `submit_signed`, ML-DSA), `estimate_weight` for calls the capture didn't record, and commitment burns. Each refusal says why and what to do on Lite instead. | Out-of-process signing needs real SCALE extrinsics an external signer can verify; Lite's wire is its own. Multisig needs the inner call's benchmarked weight. Hashed accounts authorize through MEV Shield against finalized authority snapshots Lite doesn't keep. Commitment burns are off unless an owner enables them. Workaround: `LNL_MODE=real`. | [client.py](../src/localnet_lite/lite/client.py) |
+| B8 | Lite refuses multisig, hashed accounts, out-of-process signing (`prepare`, `submit_signed`, ML-DSA), commitment burns, and `estimate_weight` for calls outside the table (L24). Each refusal says why and what to do on Lite instead. | Out-of-process signing needs real SCALE extrinsics an external signer can verify; Lite's wire is its own. Multisig needs each inner call's benchmarked weight. Hashed accounts authorize through MEV Shield against finalized authority snapshots Lite doesn't keep. Commitment burns are off unless an owner enables them. Workaround: `LNL_MODE=real`. | [client.py](../src/localnet_lite/lite/client.py) |
+
+Not a limitation: **liquidity injection.** The coinbase injects TAO and alpha into a pool only
+in proportion to root's TAO. The official localnet refuses root stake (`SubtokenEnabled[0]` is
+false), and so does Lite, so root holds 0 TAO and injection happens on neither chain
+(`tools/root_probe.py`, run 47331475059).

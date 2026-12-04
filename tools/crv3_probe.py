@@ -114,12 +114,14 @@ async def probe(c, owner, miner) -> int:
         "older than the most recently stored DRAND round",  # the SDK's round, next to a boundary
         "The pool marked the extrinsic invalid after submission",  # the 0.25 s blocks' pool
     )
-    if not r.success and any(m in (r.message or "") for m in transient):
-        # Timing edges of the SDK and the fast localnet, not what this probe tests (the
-        # scenario runner retries the same pool error): say so, and retry once.
-        print(json.dumps({"retry_after": r.message}), flush=True)
+    attempts = 1
+    while not r.success and attempts < 5 and any(m in (r.message or "") for m in transient):
+        # Timing edges of the SDK and the fast localnet (U5), not what this probe tests;
+        # the scenario runner retries the same pool error up to 10 times. Say so, retry.
+        print(json.dumps({"retry_after": r.message, "attempt": attempts}), flush=True)
         await c.wait_for_block(await c.block() + 3, timeout=120)
         r = await c.execute(bt.SetWeights(netuid=netuid, uids=[1], weights=[1.0]), owner)
+        attempts += 1
     rr = (r.data or {}).get("reveal_round")
     print(json.dumps({"set_weights": r.success, "message": r.message, "reveal_round": rr}))
     if not r.success:

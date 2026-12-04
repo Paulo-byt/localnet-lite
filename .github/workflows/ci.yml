@@ -187,6 +187,7 @@ jobs:
     env:
       DESEARCH_SHA: dfc0af5a58c5743ab08e305dda5c3c77bf6b6eff
       TEMPLATE_SHA: 539b77c30d60dea236ab1c48a3bde7f495caf516
+      NUMINOUS_SHA: 66220f0083cfe07c20e098ad824df38884b58361
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -195,7 +196,7 @@ jobs:
       - run: uv sync --locked --extra sdk --no-build-package bittensor-core
       - name: Fetch the subnets at pinned commits
         run: |
-          for r in "Desearch-ai/subnet-22 $DESEARCH_SHA desearch" "RaoFoundation/bittensor-subnet-template $TEMPLATE_SHA template"; do
+          for r in "Desearch-ai/subnet-22 $DESEARCH_SHA desearch" "RaoFoundation/bittensor-subnet-template $TEMPLATE_SHA template" "numinouslabs/numinous $NUMINOUS_SHA numinous"; do
             set -- $r
             git init -q "$RUNNER_TEMP/$3" && git -C "$RUNNER_TEMP/$3" fetch -q --depth 1 "https://github.com/$1" "$2"
             git -C "$RUNNER_TEMP/$3" checkout -q FETCH_HEAD
@@ -208,6 +209,18 @@ jobs:
         run: |
           set -o pipefail
           uv run --no-sync python tools/compat/desearch_on_lite.py "$RUNNER_TEMP/desearch" --json desearch.json | tee desearch.txt
+      - name: Desearch (SN22) miner on Lite
+        run: |
+          set -o pipefail
+          uv run --no-sync python tools/compat/desearch_miner_on_lite.py "$RUNNER_TEMP/desearch" --json desearch-miner.json | tee desearch-miner.txt
+      # Their requirements.txt, except bittensor, bittensor-wallet and pydantic (this repo's
+      # SDK pins its own) and numpy (installed above).
+      - name: Numinous's other dependencies
+        run: uv pip install aiosqlite==0.21.0 alembic==1.14.1 sqlalchemy==2.0.37 httpx==0.28.1 jsonschema==4.26.0 click==8.5.0 colorama==0.4.6
+      - name: Numinous validator code on Lite
+        run: |
+          set -o pipefail
+          uv run --no-sync python tools/compat/numinous_on_lite.py "$RUNNER_TEMP/numinous" --json numinous.json | tee numinous.txt
       - name: The official subnet template under SDK v11
         run: |
           set -o pipefail
@@ -216,6 +229,8 @@ jobs:
         if: always()
         run: |
           { echo "## Desearch (SN22) on Lite"; echo '```'; cat desearch.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Desearch (SN22) miner on Lite"; echo '```'; cat desearch-miner.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Numinous on Lite"; echo '```'; cat numinous.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           { echo "## Official template on SDK v11"; echo '```'; cat template.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -223,4 +238,6 @@ jobs:
           name: subnet-compat
           path: |
             desearch.*
+            desearch-miner.*
+            numinous.*
             template.txt

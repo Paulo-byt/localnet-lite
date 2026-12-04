@@ -9,6 +9,16 @@ authors = [
     { name = "Juwonlo", email = "141815043+Paulo-byt@users.noreply.github.com" }
 ]
 requires-python = "==3.13.*"
+keywords = ["bittensor", "subnet", "localnet", "testing", "simulator"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
+]
 dependencies = [
     "psutil>=6.0",
     "pydantic>=2.7",
@@ -16,6 +26,12 @@ dependencies = [
     "rich>=13.7",
     "typer>=0.12",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Paulo-byt/localnet-lite"
+Documentation = "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/QUICKSTART.md"
+Issues = "https://github.com/Paulo-byt/localnet-lite/issues"
+Changelog = "https://github.com/Paulo-byt/localnet-lite/blob/main/CHANGELOG.md"
 
 [project.scripts]
 lnl = "localnet_lite.cli:app"

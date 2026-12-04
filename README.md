@@ -6,7 +6,7 @@
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Paulo-byt/localnet-lite)
 
 Test a Bittensor subnet on an ordinary laptop, including 8 GB Windows machines (developed and
-measured on a [7.9 GB Windows 11 laptop](docs/DECISIONS.md)), without Docker and without
+measured on a [7.9 GB Windows 11 laptop](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md)), without Docker and without
 building the Rust chain locally.
 
 ## Quick start
@@ -33,11 +33,11 @@ uv run lnl up
 
 That starts the Lite chain with the dev accounts funded. `uv run lnl top` shows it live, and
 `uv run lnl down` stops it. To run a miner and a validator against it and create your own
-subnet, follow **[docs/QUICKSTART.md](docs/QUICKSTART.md)** (about 5 minutes; Windows first,
+subnet, follow **[docs/QUICKSTART.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/QUICKSTART.md)** (about 5 minutes; Windows first,
 then macOS/Linux). CI runs both of these on all three OSes exactly as written, installing a
 wheel built from the commit under test.
 
-- **Not on PyPI yet.** Until the first release ([docs/PUBLISHING.md](docs/PUBLISHING.md)) the
+- **Not on PyPI yet.** Until the first release ([docs/PUBLISHING.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/PUBLISHING.md)) the
   package comes from GitHub; afterwards the spec is just `"localnet-lite[sdk]"`.
 - **`--only-binary bittensor-core`** means nothing is ever compiled. Upstream has no Windows
   wheel for the SDK's native part, so on Windows `--find-links` takes the one this project
@@ -74,8 +74,8 @@ reveal epoch is dropped. Commit-reveal is off by default on Lite.
 |---|---|
 | `lnl doctor` | Checks RAM, ports and Python, and recommends Lite or Real mode |
 | `lnl up` / `lnl down` / `lnl status` / `lnl top` | Starts, stops, inspects and watches the Lite chain |
-| `lnl up --real` / `lnl down --real` | Real mode in one GitHub Codespace ([REAL_MODE.md](docs/REAL_MODE.md)) |
-| `lnl scenario run <file>` | Runs a scenario ([scenarios/](scenarios/)) on a private Lite chain |
+| `lnl up --real` / `lnl down --real` | Real mode in one GitHub Codespace ([REAL_MODE.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/REAL_MODE.md)) |
+| `lnl scenario run <file>` | Runs a scenario ([scenarios/](https://github.com/Paulo-byt/localnet-lite/tree/main/scenarios)) on a private Lite chain |
 | `lnl parity <file>` | Runs it on Lite and Real, and reports matches and differences |
 | `lnl new subnet <name>` | Scaffolds a ready-to-run subnet project from the reference subnet |
 
@@ -85,25 +85,25 @@ Each claim links to the run or file that shows it.
 
 | Claim | Evidence |
 |---|---|
-| Lite and the official localnet agree on every field parity compares, in every scenario: steps, Yuma's consensus, incentive, dividends, emission and bonds, every stake to the rao, and every pool, three subnets emitting at once included. Each scenario runs on its own fresh official localnet, 0 expected differences ([staking_gap.md](docs/evidence/staking_gap.md), [run 47331475059](https://github.com/Paulo-byt/localnet-lite/actions/runs/47331475059)) | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](docs/evidence/parity_live_basic.txt) |
-| Real mode works end to end on a live codespace: node ready in about 80 s warm and 130 s cold; the `gh` forwarder uses about 40 MB on the laptop | [live run, 1 Dec](docs/evidence/real_mode_live_2026-12-01.md), [first run, 30 Nov](docs/evidence/real_mode_live_2026-11-30.md) |
-| Neuron registration through a remote link was fixed after a root-cause investigation: 0 of 20 landed before; 15 of 15 since, all on the first attempt, in the permanent CI test through a 300 ms-RTT proxy (30 Nov to 2 Dec) | [investigation](docs/evidence/registration_investigation.md), [every CI run](docs/evidence/remote_link_ci_history.md) |
-| Chain + miner + validator together use about 170 MB of RAM; the chain process alone (the RSS `lnl status` shows) peaks at about 30–46 MB | [DECISIONS.md D9](docs/DECISIONS.md), re-measured on 2 Dec after Yuma and staking were added |
+| Lite and the official localnet agree on every field parity compares, in every scenario: steps, Yuma's consensus, incentive, dividends, emission and bonds, every stake to the rao, and every pool, three subnets emitting at once included. Each scenario runs on its own fresh official localnet, 0 expected differences ([staking_gap.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/staking_gap.md), [run 47331475059](https://github.com/Paulo-byt/localnet-lite/actions/runs/47331475059)) | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt) |
+| Real mode works end to end on a live codespace: node ready in about 80 s warm and 130 s cold; the `gh` forwarder uses about 40 MB on the laptop | [live run, 1 Dec](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/real_mode_live_2026-12-01.md), [first run, 30 Nov](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/real_mode_live_2026-11-30.md) |
+| Neuron registration through a remote link was fixed after a root-cause investigation: 0 of 20 landed before; 15 of 15 since, all on the first attempt, in the permanent CI test through a 300 ms-RTT proxy (30 Nov to 2 Dec) | [investigation](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/registration_investigation.md), [every CI run](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/remote_link_ci_history.md) |
+| Chain + miner + validator together use about 170 MB of RAM; the chain process alone (the RSS `lnl status` shows) peaks at about 30–46 MB | [DECISIONS.md D9](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md), re-measured on 2 Dec after Yuma and staking were added |
 | Every scenario, and a freshly scaffolded subnet's, runs end to end on Lite on Windows with the real SDK (7 of 7) | [CI: sdk-windows, 4 Dec](https://github.com/Paulo-byt/localnet-lite/actions/runs/47337527199/job/145056600790) |
 | The miner and validator run natively on Windows (for development) | [CI: sdk-windows](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml) |
-| A Windows build of `bittensor-core`, built in CI from the official sdist, with checksums and a provenance attestation | [release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5), [windows-wheel.yml](.github/workflows/windows-wheel.yml) |
+| A Windows build of `bittensor-core`, built in CI from the official sdist, with checksums and a provenance attestation | [release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5), [windows-wheel.yml](https://github.com/Paulo-byt/localnet-lite/blob/main/.github/workflows/windows-wheel.yml) |
 | The SDK's call surface is pinned by a trace from the official localnet, and a weekly job checks the latest SDK release against it | [latest-SDK drift](https://github.com/Paulo-byt/localnet-lite/actions/workflows/sdk-drift.yml) |
 | The docs work as written | [fresh-user](https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml) |
 
 **Limitations:** everything Lite doesn't do, or does differently from the real chain, is listed
-in [docs/LIMITATIONS.md](docs/LIMITATIONS.md), each item FIXED (with evidence), UPSTREAM,
+in [docs/LIMITATIONS.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/LIMITATIONS.md), each item FIXED (with evidence), UPSTREAM,
 BY DESIGN or NOT YET.
 
 ## The bittensor SDK
 
 The SDK is an optional extra (`[sdk]`), pinned in `pyproject.toml`. The install above
 includes it. In a clone: `uv sync --extra sdk` on Linux and macOS; Windows needs the steps in
-[QUICKSTART.md](docs/QUICKSTART.md#from-a-clone).
+[QUICKSTART.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/QUICKSTART.md#from-a-clone).
 
 ### Windows
 
@@ -145,11 +145,11 @@ alice = dev_wallet("alice")  # coldkey //Alice, hotkey //Alice//hot
 
 ## More
 
-- [docs/QUICKSTART.md](docs/QUICKSTART.md): install to your own subnet
-- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): every error message and its fix
-- [docs/REAL_MODE.md](docs/REAL_MODE.md): Real mode, its costs, and any Docker host instead
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DECISIONS.md](docs/DECISIONS.md): design and decisions
-- [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md): a step-by-step demo
+- [docs/QUICKSTART.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/QUICKSTART.md): install to your own subnet
+- [docs/TROUBLESHOOTING.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/TROUBLESHOOTING.md): every error message and its fix
+- [docs/REAL_MODE.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/REAL_MODE.md): Real mode, its costs, and any Docker host instead
+- [docs/ARCHITECTURE.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/ARCHITECTURE.md) and [docs/DECISIONS.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md): design and decisions
+- [docs/WALKTHROUGH.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WALKTHROUGH.md): a step-by-step demo
 
 Built for the 2026 Bittensor Global Hackathon, Developer Tools & Infrastructure track.
 
@@ -161,8 +161,8 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
-Repository rules for contributors (and for AI assistants) are in [CLAUDE.md](CLAUDE.md).
+Repository rules for contributors (and for AI assistants) are in [CLAUDE.md](https://github.com/Paulo-byt/localnet-lite/blob/main/CLAUDE.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/Paulo-byt/localnet-lite/blob/main/LICENSE).

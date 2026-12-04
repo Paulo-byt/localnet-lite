@@ -138,6 +138,23 @@ def test_relative_links_resolve(doc) -> None:
         assert (doc.parent / target).exists(), f"{doc.name}: broken link {target}"
 
 
+REPO_LINK = re.compile(
+    r"\]\(https://github\.com/Paulo-byt/localnet-lite/(?:blob|tree)/main/([^)#\s]+)(?:#[^)]*)?\)"
+)
+
+
+def test_readme_links_work_on_the_pypi_page() -> None:
+    """README.md is the package's PyPI description, where a relative link points at
+    pypi.org and breaks: every link is absolute, and each one into this repository names a
+    file that exists."""
+    relative = [t for t in LINK.findall(README) if "://" not in t and not t.startswith("mailto:")]
+    assert not relative, relative
+    targets = REPO_LINK.findall(README)
+    assert targets
+    for target in targets:
+        assert (ROOT / target).exists(), f"README.md: broken link {target}"
+
+
 def test_publishing_never_mixes_testpypi_with_another_index() -> None:
     """Phase 8B: the TestPyPI checks take only localnet-lite from TestPyPI (--no-deps), and
     its dependencies from PyPI alone: no --extra-index-url, so no dependency confusion."""
@@ -149,5 +166,29 @@ def test_publishing_never_mixes_testpypi_with_another_index() -> None:
     for line in code.replace("`\n", " ").replace("\\\n", " ").splitlines():
         if "test.pypi.org" in line:
             assert "--no-deps" in line and "localnet-lite==" in line, line
-    workflow = (ROOT / ".github" / "workflows" / "publish-pypi.yml").read_text(encoding="utf-8")
-    assert "--extra-index-url" not in workflow
+    for name in ("publish-pypi.yml", "index-install.yml"):
+        workflow = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        assert "--extra-index-url" not in workflow, name
+        for line in workflow.splitlines():
+            if "test.pypi.org/simple" in line and not line.lstrip().startswith("#"):
+                assert "--no-deps" in line and "localnet-lite==" in line, (name, line)
+
+
+def test_index_install_runs_the_publishing_commands() -> None:
+    """index-install.yml (CI's check of a published version) installs the way PUBLISHING.md
+    tells a person to: the same venv, the same two pip commands, on all three OSes."""
+    text = (ROOT / "docs" / "PUBLISHING.md").read_text(encoding="utf-8")
+    workflow = (ROOT / ".github" / "workflows" / "index-install.yml").read_text(encoding="utf-8")
+    assert "uv venv --seed --python 3.13" in text and "uv venv -q --seed --python 3.13" in workflow
+    # py -3.13 finds only a python.org install, not uv's (the Windows laptop has only uv's)
+    assert "py -3.13" not in "\n".join(re.findall(r"```\w*\n(.*?)```", text, re.S))
+    for cmd in (
+        'pip install --no-deps --index-url https://test.pypi.org/simple/ "localnet-lite==',
+        'pip install "localnet-lite[sdk]==',
+    ):
+        assert cmd in text and cmd in workflow, cmd
+    assert "--only-binary bittensor-core $LINKS" in workflow
+    assert f"FIND_LINKS: {FIND_LINKS}" in workflow
+    assert "actions/checkout" not in workflow
+    for os_ in ("ubuntu-latest", "windows-latest", "macos-latest"):
+        assert os_ in workflow

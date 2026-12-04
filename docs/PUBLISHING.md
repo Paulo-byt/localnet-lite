@@ -2,8 +2,11 @@
 
 Publishing uses PyPI **trusted publishing**. The workflow `.github/workflows/publish-pypi.yml`
 proves it is this repository through GitHub's OIDC token, so no API token is stored anywhere.
-It runs only when you start it by hand, and defaults to **TestPyPI**. Nothing has been
-published yet.
+It runs only when you start it by hand, and defaults to **TestPyPI**.
+
+**Status (4 Dec):** 0.1.0 is on TestPyPI (<https://test.pypi.org/project/localnet-lite/0.1.0/>,
+publish run 47417095039). It installed as step 3 says on Linux, Windows and macOS (run
+47417475487) and on the Windows laptop. Nothing is on the real PyPI yet.
 
 ## 0. bittensor-core is pinned (D22)
 

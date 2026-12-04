@@ -585,6 +585,7 @@ push and fails if the weights change. Other calls are refused by name.
 The TestPyPI check takes only `localnet-lite` from TestPyPI (`--no-deps`, the exact version),
 then its dependencies from PyPI alone, on every OS. The publish workflow's own check uses PyPI
 only. A test forbids `--extra-index-url` in both.
+
 ### 6. Final audit
 
 - **Claims sweep.** README's parity claim now reads: every field, every scenario, 0 expected
@@ -602,3 +603,25 @@ only. A test forbids `--extra-index-url` in both.
     burns, `estimate_weight` beyond the 17 calls).
   - Liquidity injection is recorded as no difference.
 - CI on `4511325`: all five workflows green.
+
+## PyPI step 1 (4 Dec): TestPyPI dry run
+
+- **Before uploading** (a version can't be re-uploaded): README is the PyPI description, so
+  its relative links became absolute GitHub links (with a test). pyproject gained project
+  URLs and classifiers, and CHANGELOG.md has the 0.1.0 entry. PUBLISHING.md's Windows venv
+  line was `py -3.13`, which can't find uv's Python (the laptop has only that one), so both
+  venv lines now use `uv venv --seed --python 3.13`.
+- **Published:** 0.1.0 to TestPyPI from `b14c30a`, both jobs green (run 47417095039):
+  <https://test.pypi.org/project/localnet-lite/0.1.0/>.
+- **Installed as PUBLISHING.md says** (`localnet-lite` alone from TestPyPI with `--no-deps`,
+  then its dependencies from PyPI only; the second step reused the installed package):
+  - CI, with no checkout (`index-install.yml`, run 47417475487), on Linux (8 s), macOS (12 s)
+    and Windows (27 s). Each ran `lnl --version`, `doctor`, `new subnet`, `scenario run` and
+    `up`/`status`/`down`, and installed bittensor 11.3.7 with bittensor-core 0.1.14.
+  - The Windows laptop, in a throwaway venv: `lnl --version`, `doctor`, `up`/`status`/`down`
+    (chain RSS 44.8 MB); the venv was deleted afterwards.
+- No code change was needed, so **0.1.0** is the version for PyPI.
+- CI on `b14c30a`: all five workflows green. Fresh user's macOS docs job went green on
+  attempt 4: attempts 1–3 got no macOS runner (GitHub capacity), so the job never started.
+- The post-release doc switch (install from PyPI) is ready on the local branch
+  `after-pypi-release`, not pushed.

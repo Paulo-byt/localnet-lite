@@ -315,3 +315,66 @@ def test_probe_counts_blocks_in_plain_english() -> None:
 
 def test_unused_names_keep_their_meaning() -> None:
     assert HOT_C  # the shared fixtures' names, imported for the subnet setup
+
+
+class OfflineDrand(FakeDrand):
+    """No network: every fetch fails, as DrandBackend does offline."""
+
+    last_error = None
+
+    def fetch(self, r: int) -> str | None:
+        if r <= self.published and self.online:
+            self.last_error = None
+            return f"sig-{r}"
+        self.last_error = "ConnectionError: api.drand.sh unreachable"
+        return None
+
+    online = False
+
+
+def test_offline_with_commit_reveal_on_says_so_and_loses_nothing() -> None:
+    """Phase 8 F2: offline, a commit can't be revealed. Lite keeps it, keeps producing
+    blocks, and says plainly why (lnl status, lnl-state.log), then reveals once back."""
+    drand = OfflineDrand()
+    ch = Chain(load_defaults(), clock=Clock(), drand=drand)
+    r = ch.op_submit("SubtensorModule", "register_network", {"hotkey": VAL}, C)
+    netuid = next(e["attributes"][0] for e in r["events"] if e["event_id"] == "NetworkAdded")
+    ch.op_submit("SubtensorModule", "burned_register", {"netuid": netuid, "hotkey": HOT_B}, B)
+    sn = ch.subnets[netuid]
+    sn.params["CommitRevealWeightsEnabled"] = True
+    sn.params["WeightsSetRateLimit"] = 0
+    assert ch.stats().get("drand") is None  # nothing waiting: nothing to say
+    assert commit(ch, sn, b"TLE" + payload(VAL_PUB, [1], [65535]))["success"]
+    drand.published = 1001
+    for r in ch.drand_rounds_needed():  # what the worker does between blocks
+        assert drand.fetch(r) is None
+    msg = ch.stats()["drand"]
+    assert "can't reach the drand beacon" in msg and "1 weight commit waiting" in msg
+    to_next_epoch(ch, sn)  # its reveal epoch: still waiting, retried every block
+    assert sn.commits and not sn.weights.get(0)
+    to_next_epoch(ch, sn)  # past it: dropped unrevealed, as the runtime does; no crash
+    assert not sn.commits and not sn.weights.get(0)
+    msg = ch.stats()["drand"]
+    assert "1 weight commit dropped unrevealed" in msg and "turn commit-reveal off" in msg
+    drand.online = True
+    for r in ch.drand_rounds_needed():
+        ch.add_pulse(r, drand.fetch(r))
+    assert ch.stats().get("drand") is None  # back online: the message clears
+
+
+def test_drand_backend_records_why_a_fetch_failed(monkeypatch) -> None:
+    import sys
+    import types
+
+    fake = types.ModuleType("bittensor_core")
+
+    def offline(_round):
+        raise OSError("network is unreachable")
+
+    fake.get_signature_for_round = offline
+    monkeypatch.setitem(sys.modules, "bittensor_core", fake)
+    backend = crv3.DrandBackend()
+    assert backend.fetch(1) is None
+    assert backend.last_error == "OSError: network is unreachable"
+    fake.get_signature_for_round = lambda r: "ab" * 48
+    assert backend.fetch(1) == "ab" * 48 and backend.last_error is None

@@ -297,6 +297,7 @@ class Chain:
         self.last_lock_block = 0  # RateLimitKey::NetworkLastRegistered
         self.gate_bar = 0  # EmissionGateBar (U64F64 bits); 0 until first computed
         self.commitments = Commitments()  # the Commitments pallet (lite/commitments.py)
+        self.dropped_commits = 0  # weight commits that expired unrevealed (reveal_commits.rs)
         self.mev_key = encapsulation_key()
         self.genesis = _hash("lnl-genesis", defaults.spec_version)
         self.free[DEV_COLDKEYS["alice"]] = defaults.alice_free_rao
@@ -597,11 +598,41 @@ class Chain:
         return self.head
 
     def stats(self) -> dict:
-        return {
+        out = {
             "head": self.head,
             "subnets": sorted(self.subnets),
             "neurons": sum(len(s.neurons) for s in self.subnets.values()),
         }
+        if (msg := self.drand_problem()) is not None:
+            out["drand"] = msg
+        return out
+
+    def drand_problem(self) -> str | None:
+        """Commit-reveal needs the drand beacon over the internet (B6, D18). Offline, Lite
+        keeps every commit and keeps retrying; this says so plainly instead of staying
+        silent. None when nothing waits or the last fetch worked."""
+        error = getattr(self.drand, "last_error", None)
+        if not error:
+            return None
+        weights = sum(len(q) for sn in self.subnets.values() for q in sn.commits.values())
+        records = len(self.commitments.timelocked)
+        dropped = self.dropped_commits
+        if not weights and not records and not dropped:
+            return None
+        parts = [
+            f"{n} {what}{'s' if n != 1 else ''} {how}"
+            for n, what, how in (
+                (weights, "weight commit", "waiting to be revealed"),
+                (records, "timelocked commitment", "waiting to be revealed"),
+                (dropped, "weight commit", "dropped unrevealed at the end of its reveal epoch"),
+            )
+            if n
+        ]
+        return (
+            f"commit-reveal: can't reach the drand beacon ({error}): {'; '.join(parts)}. "
+            "As on the chain, a weight commit not revealed by the end of its reveal epoch is "
+            "dropped. Reconnect, or turn commit-reveal off for offline work."
+        )
 
     # -- server ops: writes -------------------------------------------------------------
     def op_submit(
@@ -1116,7 +1147,7 @@ class Chain:
         cur = self._current_epoch_with_lookahead(sn)
         reveal_epoch = max(0, cur - period)
         for epoch in [e for e in sn.commits if e < reveal_epoch]:  # expired
-            del sn.commits[epoch]
+            self.dropped_commits += len(sn.commits.pop(epoch))
         if cur < period:
             return
         unrevealed = []

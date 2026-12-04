@@ -439,3 +439,5 @@ def status() -> None:
         f"block {s['head']}  subnets {s['subnets']}  neurons {s['neurons']}  "
         f"uptime {s['uptime_s']} s  RSS {s['rss_mb']} MB (peak {s['peak_rss_mb']} MB)"
     )
+    if s.get("drand"):
+        console.print(f"[yellow]{s['drand']}[/]")

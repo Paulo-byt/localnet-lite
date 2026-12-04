@@ -139,15 +139,20 @@ class DrandBackend:
     Uses bittensor-core, imported on first use. `fetch` returns None (and Lite retries
     later, as the chain does) when the round isn't published yet or there is no network."""
 
+    last_error: str | None = None  # why the last fetch failed; None after a success
+
     def fetch(self, round_number: int) -> str | None:
         if round_number > current_round():
             return None
         try:
             import bittensor_core
 
-            return str(bittensor_core.get_signature_for_round(int(round_number)))
-        except Exception:  # no network, drand down, not published yet: try again later
+            sig = str(bittensor_core.get_signature_for_round(int(round_number)))
+        except Exception as e:  # no network, drand down: try again later, and say why
+            self.last_error = f"{type(e).__name__}: {e}".strip()[:160]
             return None
+        self.last_error = None
+        return sig
 
     def decrypt(self, commit: bytes, round_number: int, signature: str) -> bytes | None:
         try:

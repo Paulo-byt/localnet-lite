@@ -91,6 +91,9 @@ SWAP_FEE_RATE = 33
 RAO = 1_000_000_000
 MIN_STAKE_RAO = 2_000_000  # DefaultMinStake (capture: InitialMinStake)
 DEFAULT_NEURON_BURN_COST = 1_000_000_000  # lib.rs DefaultNeuronBurnCost: 1 TAO
+# helpers.rs get_hotkey_take_float with the default Delegates take (InitialDefaultDelegateTake
+# 11796, about 18%), as U96F32: take / u16::MAX
+HOTKEY_TAKE_FLOAT = (11_796 << 32) // 65_535
 
 
 def swap_fee(amount: int) -> int:
@@ -1287,7 +1290,13 @@ class Chain:
                 share = fixed.div(
                     fixed.from_int(out.validator_emission[n.uid]), fixed.from_int(total_divs)
                 )
-                self._add_alpha(sn, n.hotkey, n.coldkey, fixed.to_int(fixed.mul(pool_fx, share)))
+                divs = fixed.mul(pool_fx, share)
+                # run_coinbase.rs: the validator's take and its nominators' part are each
+                # truncated to rao (tou64!), so up to 1 rao a validator an epoch is never
+                # credited (Phase 8B, H8). Every validator here owns its own stake.
+                take = fixed.mul(HOTKEY_TAKE_FLOAT, divs)
+                credited = fixed.to_int(take) + fixed.to_int(fixed.sub(divs, take))
+                self._add_alpha(sn, n.hotkey, n.coldkey, credited)
         sn.last_step = self.head
 
     @staticmethod

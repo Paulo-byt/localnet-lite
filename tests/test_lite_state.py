@@ -343,7 +343,8 @@ def test_yuma_emissions_match_the_real_chain_per_epoch(chain) -> None:
     sn = chain.subnets[n]
     chain.op_advance(sn.last_epoch + int(sn.params["Tempo"]) - chain.head)  # one more epoch
     assert miner.alpha_stake - before[1] == 4_100_022_880
-    assert owner.alpha_stake - before[0] == 4_100_022_880 + 10 * 179_995_422
+    # the dividend's take and nominator parts are each truncated to rao: 1 rao is lost (H8)
+    assert owner.alpha_stake - before[0] == 4_100_022_880 - 1 + 10 * 179_995_422
 
 
 def test_activity_cutoff_is_tempo_relative_and_set_at_epochs(chain) -> None:

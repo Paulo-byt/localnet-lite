@@ -394,3 +394,38 @@ Don't edit it.
 - **Still refused (B8):** multisig, hashed accounts, out-of-process signing,
   `estimate_weight`, `storage_exists`, `map_has_entries`, commitments. None is used by the
   workloads tested.
+
+### Part C: PyPI (prepared and verified; nothing published)
+
+- **C1, one-command install: verified** (fresh-user run 47235037355, `install` jobs). On a
+  clean runner with no checkout, `pip install` and `uv pip install` of the wheel with
+  `[sdk]` and `--only-binary bittensor-core` work on Windows, macOS and Linux. So does pip
+  with the docs' `git+https` spec: 9 of 9 jobs. Windows adds `--find-links` to our release and gets core
+  0.1.14. macOS and Linux get core **0.1.15** from PyPI, a version our lock doesn't test:
+  PUBLISHING.md §0 proposes pinning it in the `sdk` extra, your decision.
+- **Incident:** a local check without `--only-binary` started a source build of core 0.1.15
+  on the laptop. It failed after about 10 minutes with no Rust toolchain; nothing was left
+  running and the scratch venv was deleted. Every command in the docs and CI now has
+  `--only-binary bittensor-core`, and TROUBLESHOOTING covers the error.
+- **C2, docs: done** (`2b28905`, `e5db9a8`). README, QUICKSTART and the landing page lead with
+  the package install; cloning is the alternative. The package isn't on PyPI, so the spec is
+  `git+https` until the first release. Fresh-user CI runs the docs as written with a wheel
+  built from the commit under test in its place, and still runs the clone flow. It caught a
+  real bug on the way: the chain must start inside the new project.
+- **C3, [PUBLISHING.md](PUBLISHING.md): written.** Pending trusted publishers on TestPyPI and
+  PyPI, the reviewer gate, the TestPyPI dry run, and what to change after the first release.
+
+### Part D: final audit
+
+- Read README, QUICKSTART, TROUBLESHOOTING, LIMITATIONS, the landing page and `lnl --help` as
+  a new user. Fixed: a stale TROUBLESHOOTING row (commit-reveal is supported now), the new
+  install errors, the new-pool size in `SlippageTooHigh`, README's limitation categories (NOT
+  YET was missing), a line break in `lnl new --help`. Left as is: Typer 0.29 prints `<bool>`
+  beside flags, which is upstream.
+- CI had been red since `f751728` on one stale test (`events()` was still expected to be
+  refused). Fixed in `7afbfc4`; all five workflows green on it.
+- Memory re-measured (D9): 169.9 MB laptop, 169.5 Windows CI, 175.1 Linux, 180.4 macOS;
+  doctor 38.9 MB. Doctor's floor follows the laptop peak to 169.9 MB (stricter).
+- Claims sweep: every number on the landing page links to its proof (`test_site`), every
+  relative link in the docs resolves (`test_docs`), and README's figures match D9 and the
+  evidence files.

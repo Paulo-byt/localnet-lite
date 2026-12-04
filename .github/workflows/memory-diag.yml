@@ -1,0 +1,40 @@
+name: Memory diagnostic (Linux miner)
+
+# Phase 8B: the reference miner's RSS on Linux rose ~5 MB at commit 0fccb5e, whose only
+# runtime-relevant change is uv.lock (and so a new uv cache). Run by hand: builds the
+# environment from a given commit's uv.lock (with that lock's own uv cache), then profiles the
+# miner by memory mapping (tools/miner_mem_profile.py, from main).
+
+on:
+  workflow_dispatch:
+    inputs:
+      lock_ref:
+        description: "Commit whose pyproject.toml and uv.lock build the environment"
+        default: "284f6b2"
+      cache:
+        description: "Use that lock's uv cache (true) or none (false)"
+        default: "true"
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: That commit's pyproject.toml and uv.lock
+        run: |
+          git show "${{ inputs.lock_ref }}:uv.lock" > uv.lock
+          git show "${{ inputs.lock_ref }}:pyproject.toml" > pyproject.toml
+          sha256sum uv.lock
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: ${{ inputs.cache == 'true' }}
+      - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - run: uv pip list | grep -iE "bittensor|cryptography|pydantic|websockets|aiohttp"
+      - name: The miner's memory, by mapping
+        run: uv run --no-sync python tools/miner_mem_profile.py

@@ -75,6 +75,7 @@ class StepResult:
     retry_errors: list[str] = field(default_factory=list)
     waited_blocks: int = 0
     seconds: float = 0.0
+    block: int | None = None  # the block its extrinsic landed in (a wait: the block reached)
 
     @property
     def as_expected(self) -> bool:
@@ -95,6 +96,10 @@ class RunResult:
     seconds: float = 0.0
     stopped_at: int | None = None  # the 1-based step that didn't go as expected
     fatal: str | None = None
+    base_block: int | None = None  # the block the subnet was registered in
+    # Replayed at another run's block offsets (parity, D21): the steps that missed theirs
+    align_misses: list[dict] = field(default_factory=list)
+    aligned: bool = False
 
     @property
     def passed(self) -> bool:
@@ -134,16 +139,23 @@ def _inclusion_block(r: bt.ExtrinsicResult) -> int | None:
         return None
 
 
-async def _execute(client: bt.Client, intent, wallet) -> tuple[bool, str | None, str]:
+async def _execute(client: bt.Client, intent, wallet) -> tuple[bool, str | None, str, int | None]:
     try:
         r = await client.execute(intent, wallet)
     except bt.ChainError as e:
-        return False, e.name or str(e), str(e)
-    return r.success, _error_of(r), r.message or ""
+        return False, e.name or str(e), str(e), None
+    return r.success, _error_of(r), r.message or "", _inclusion_block(r)
 
 
 class Runner:
-    def __init__(self, client: bt.Client, scenario: Scenario, backend: str, endpoint: str):
+    def __init__(
+        self,
+        client: bt.Client,
+        scenario: Scenario,
+        backend: str,
+        endpoint: str,
+        align: list[int | None] | None = None,
+    ):
         if backend not in ("lite", "real"):
             raise ValueError(f"backend must be 'lite' or 'real', not {backend!r}")
         self.client = client
@@ -159,6 +171,10 @@ class Runner:
         self.weights_block: int | None = None  # block the last set_weights landed in
         self.observe_at: int | None = None  # pin observation reads to this block
         self._window_opened = False
+        # Block offsets from the registration block, one per step, to land each extrinsic
+        # at (parity replays Lite at Real's offsets: D21). None: as fast as it goes.
+        self.align = align
+        self.result.aligned = align is not None
 
     # -- setup (Real only) ----------------------------------------------------------------
     async def fund_roles(self) -> None:
@@ -182,7 +198,7 @@ class Runner:
                 )
                 continue
             amount = (want - have) / RAO + 1
-            ok, err, _ = await _execute(
+            ok, err, _, _ = await _execute(
                 self.client, bt.Transfer(dest_ss58=w.coldkey.ss58_address, amount_tao=amount), alice
             )
             self.result.setup.append(
@@ -219,16 +235,36 @@ class Runner:
         target = await self.client.block() + blocks
         await self.client.wait_for_block(target, timeout=blocks * 30 + 60)
 
+    def _target(self, i: int) -> int | None:
+        """The block step i's extrinsic should land in, when replaying at given offsets."""
+        if self.align is None or i < 2 or i > len(self.align) or self.result.base_block is None:
+            return None
+        off = self.align[i - 1]
+        return None if off is None else self.result.base_block + off
+
+    async def _wait_until_landing_at(self, target: int | None) -> None:
+        """Wait so that the next extrinsic lands in `target`: on Lite each one gets its own
+        new block, so submit right after block target - 1 is produced."""
+        if target is None:
+            return
+        head = await self.client.block()
+        if head < target - 1:
+            await self.client.wait_for_block(target - 1, timeout=(target - head) * 30 + 60)
+
     # -- steps ----------------------------------------------------------------------------
     async def step(self, i: int, step) -> StepResult:
         role = getattr(step, "as_", None)
         res = StepResult(i, step.action, role, CALLS[step.action], step.expect.error, True)
         w = self.wallets.get(role) if role else None
         t0 = time.monotonic()
+        land_at = None if isinstance(step, WaitBlocks | WaitEpochs) else self._target(i)
+        await self._wait_until_landing_at(land_at)
         if isinstance(step, RegisterSubnet):
             try:
                 r = await self.client.execute(bt.RegisterSubnet(), w)
                 res.success, res.error, res.message = r.success, _error_of(r), r.message or ""
+                res.block = _inclusion_block(r)
+                self.result.base_block = res.block
                 if r.success:
                     self.result.netuid = int((r.data or {}).get("netuid") or 0) or None
                     if self.result.netuid is None:
@@ -238,19 +274,19 @@ class Runner:
         elif isinstance(step, Register):
             await self._register(res, w, role)
         elif isinstance(step, StartCall):
-            res.success, res.error, res.message = await _execute(
+            res.success, res.error, res.message, res.block = await _execute(
                 self.client, bt.StartCall(netuid=self.netuid), w
             )
         elif isinstance(step, SetHyperparameter):
             await self.open_admin_window()
-            res.success, res.error, res.message = await _execute(
+            res.success, res.error, res.message, res.block = await _execute(
                 self.client,
                 bt.SetHyperparameter(netuid=self.netuid, name=step.name, value=step.value),
                 w,
             )
         elif isinstance(step, ServeAxon):
             ip = step.ip or publishable_host()
-            res.success, res.error, res.message = await _execute(
+            res.success, res.error, res.message, res.block = await _execute(
                 self.client, bt.ServeAxon(netuid=self.netuid, ip=ip, port=step.port), w
             )
         elif isinstance(step, SetWeights):
@@ -258,6 +294,7 @@ class Runner:
         elif isinstance(step, WaitBlocks):
             await self._wait(step.blocks)
             res.waited_blocks = step.blocks
+            res.block = await self.client.block()
         elif isinstance(step, AddStake | RemoveStake):
             hotkey = self.wallets[step.hotkey or role].hotkey.ss58_address
             if isinstance(step, AddStake):
@@ -275,7 +312,9 @@ class Runner:
                     slippage_protection=step.slippage_protection,
                 )
             try:
-                res.success, res.error, res.message = await _execute(self.client, intent, w)
+                res.success, res.error, res.message, res.block = await _execute(
+                    self.client, intent, w
+                )
             except bt.BittensorError as e:  # e.g. "nothing to unstake"
                 res.success, res.error, res.message = False, type(e).__name__, str(e)
         elif isinstance(step, WaitEpochs):
@@ -293,8 +332,14 @@ class Runner:
             wait = max(1, target + 1 - now)
             await self._wait(wait)
             res.waited_blocks = wait
+            res.block = await self.client.block()
             self.observe_at = target + 1  # read the state right after that epoch
         res.seconds = round(time.monotonic() - t0, 2)
+        if land_at is not None and res.block is not None and res.block != land_at:
+            base = self.result.base_block or 0
+            self.result.align_misses.append(
+                {"step": i, "want_offset": land_at - base, "got_offset": res.block - base}
+            )
         return res
 
     async def _register(self, res: StepResult, w, role: str) -> None:
@@ -303,6 +348,7 @@ class Runner:
             try:
                 r = await burned_register(self.client, w, self.netuid, mode=self.backend)
                 res.success, res.error, res.message = r.success, _error_of(r), r.message or ""
+                res.block = _inclusion_block(r)
             except bt.ChainError as e:
                 res.success, res.error, res.message = False, e.name or str(e), str(e)
             transient = not res.success and any(
@@ -347,8 +393,9 @@ class Runner:
             res.success, res.error, res.message = False, e.name or str(e), str(e)
             return
         res.success, res.error, res.message = r.success, _error_of(r), r.message or ""
+        res.block = _inclusion_block(r)
         if r.success:
-            self.weights_block = _inclusion_block(r)
+            self.weights_block = res.block
 
     # -- what the chain shows afterwards ----------------------------------------------------
     async def observe(self) -> dict:
@@ -389,8 +436,17 @@ class Runner:
         for name in ("Yuma3On", "LiquidAlphaOn", "BondsPenalty", "Kappa", "BondsMovingAverage"):
             value = await self.client.query(getattr(S, name), [self.netuid], block=at)
             settings[name] = value if isinstance(value, bool) else int(value or 0)
+        pool = {}
+        for name, item in (
+            ("tao_in", S.SubnetTAO),
+            ("alpha_in", S.SubnetAlphaIn),
+            ("moving_price_bits", S.SubnetMovingPrice),
+        ):
+            value = await self.client.query(item, [self.netuid], block=at)
+            pool[name] = int(value["bits"] if isinstance(value, dict) else value or 0)
         return {
             "block": mg.block,
+            "pool": pool,
             "num_uids": len(mg.neurons),
             "neurons": neurons,
             "weights": weights,
@@ -419,8 +475,23 @@ class Runner:
 
 
 async def run_scenario(
-    client: bt.Client, scenario: Scenario, backend: str, endpoint: str
+    client: bt.Client,
+    scenario: Scenario,
+    backend: str,
+    endpoint: str,
+    align: list[int | None] | None = None,
 ) -> RunResult:
-    """Run every step in order, stopping at the first one that doesn't go as expected."""
+    """Run every step in order, stopping at the first one that doesn't go as expected.
+    `align`: land each step's extrinsic at these block offsets from the registration."""
     async with client:
-        return await Runner(client, scenario, backend, endpoint).run()
+        return await Runner(client, scenario, backend, endpoint, align).run()
+
+
+def block_offsets(run: dict) -> list[int | None]:
+    """Each step's block offset from the subnet's registration block in a finished run
+    (RunResult.to_dict()), for replaying another chain at the same offsets."""
+    base = run.get("base_block")
+    return [
+        None if base is None or s.get("block") is None else int(s["block"]) - int(base)
+        for s in run.get("steps") or []
+    ]

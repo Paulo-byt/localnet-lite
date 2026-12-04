@@ -54,6 +54,10 @@ STAKE_REASON = (
     "depends on block timing: stake accumulates every epoch since start_call, and the "
     "number of epochs depends on how many blocks each run took"
 )
+POOL_TIMING_REASON = (
+    "depends on block timing: the coinbase buys alpha with each block's TAO emission, so the "
+    "pool moves every block (run with alignment, the default, to compare it exactly)"
+)
 # Both chains apply the same rule (an epoch marks a neuron inactive once last_update +
 # 138 blocks has passed, D10), but Real spends more blocks on each step (registration
 # retries), so the flag can legitimately differ. Equal values still count as a match.
@@ -196,7 +200,32 @@ def compare(lite: dict, real: dict) -> Report:
             rep.notes.append("chain state was observed on only one side, so it isn't compared")
         return rep
     rep.notes.append(f"chain state read at block: Lite {lo.get('block')}, Real {ro.get('block')}")
+    if lite.get("aligned"):
+        misses = lite.get("align_misses") or []
+        base = (lite.get("base_block"), real.get("base_block"))
+        rep.notes.append(
+            f"Lite replayed each step at Real's block offset from the subnet's registration "
+            f"(Lite block {base[0]}, Real block {base[1]}): "
+            + (
+                "every step landed at the same offset"
+                if not misses
+                else "missed by "
+                + ", ".join(
+                    f"step {m['step']} (offset {m['got_offset']}, wanted {m['want_offset']})"
+                    for m in misses
+                )
+            )
+        )
     put("subnet: number of neurons", lo.get("num_uids"), ro.get("num_uids"))
+    # The pool (SubnetTAO, SubnetAlphaIn, SubnetMovingPrice) moves every block once the
+    # subnet emits (D21), so it compares exactly only when Lite replayed Real's offsets.
+    lp, rp = lo.get("pool") or {}, ro.get("pool") or {}
+    for name in sorted(set(lp) | set(rp)):
+        a, b = lp.get(name), rp.get(name)
+        if a != b and not lite.get("aligned"):
+            rep.expected.append(Finding(f"pool: {name}", _fmt(a), _fmt(b), POOL_TIMING_REASON))
+        else:
+            put(f"pool: {name}", a, b)
     put("subnet: tempo", lo.get("tempo"), ro.get("tempo"))
     put(
         "subnet: commit-reveal weights enabled",
@@ -309,9 +338,16 @@ def _local_symbol_cache(d: Path) -> None:
     os.environ.setdefault("BITTENSOR_RUNTIME_CACHE_DIR", str(d / "runtime-cache"))
 
 
-def run_lite(scenario, *, block_time: float | None = None, attach: bool = False) -> dict:
+def run_lite(
+    scenario,
+    *,
+    block_time: float | None = None,
+    attach: bool = False,
+    align: dict | None = None,
+) -> dict:
     """Run on a private Lite chain started for this run and stopped afterwards (rule b),
-    or, with attach=True, on the chain `lnl up` started."""
+    or, with attach=True, on the chain `lnl up` started. `align`: a finished Real run
+    (RunResult.to_dict()); each Lite step then lands at that run's block offset (D21)."""
     import asyncio
 
     import bittensor as bt
@@ -320,7 +356,7 @@ def run_lite(scenario, *, block_time: float | None = None, attach: bool = False)
     from .lite import service
     from .lite.client import LiteSubstrate
     from .lite.server import LITE_NETWORK
-    from .runner import run_scenario
+    from .runner import block_offsets, run_scenario
 
     with tempfile.TemporaryDirectory(prefix="lnl-scenario-", ignore_cleanup_errors=True) as tmp:
         home = Path(tmp)
@@ -334,7 +370,8 @@ def run_lite(scenario, *, block_time: float | None = None, attach: bool = False)
         try:
             client = bt.Client(LITE_NETWORK, substrate=LiteSubstrate(host, port))
             endpoint = f"{LITE_NETWORK} (lnl-state {host}:{port})"
-            result = asyncio.run(run_scenario(client, scenario, "lite", endpoint))
+            offsets = block_offsets(align) if align else None
+            result = asyncio.run(run_scenario(client, scenario, "lite", endpoint, offsets))
         finally:
             if started:
                 service.down(home)

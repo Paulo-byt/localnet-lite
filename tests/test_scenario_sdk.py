@@ -117,3 +117,22 @@ def test_staking_earns_a_validator_permit() -> None:
     assert steps[(10, "set_weights", "validator")]["success"]
     v = r["observed"]["neurons"]["validator"]
     assert v["validator_permit"] and v["alpha_stake_rao"] > 0 and v["dividends"] > 0
+
+
+def test_replay_lands_each_step_at_the_given_block_offset() -> None:
+    """lnl parity (D21): Real runs first; Lite then lands every extrinsic at Real's block
+    offset from the subnet's registration, so block-timing effects can't differ."""
+    # feasible offsets: the validator's first set_weights waits out its 100-block rate limit
+    offsets = [0, 6, 11, 17, 23, 29, 115, 118, None, 135, 137, None]
+    real = {
+        "base_block": 500,
+        "steps": [{"block": None if o is None else 500 + o} for o in offsets],
+    }
+    r = parity.run_lite(load(ROOT / "scenarios" / "staking.yaml"), block_time=0.1, align=real)
+    assert r["passed"] and r["aligned"], r
+    assert r["align_misses"] == []
+    got = [None if s["block"] is None else s["block"] - r["base_block"] for s in r["steps"]]
+    assert [g for g, o in zip(got, offsets, strict=True) if o is not None] == [
+        o for o in offsets if o is not None
+    ]
+    assert r["observed"]["pool"]["tao_in"] > 1000 * 10**9  # the coinbase bought alpha

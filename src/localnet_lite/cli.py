@@ -337,6 +337,13 @@ def parity(
     json_out: Annotated[
         str | None, typer.Option("--json", help="Also write the full results to this file.")
     ] = None,
+    align: Annotated[
+        bool,
+        typer.Option(
+            help="Run Real first, then land each Lite step at the same block offset from the "
+            "subnet's registration (default). --no-align runs Lite first, as fast as it goes."
+        ),
+    ] = True,
 ) -> None:
     """Run a scenario on Lite and on Real, then report matches and differences."""
     from pathlib import Path
@@ -359,12 +366,18 @@ def parity(
             "or pass --real-endpoint (any host running the official localnet image)."
         )
         raise typer.Exit(2)
-    console.print(f"running {sc.name} on Lite ...")
-    lite_res = parity_mod.run_lite(sc, block_time=block_time)
-    if not real_endpoint:  # the Lite run took a while: check the link again
-        check_real_link()
-    console.print(f"running {sc.name} on Real ({endpoint}) ...")
-    real_res = parity_mod.run_real(sc, endpoint, managed_link=not real_endpoint)
+    if align:  # D21: Real first; Lite then replays each step at Real's block offsets
+        console.print(f"running {sc.name} on Real ({endpoint}) ...")
+        real_res = parity_mod.run_real(sc, endpoint, managed_link=not real_endpoint)
+        console.print(f"running {sc.name} on Lite, at Real's block offsets ...")
+        lite_res = parity_mod.run_lite(sc, block_time=block_time, align=real_res)
+    else:
+        console.print(f"running {sc.name} on Lite ...")
+        lite_res = parity_mod.run_lite(sc, block_time=block_time)
+        if not real_endpoint:  # the Lite run took a while: check the link again
+            check_real_link()
+        console.print(f"running {sc.name} on Real ({endpoint}) ...")
+        real_res = parity_mod.run_real(sc, endpoint, managed_link=not real_endpoint)
     rep = parity_mod.compare(lite_res, real_res)
     print(parity_mod.render(rep))
     if sc.parity_known_gap and not rep.ok:

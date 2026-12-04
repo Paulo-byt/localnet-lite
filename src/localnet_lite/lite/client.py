@@ -114,6 +114,9 @@ READ_ONLY_OPS = frozenset(
         "mev_key",
         "query",
         "query_map",
+        "exists",
+        "has_entries",
+        "weight",
         "runtime_call",
         "constant",
         "fee",
@@ -123,6 +126,17 @@ READ_ONLY_OPS = frozenset(
         "stats",
         "clients",
     }
+)
+
+
+# Why each remaining refusal (LIMITATIONS B8), and what to do on Lite instead
+OFFLINE_SIGNING = (
+    "Lite's extrinsics aren't SCALE-encoded, so an external signer would have nothing it can "
+    "verify; on Lite, sign in-process by passing the wallet to execute()"
+)
+MULTISIG = (
+    "the SDK sizes an as_multi call by the inner call's benchmarked dispatch weight, which "
+    "Lite doesn't have; on Lite, test each signer's inner call directly"
 )
 
 
@@ -363,14 +377,16 @@ class LiteSubstrate:
         )
 
     # -- not used by the reference workload (LITE_CHAIN_SPEC.md §4) ------------------------
-    def _unsupported(self, name: str):
-        raise LiteUnsupportedError(f"the SDK method {name}")
+    def _unsupported(self, name: str, instead: str | None = None):
+        raise LiteUnsupportedError(f"the SDK method {name}", instead)
 
-    async def storage_exists(self, *a, **k):
-        self._unsupported("storage_exists")
+    async def storage_exists(self, module, storage_function, params=None, block_hash=None):
+        return bool(await self._call("exists", module=module, item=storage_function, params=params))
 
-    async def map_has_entries(self, *a, **k):
-        self._unsupported("map_has_entries")
+    async def map_has_entries(self, module, storage_function, params, block_hash=None):
+        return bool(
+            await self._call("has_entries", module=module, item=storage_function, params=params)
+        )
 
     async def query_batch(self, module, storage_function, param_sets, block_hash=None):
         return [await self.query(module, storage_function, p) for p in param_sets]
@@ -386,29 +402,42 @@ class LiteSubstrate:
     async def decode_commitment_registration(self, *a, **k):
         self._unsupported("decode_commitment_registration")
 
-    async def estimate_weight(self, *a, **k):
-        self._unsupported("estimate_weight")
+    async def estimate_weight(self, call, keypair=None) -> dict:
+        """The dispatch weight {ref_time, proof_size} the official localnet reported for this
+        call (the capture). Lite has no benchmarks, so other calls are refused by name."""
+        c = decode_call((await self.compose(call)).data)
+        weight = await self._call("weight", module=c["module"], function=c["function"])
+        if weight is None:
+            self._unsupported(
+                f"estimate_weight for {c['module']}.{c['function']} (Lite knows only the "
+                "weights the official localnet reported for the calls it captured)"
+            )
+        return weight
 
     async def prepare_hashed_snapshot(self, *a, **k):
-        self._unsupported("prepare_hashed_snapshot (hashed accounts)")
+        self._unsupported(
+            "prepare_hashed_snapshot (hashed accounts)",
+            "a hashed account authorizes through MEV Shield against finalized authority "
+            "snapshots, which Lite doesn't keep; on Lite, use an ordinary wallet",
+        )
 
     def release_nonce_reservation(self, address: str, first: int, count: int) -> None:
         return None
 
     async def prepare(self, *a, **k):
-        self._unsupported("prepare (out-of-process signing)")
+        self._unsupported("prepare (out-of-process signing)", OFFLINE_SIGNING)
 
     async def prepare_mldsa(self, *a, **k):
-        self._unsupported("prepare_mldsa")
+        self._unsupported("prepare_mldsa", OFFLINE_SIGNING)
 
     async def submit_signature(self, *a, **k):
-        self._unsupported("submit_signature")
+        self._unsupported("submit_signature", OFFLINE_SIGNING)
 
     async def submit_signed(self, *a, **k):
-        self._unsupported("submit_signed")
+        self._unsupported("submit_signed", OFFLINE_SIGNING)
 
     def multisig_account(self, *a, **k):
-        self._unsupported("multisig_account")
+        self._unsupported("multisig_account", MULTISIG)
 
     async def submit_multisig(self, *a, **k):
-        self._unsupported("submit_multisig")
+        self._unsupported("submit_multisig", MULTISIG)

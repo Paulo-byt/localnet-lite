@@ -76,6 +76,8 @@ class Defaults:
     globals: dict[str, Any]  # global storage defaults, by item name
     constants: dict[str, Any]  # "Pallet.Name" -> value
     fees: dict[str, int] = field(default_factory=dict)  # "Module.function" -> rao
+    # "Module.function" -> {ref_time, proof_size}: dispatch weights the real chain reported
+    weights: dict[str, dict] = field(default_factory=dict)
     alpha_emission_per_block_rao: int = RAO
     token_symbols: dict[int, str] = field(default_factory=dict)
     metagraph_keys: tuple[str, ...] = ()
@@ -107,6 +109,32 @@ def _fee_table(cap: dict) -> dict[str, int]:
 
     visit(cap)
     return fees
+
+
+def _weight_table(cap: dict) -> dict[str, dict]:
+    """Dispatch weights seen on the real chain, by call: the ExtrinsicSuccess event's
+    dispatch_info of each result the capture recorded (Phase 8 B: estimate_weight)."""
+    weights: dict[str, dict] = {}
+
+    def visit(obj: Any) -> None:
+        if isinstance(obj, dict):
+            if "call" in obj and isinstance(obj.get("events"), list):
+                for ev in obj["events"]:
+                    if isinstance(ev, dict) and ev.get("event_id") == "ExtrinsicSuccess":
+                        w = ((ev.get("attributes") or {}).get("dispatch_info") or {}).get("weight")
+                        if isinstance(w, dict) and "ref_time" in w:
+                            weights.setdefault(str(obj["call"]), {
+                                "ref_time": int(w["ref_time"]),
+                                "proof_size": int(w.get("proof_size") or 0),
+                            })  # fmt: skip
+            for v in obj.values():
+                visit(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                visit(v)
+
+    visit(cap)
+    return weights
 
 
 def _emission_per_block(cap: dict, tempo: int) -> int:
@@ -175,6 +203,7 @@ def load_defaults() -> Defaults:
         globals=globals_,
         constants=consts,
         fees=_fee_table(cap),
+        weights=_weight_table(cap),
         alpha_emission_per_block_rao=_emission_per_block(cap, tempo),
         token_symbols=symbols,
         metagraph_keys=mg_keys,

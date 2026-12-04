@@ -31,9 +31,10 @@ CONNECTION_ERRORS = frozenset(
 class LiteUnsupportedError(NotImplementedError):
     """An SDK call Lite doesn't support yet. The message names it and suggests Real mode."""
 
-    def __init__(self, what: str) -> None:
+    def __init__(self, what: str, instead: str | None = None) -> None:
         what = what.removeprefix("Lite does not support ").removesuffix(" yet")
-        super().__init__(f"Lite doesn't support {what} yet. {REAL_HINT}")
+        why = f": {instead}" if instead else ""
+        super().__init__(f"Lite doesn't support {what} yet{why}. {REAL_HINT}")
         self.what = what
 
 

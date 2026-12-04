@@ -202,8 +202,10 @@ def test_execute_maps_chain_errors_exactly(chain) -> None:
 def test_unsupported_and_offline(chain) -> None:
     async def body():
         sub = lite(chain)
-        with pytest.raises(NotImplementedError):
-            await sub.storage_exists("System", "Account")  # LIMITATIONS B8
+        with pytest.raises(NotImplementedError, match="sign in-process"):
+            await sub.submit_signed(b"")  # LIMITATIONS B8: says what to do instead
+        with pytest.raises(NotImplementedError, match="each signer's inner call"):
+            sub.multisig_account(["a", "b"], 2)
         with pytest.raises(NotImplementedError):
             await sub.query("SubtensorModule", "NoSuchItem", [1])
         await sub.close()
@@ -308,7 +310,7 @@ def test_commitments_through_the_sdk(chain) -> None:
     read them back through the SDK's own reads and metagraph."""
 
     async def body():
-        owner, miner = dev_wallet("charlie"), dev_wallet("bob")
+        owner, miner = dev_wallet("dave"), dev_wallet("bob")  # each test pays a doubled lock
         async with bt.Client(LITE_NETWORK, substrate=lite(chain)) as c:
             netuid = (await c.execute(bt.RegisterSubnet(), owner)).data["netuid"]
             assert (await c.execute(bt.BurnedRegister(netuid=netuid), miner)).success
@@ -330,5 +332,33 @@ def test_commitments_through_the_sdk(chain) -> None:
                 bt.calls.Commitments.set_commitment(netuid, info), owner, signer="hotkey"
             )
             assert r.success  # the owner hotkey is registered (uid 0) too
+
+    go(body())
+
+
+def test_storage_exists_map_has_entries_and_estimate_weight(chain) -> None:
+    """Phase 8 B: answered from Lite's state, and weights from the official localnet."""
+
+    async def body():
+        owner = dev_wallet("ferdie")
+        sub = lite(chain)
+        async with bt.Client(LITE_NETWORK, substrate=sub) as c:
+            netuid = (await c.execute(bt.RegisterSubnet(), owner)).data["netuid"]
+            hot = owner.hotkey.ss58_address
+            assert await sub.storage_exists("SubtensorModule", "Owner", [hot])
+            nobody = "5Hpm9fq3W3dQgwWpAwDS2ZHKAdnk86QRCu7iX4GnmDxycrte"  # never registered here
+            assert not await sub.storage_exists("SubtensorModule", "Owner", [nobody])
+            assert await sub.storage_exists("SubtensorModule", "Tempo", [netuid])
+            assert not await sub.storage_exists("SubtensorModule", "Tempo", [4000])
+            assert not await sub.map_has_entries(
+                "SubtensorModule", "TimelockedWeightCommits", [netuid]
+            )
+            assert await sub.map_has_entries("SubtensorModule", "Uids", [netuid])
+            w = await c.estimate_weight(bt.calls.SubtensorModule.start_call(netuid), address=hot)
+            assert w["ref_time"] > 0 and w["proof_size"] > 0  # as the localnet reported it
+            with pytest.raises(NotImplementedError, match="captured"):
+                await c.estimate_weight(bt.calls.SubtensorModule.serve_axon(
+                    netuid, 0, 0, 0, 4, 0, 0, 0), address=hot)  # fmt: skip
+        await sub.close()
 
     go(body())

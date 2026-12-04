@@ -119,9 +119,10 @@ def test_a_missing_pulse_waits_and_is_retried(env) -> None:
     commit(ch, sn, b"TLE" + payload(VAL_PUB, [1], [65535]), rnd=1050)
     to_next_epoch(ch, sn)
     assert not sn.weights.get(0) and sn.commits  # kept: pulse 1050 not here yet
-    assert ch.drand_rounds_needed() == []  # 1050 isn't published (the clock says 1001)
+    # 1050 isn't published (the clock says 1001); 1001 is the latest, prefetched
+    assert ch.drand_rounds_needed() == [1001]
     ch.clock.t += 3 * 60
-    assert ch.drand_rounds_needed() == [1050]
+    assert ch.drand_rounds_needed() == [1050, 1061]
     ch.add_pulse(1050, "sig-1050")
     ch.produce_block()  # retried every block of the reveal epoch
     assert sn.weights[0] == [(1, 65535)]
@@ -215,6 +216,83 @@ def test_pulses_are_bounded(env, monkeypatch) -> None:
     for r in range(10):
         ch.add_pulse(r, f"s{r}")
     assert list(ch.pulses) == [7, 8, 9]
+
+
+def test_no_network_while_commit_reveal_is_off_everywhere(env) -> None:
+    ch, sn, _ = env
+    sn.params["CommitRevealWeightsEnabled"] = False
+    assert ch.drand_rounds_needed() == []  # Lite's default (B6): offline, no fetching
+
+
+def test_latest_pulse_is_prefetched_as_the_drand_pallet_does(env) -> None:
+    ch, _, _ = env
+    assert ch.drand_rounds_needed() == [1001]  # on for a subnet, nothing committed yet
+    ch.add_pulse(1001, "sig-1001")
+    assert ch.drand_rounds_needed() == []
+    ch.clock.t += 3  # the next round is published
+    assert ch.drand_rounds_needed() == [1002]
+
+
+def test_a_prefetched_pulse_reveals_at_the_due_block(env) -> None:
+    """The probe's case: the reveal round was published before the commit. The pulse is
+    already stored, so the reveal lands in the block that ends the commit's epoch."""
+    ch, sn, drand = env
+    drand.published = 1001
+    for r in ch.drand_rounds_needed():  # what the worker does between blocks
+        ch.add_pulse(r, drand.fetch(r))
+    r = commit(ch, sn, b"TLE" + payload(VAL_PUB, [1], [65535]), rnd=1001)
+    tempo = int(sn.params["Tempo"])
+    due = sn.last_epoch + ((r["block"] - sn.last_epoch) // tempo + 1) * tempo
+    while ch.head < due - 1:
+        ch.produce_block()
+    assert not sn.weights.get(0)
+    ch.produce_block()
+    assert ch.head == due and sn.weights[0] == [(1, 65535)]
+    assert sn.neurons[0].last_update == due  # what the probe reads as the reveal block
+
+
+def _probe():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent.parent / "tools" / "crv3_probe.py"
+    spec = importlib.util.spec_from_file_location("crv3_probe", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)  # bittensor is imported only inside probe()
+    return mod
+
+
+@pytest.mark.parametrize("offset", [0, 1, 5])  # 0: the commit lands in a boundary block
+def test_probe_due_block_matches_the_chain(env, offset) -> None:
+    ch, sn, drand = env
+    drand.published = 1001
+    ch.add_pulse(1001, "sig-1001")
+    tempo = int(sn.params["Tempo"])
+    to_next_epoch(ch, sn)  # head is now a boundary block
+    target = sn.last_epoch + tempo + offset  # the commit's own block
+    while ch.head + 1 < target:
+        ch.produce_block()
+    r = commit(ch, sn, b"TLE" + payload(VAL_PUB, [1], [65535]), rnd=1001)
+    assert r["success"], r
+    assert r["block"] == target, (r["block"], target)
+    due = _probe().due_block(r["block"], sn.last_epoch, 1, tempo)
+    for _ in range(3 * tempo):
+        if sn.weights.get(0):
+            break
+        ch.produce_block()
+    assert sn.neurons[0].last_update == due, (r["block"], sn.last_epoch, due)
+
+
+def test_probe_verdict_says_blocks_not_seconds() -> None:
+    p = _probe()
+    assert p.due_block(114, 107, 1, 10) == 117
+    assert p.due_block(117, 107, 1, 10) == 127  # in the boundary block: the next epoch
+    assert p.due_block(114, 117, 1, 10) == 117  # LastEpochBlock read later: same answer
+    assert p.due_block(114, 107, 2, 10) == 127
+    v = p.verdict(114, 117, 117, 1, 10, [[1, 65535]])
+    assert v.startswith("REVEALED: committed at block 114, revealed at block 117 (3 blocks")
+    assert "due at block 117" in v and "on time" in v and " s" not in v.replace("epoch(s)", "")
+    assert "3 blocks after it (waiting for the drand pulse)" in p.verdict(114, 120, 117, 1, 10, [])
 
 
 def test_unused_names_keep_their_meaning() -> None:

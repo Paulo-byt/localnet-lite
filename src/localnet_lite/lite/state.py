@@ -990,10 +990,15 @@ class Chain:
             sn.commits[reveal_epoch] = unrevealed
 
     def drand_rounds_needed(self) -> list[int]:
-        """Rounds of pending commits whose pulse Lite doesn't have yet and that are
-        published (the drand pallet's offchain worker fetches these on the chain)."""
+        """Published rounds Lite doesn't have yet: those pending commits wait for and, while
+        any subnet has commit-reveal on, the latest one. The chain's drand pallet stores every
+        pulse as it's published, so a commit whose round came out before it is revealed on
+        time; fetching only after the commit landed made Lite's reveals late by the fetch
+        time (about 1 s, 4 blocks, on a home connection). Off everywhere: no network use."""
         now = crv3.current_round(self.clock())
         want = {r for sn in self.subnets.values() for q in sn.commits.values() for *_, r in q}
+        if any(sn.params.get("CommitRevealWeightsEnabled") for sn in self.subnets.values()):
+            want.add(now)
         return sorted(r for r in want if r not in self.pulses and r <= now)
 
     def add_pulse(self, round_number: int, signature: str) -> None:

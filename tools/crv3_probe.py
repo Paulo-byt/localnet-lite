@@ -11,9 +11,13 @@ until the weights are revealed or a timeout. Prints one JSON line per observatio
 verdict; exits 0 if the weights were revealed and match.
 
 The verdict is in blocks, not seconds: the commit's block (from its extrinsic id), the reveal
-block (the owner's LastUpdate, which the reveal's set-weights writes), and the block the
-reveal period made it due at (`due_block`). Seconds mislead: on Real the SDK returns only
-after the commit is included, so the reveal can already be in by the probe's first look.
+block, and the block the reveal period made it due at (`due_block`). Seconds mislead: on
+Real the SDK returns only after the commit is included, so the reveal can already be in by
+the probe's first look. The reveal block is the first block whose state has the owner's
+Weights row: polled every block, and on Real (which keeps past state) searched between the
+last block seen without it and the first seen with it. (Not LastUpdate: with commit-reveal
+on, the runtime leaves it at the commit's block; weights.rs step 18.) Lite has no past state
+(B2); if its polling ever skipped a block, the verdict says "revealed by block M" instead.
 """
 
 from __future__ import annotations
@@ -35,18 +39,36 @@ def due_block(commit: int, last_epoch: int, period: int, tempo: int) -> int:
     return first + (period - 1) * tempo
 
 
-def verdict(commit: int, reveal: int, due: int, period: int, tempo: int, row) -> str:
+async def first_block(has, lo: int, hi: int) -> tuple[int, int]:
+    """Narrow (lo, hi], `has(lo)` false and `has(hi)` true, to adjacent blocks (needs a
+    chain that keeps past state: Real)."""
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if await has(mid):
+            hi = mid
+        else:
+            lo = mid
+    return lo, hi
+
+
+def blocks(n: int) -> str:
+    return f"{n} block" if n == 1 else f"{n} blocks"
+
+
+def verdict(
+    commit: int, reveal: int, due: int, period: int, tempo: int, row, exact: bool = True
+) -> str:
     """The last line: parsed by scripts/parity_summary.py (demo step 6)."""
     when = (
         "on time"
         if reveal == due
-        else f"{reveal - due} blocks after it (waiting for the drand pulse)"
+        else f"{blocks(reveal - due)} after it (waiting for the drand pulse)"
         if reveal > due
-        else f"{due - reveal} blocks BEFORE it"
+        else f"{blocks(due - reveal)} BEFORE it"
     )
     return (
-        f"REVEALED: committed at block {commit}, revealed at block {reveal} "
-        f"({reveal - commit} blocks later); due at block {due}, the end of the commit's epoch "
+        f"REVEALED: committed at block {commit}, revealed {'at' if exact else 'by'} block {reveal} "
+        f"({blocks(reveal - commit)} later); due at block {due}, the end of the commit's epoch "
         f"(reveal period {period} epoch(s) x tempo {tempo}), {when}; weights {row}"
     )
 
@@ -97,20 +119,31 @@ async def probe(c, owner, miner) -> int:
     last_epoch = int(await q(S.LastEpochBlock, [netuid]))
     due = due_block(commit_block, last_epoch, period, tempo)
     print(json.dumps({"commit_block": commit_block, "last_epoch_block": last_epoch, "due": due}))
+    lite = os.environ.get("LNL_MODE") == "lite"
+    empty_at = commit_block  # a commit's own block can't hold its reveal
     t0, deadline = time.monotonic(), time.monotonic() + 300
     while time.monotonic() < deadline:
         head = await c.block()
-        row = await q(S.Weights, [netuid, 0])
-        commits = await c.query_map(S.TimelockedWeightCommits, [netuid])
-        last_round = await q(bt.storage.Drand.LastStoredRound)
+        at = None if lite else head  # Real reads that block's state; Lite has only now (B2)
+        row = await q(S.Weights, [netuid, 0], block=at)
+        seen = head if not lite else await c.block()  # Lite: the row is from <= this block
+        commits = await c.query_map(S.TimelockedWeightCommits, [netuid], block=at)
+        last_round = await q(bt.storage.Drand.LastStoredRound, block=at)
         print(json.dumps({"t": round(time.monotonic() - t0, 1), "block": head,
                           "commits": len(commits or []), "drand_last_round": last_round,
                           "weights_row": row}, default=str), flush=True)  # fmt: skip
         if row:
-            reveal_block = int((await q(S.LastUpdate, [netuid]))[0])
-            print(verdict(commit_block, reveal_block, due, period, tempo, row))
+            lo, hi = empty_at, seen  # no row at lo; the row at hi
+            if not lite:
+
+                async def has_row(b: int) -> bool:
+                    return bool(await q(S.Weights, [netuid, 0], block=b))
+
+                lo, hi = await first_block(has_row, lo, hi)
+            print(verdict(commit_block, hi, due, period, tempo, row, hi - lo == 1))
             return 0
-        await c.wait_for_block(head + 4, timeout=120)
+        empty_at = head
+        await c.wait_for_block(head + 1, timeout=120)
     print(f"NOT REVEALED within 300 s: committed at block {commit_block}, due at block {due}")
     return 1
 

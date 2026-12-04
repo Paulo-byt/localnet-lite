@@ -17,11 +17,11 @@ STAKING = "Result: 53 matching, 4 differing, 3 expected differences -> DIFFERENC
 COMPAT = "ok   subnet 0: Tempo: real 100 | lite 100\nok   subnet 1: Tempo: real 100 | lite 100\n"
 
 
-def crv3(commit: int, reveal: int, due: int) -> str:
+def crv3(commit: int, reveal: int, due: int, exact: bool = True) -> str:
     """A probe report, its last line made by the probe's own `verdict`."""
     from .test_crv3 import _probe
 
-    line = _probe().verdict(commit, reveal, due, 1, 10, [[1, 65535]])
+    line = _probe().verdict(commit, reveal, due, 1, 10, [[1, 65535]], exact)
     return '{"set_weights": true}\n{"t": 0.0, "commits": 1}\n' + line + "\n"
 
 
@@ -90,6 +90,7 @@ def test_the_ci_artifact_as_it_is_now(tmp_path) -> None:
             "FAILED: not revealed within 300 s: committed at block 5, due at block 10",
         ),
         ("crv3_lite", crv3(114, 120, 117), "3 blocks after its due block 117 (reveal period"),
+        ("crv3_lite", crv3(114, 117, 117, exact=False), "revealed by block 117 (3 blocks later)"),
         ("crv3_lite", "REVEALED after 0 s: [(1, 65535)]\n", "this older report has no block"),
         ("crv3_lite", "", ps.NO_RESULT),
         ("basic", "Scenario basic\nTraceback (most recent call last):\n", ps.NO_RESULT),

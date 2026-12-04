@@ -670,7 +670,8 @@ pallet had fetched.
 - `subnets/weights.rs internal_commit_timelocked_weights`, the commit's checks in order;
 - `coinbase/reveal_commits.rs reveal_crv3_commits_for_subnet`. Each block, before the epoch,
   commits made `RevealPeriodEpochs` epochs earlier are decrypted with their round's pulse
-  and applied through the normal set-weights path. A missing pulse is retried every block
+  and applied through the normal set-weights path, which with commit-reveal on leaves
+  `LastUpdate` at the commit's block (step 18; amended 4 Dec). A missing pulse is retried every block
   of the reveal epoch. Undecryptable, mismatched-hotkey or failing commits are dropped, as
   on the chain. Commits are keyed by `SubnetEpochIndex`, with the runtime's lookahead.
 

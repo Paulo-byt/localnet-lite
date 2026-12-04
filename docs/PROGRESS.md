@@ -446,8 +446,8 @@ Don't edit it.
   clock from the SDK call's return to its first look. On Real the SDK returns only after the
   commit is included, so the reveal was already in: "0 s" never meant no waiting.
 - The probe now reports blocks: the commit block (its extrinsic id), the reveal block (the
-  owner's `LastUpdate`, which the reveal's set-weights writes), and the block the reveal
-  period made it due at. That is the block ending the commit's epoch, for a period of 1
+  first block whose state has the weights: polled every block, and narrowed on Real with
+  past-state reads), and the block the reveal period made it due at. That is the block ending the commit's epoch, for a period of 1
   epoch of 10 blocks (`due_block`; a commit in a boundary block belongs to the next epoch,
   tested on Lite). Step 6 prints, for example, "committed at block 116, revealed at block 120
   (4 blocks later): due then, at the end of the commit's epoch (reveal period 1 epoch of 10
@@ -459,4 +459,9 @@ Don't edit it.
   1.0–1.2 s from there. The chain's drand pallet stores every pulse as it's published, but
   Lite fetched a round only once a commit needed it. Lite now also prefetches the latest
   round while any subnet has commit-reveal on (still no network use while it's off, B6). Two
-  laptop runs after the fix: 116 → 120 and 113 → 117, both in the due block.
+  laptop runs after the fix: 116 → 120 and 113 → 117, both in the due block.- **A second gap, found by the first CI run of the new probe.** The probe first took the
+  reveal block from `LastUpdate`. On Real that read 1284, the commit's own block, though the
+  weights appeared between blocks 1290 and 1294. In the pinned runtime, set-weights writes
+  `LastUpdate` only when commit-reveal is off (`weights.rs` step 18); with it on, `LastUpdate`
+  is the commit's block. Lite wrote it on the reveal too, and Yuma's activity check reads it.
+  Lite now follows the runtime (tested), and the probe no longer uses `LastUpdate`.

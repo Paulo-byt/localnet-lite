@@ -50,16 +50,20 @@ def compat_result(text: str) -> str:
 
 
 REVEAL = re.compile(
-    r"REVEALED: committed at block (?P<commit>\d+), revealed at block (?P<reveal>\d+) .*?"
+    r"REVEALED: committed at block (?P<commit>\d+), "
+    r"revealed (?P<by>at|by) block (?P<reveal>\d+) .*?"
     r"due at block (?P<due>\d+), .*?\(reveal period (?P<period>\d+) epoch\(s\) x "
     r"tempo (?P<tempo>\d+)\)"
 )
 
 
-def crv3_reveal(text: str) -> dict[str, int] | None:
+def crv3_reveal(text: str) -> dict[str, int | bool] | None:
     """The probe's verdict (tools/crv3_probe.py `verdict`), as numbers."""
     m = REVEAL.match(_last_line(text))
-    return {k: int(v) for k, v in m.groupdict().items()} if m else None
+    if not m:
+        return None
+    nums = {k: int(v) for k, v in m.groupdict().items() if k != "by"}
+    return nums | {"exact": m.group("by") == "at"}
 
 
 def crv3_result(text: str) -> str:
@@ -67,8 +71,9 @@ def crv3_result(text: str) -> str:
     if r := crv3_reveal(text):
         waited = r["reveal"] - r["commit"]
         epochs = "epoch" if r["period"] == 1 else "epochs"
-        head = f"committed at block {r['commit']}, revealed at block {r['reveal']}"
-        head += f" ({waited} blocks later)"
+        at = "at" if r["exact"] else "by"
+        head = f"committed at block {r['commit']}, revealed {at} block {r['reveal']}"
+        head += f" ({waited} block{'s' if waited != 1 else ''} later)"
         rule = f"reveal period {r['period']} {epochs} of {r['tempo']} blocks"
         if r["reveal"] == r["due"]:
             return f"{head}: due then, at the end of the commit's epoch ({rule})"

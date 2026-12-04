@@ -101,9 +101,22 @@ jobs:
           LNL_MODE=real LNL_REAL_ENDPOINT=ws://127.0.0.1:9944 uv run python -m localnet_lite.real_setup
           uv run python tools/crv3_probe.py ws://127.0.0.1:9944 2>&1 | tee parity-crv3-real.txt
           uv run python tools/crv3_probe.py lite 2>&1 | tee parity-crv3-lite.txt
+      - name: Dispatch weights for estimate_weight (Phase 8B)
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          check=""
+          if [ -f src/localnet_lite/defaults/weights.json ]; then check="--check src/localnet_lite/defaults/weights.json"; fi
+          uv run python tools/capture_weights.py ws://127.0.0.1:9944 --out weights.json $check 2>&1 | tee weights.txt
+      - name: Root stake on each chain (B12's liquidity injection needs root TAO)
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          { uv run python tools/root_probe.py ws://127.0.0.1:9944; uv run python tools/root_probe.py lite; } 2>&1 | tee root-probe.txt
       - name: Summary
         if: always()
         run: |
+          { echo "## root probe"; echo '```'; cat root-probe.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           for f in parity-*.txt; do
             { echo "## ${f%.txt}"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
@@ -111,7 +124,10 @@ jobs:
         if: always()
         with:
           name: parity-probes
-          path: parity-*.txt
+          path: |
+            parity-*.txt
+            root-probe.txt
+            weights.*
           if-no-files-found: warn
       - name: Stop the localnet
         if: always()

@@ -97,6 +97,8 @@ jobs:
         timeout-minutes: 15
         run: |
           set -o pipefail
+          # a fresh localnet has AdminFreezeWindow 10; real_setup sets it to 0, as on Lite
+          LNL_MODE=real LNL_REAL_ENDPOINT=ws://127.0.0.1:9944 uv run python -m localnet_lite.real_setup
           uv run python tools/crv3_probe.py ws://127.0.0.1:9944 2>&1 | tee parity-crv3-real.txt
           uv run python tools/crv3_probe.py lite 2>&1 | tee parity-crv3-lite.txt
       - name: Summary

@@ -19,58 +19,79 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  parity:
+  # Phase 8B: every scenario gets its own runner and its own fresh official localnet, so
+  # every field (pool and stake included) is compared on every scenario: no chain history.
+  scenarios:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: list
+        run: echo "list=$(ls scenarios/*.yaml | xargs -n1 basename | sed 's/\.yaml$//' | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+
+  parity:
+    needs: scenarios
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ${{ fromJSON(needs.scenarios.outputs.list) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
-      - name: Official localnet image at the capture's digest
-        run: |
-          IMAGE=$(python3 -c "import json; print(json.load(open('src/localnet_lite/defaults/localnet_capture.json'))['image']['digest'])")
-          echo "image: $IMAGE"
-          docker run -d --name local_chain -p 9944:9944 -p 9945:9945 "$IMAGE"
-          for i in $(seq 1 90); do
-            curl -fsS -H 'Content-Type: application/json' \
-              -d '{"id":1,"jsonrpc":"2.0","method":"chain_getHeader","params":[]}' \
-              http://127.0.0.1:9944 | grep -q '"number"' && exit 0
-            sleep 2
-          done
-          docker logs --tail 80 local_chain; exit 1
+      - name: A fresh official localnet at the capture's digest
+        run: scripts/ci_start_localnet.sh True
       - run: uv sync --locked --extra sdk --no-build-package bittensor-core
-      - name: lnl parity, every scenario
+      - name: lnl parity ${{ matrix.scenario }}
+        env:
+          S: ${{ matrix.scenario }}
         run: |
+          set -o pipefail
+          f="scenarios/$S.yaml"
           status=0
-          # staking first, on the fresh chain: a new pool starts from the chain's registration
-          # history (lock cost, median price; LIMITATIONS B12), which is then the same as Lite's
-          for f in scenarios/staking.yaml $(ls scenarios/*.yaml | grep -v staking.yaml); do
-            s=$(basename "$f" .yaml)
-            if ! uv run lnl parity "$f" --real-endpoint ws://127.0.0.1:9944 --json "parity-$s.json" \
-                > "parity-$s.txt" 2>&1; then
-              # a scenario may declare a documented gap (scenario field parity_known_gap)
-              if grep -q '^parity_known_gap:' "$f"; then
-                echo "::warning::$s: differences in a documented gap (parity_known_gap); report published"
-              else
-                status=1
-              fi
-            fi
-            cat "parity-$s.txt"
-            if [ "$s" = staking ]; then  # Phase 8 A: the pool, block by block, while it's kept
-              uv run python tools/pool_history.py ws://127.0.0.1:9944 parity-staking.json \
-                > pool-history-staking.jsonl 2>&1 || true
-            fi
-          done
+          uv run lnl parity "$f" --real-endpoint ws://127.0.0.1:9944 --json "parity-$S.json" \
+            > "parity-$S.txt" 2>&1 || status=$?
+          cat "parity-$S.txt"
+          # a scenario may declare a documented gap (scenario field parity_known_gap)
+          if [ "$status" != 0 ] && grep -q '^parity_known_gap:' "$f"; then
+            echo "::warning::$S: differences in a documented gap (parity_known_gap)"; status=0
+          fi
+          { echo "## parity-$S"; echo '```'; cat "parity-$S.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
-      # The calls added for real subnets (readiness A3): block_info and the epoch API.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: parity-${{ matrix.scenario }}
+          path: parity-${{ matrix.scenario }}.*
+          if-no-files-found: warn
+      - name: Node logs on failure
+        if: failure()
+        run: docker logs --tail 200 local_chain || true
+      - name: Stop the localnet
+        if: always()
+        run: docker rm -f local_chain || true
+
+  # The calls added for real subnets (readiness A3) and commit-reveal end to end (A4), on
+  # their own fresh localnet.
+  probes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: A fresh official localnet at the capture's digest
+        run: scripts/ci_start_localnet.sh True
+      - run: uv sync --locked --extra sdk --no-build-package bittensor-core
       - name: Parity of block_info and the epoch runtime API
-        if: success() || failure()
         run: |
           set -o pipefail
           uv run python tools/compat_parity.py --real ws://127.0.0.1:9944 2>&1 | tee parity-compat.txt
-      # Readiness A4: timelocked (commit-reveal) weights revealed end to end, on both chains
-      # (scenarios/commit_reveal.yaml's parity runs in the loop above).
       - name: Commit-reveal end to end, official localnet and Lite
         if: success() || failure()
         timeout-minutes: 15
@@ -78,20 +99,6 @@ jobs:
           set -o pipefail
           uv run python tools/crv3_probe.py ws://127.0.0.1:9944 2>&1 | tee parity-crv3-real.txt
           uv run python tools/crv3_probe.py lite 2>&1 | tee parity-crv3-lite.txt
-      # Readiness B1 (diagnostic): which per-block pool terms are active on a localnet.
-      - name: Pool terms per block on the official localnet
-        if: success() || failure()
-        continue-on-error: true
-        timeout-minutes: 5
-        run: uv run python tools/pool_probe.py ws://127.0.0.1:9944 --blocks 40 > pool-probe.jsonl 2>&1 || true
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: pool-probe
-          path: |
-            pool-probe.jsonl
-            pool-history-*.jsonl
-          if-no-files-found: warn
       - name: Summary
         if: always()
         run: |
@@ -101,18 +108,33 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: parity-reports
-          path: |
-            parity-*.txt
-            parity-*.json
+          name: parity-probes
+          path: parity-*.txt
           if-no-files-found: warn
-      - name: Node logs on failure
-        if: failure()
-        run: docker logs --tail 200 local_chain || true
       - name: Stop the localnet
         if: always()
         run: docker rm -f local_chain || true
 
+  # One artifact with every report, as scripts/demo.ps1 step 6 reads it.
+  reports:
+    needs: [parity, probes]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: parity-*
+          merge-multiple: true
+          path: reports
+      - name: Only the scenarios and probes (not the remote-link run's report)
+        run: rm -f reports/parity-remote-link.*; ls reports
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parity-reports
+          path: |
+            reports/parity-*.txt
+            reports/parity-*.json
+          if-no-files-found: error
   # Phase 6, A1: a remote link, as Real mode's codespace port forward is. 150 ms each way
   # (about 300 ms RTT, more than the live link measured: REAL_MODE.md). Shielded
   # registration fails here every time (0/4, remote-link.yml); Real mode registers in the
@@ -135,10 +157,7 @@ jobs:
           sleep 2
           uv run lnl parity scenarios/basic.yaml --real-endpoint ws://127.0.0.1:19944 \
             --json parity-remote-link.json | tee parity-remote-link.txt
-      - name: The pool block by block (Phase 8 A diagnostic)
-        if: success() || failure()
-        continue-on-error: true
-        run: uv run python tools/pool_history.py ws://127.0.0.1:9944 parity-remote-link.json > pool-history-basic.jsonl 2>&1 || true
+
       - name: Link recovery drill (the forwarder killed, then stalled, mid-session)
         run: |
           set -o pipefail
@@ -175,7 +194,6 @@ jobs:
           name: parity-remote-link
           path: |
             parity-remote-link.*
-            pool-history-basic.jsonl
             link-drill.txt
             own-code.txt
           if-no-files-found: warn

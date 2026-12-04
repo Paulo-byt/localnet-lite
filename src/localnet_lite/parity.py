@@ -52,7 +52,7 @@ SHARE_REASON = (
 BUSY_CHAIN_REASON = (
     "chain history: Real's chain has run other scenarios, whose subnets share each block's TAO "
     "emission and the pool's path with this one; Lite's private chain has only this subnet "
-    "(compared exactly when the scenario runs first on a fresh chain, as staking does in CI)"
+    "(compared exactly on a fresh chain: CI gives every scenario its own localnet)"
 )
 POOL_REASON = BUSY_CHAIN_REASON
 ROUNDING_REASON = (

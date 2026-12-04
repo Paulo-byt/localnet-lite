@@ -40,15 +40,9 @@ EXACT_NEURON = (
     "trust",
     "emission_rao",
 )
-# D21: aligned (Lite replayed Real's block offsets) and first on a fresh chain (the same
-# netuid on both: Real's subnet is then the only one emitting, like Lite's), the pool and
-# stake compare exactly, except that the runtime holds stake as shares (share_pool,
-# SafeFloat) and truncates reading it back. That rounding is bounded here.
-SHARE_ROUNDING_RAO = 100
-SHARE_REASON = (
-    f"share-pool rounding: the runtime holds stake as shares and truncates reading it back; "
-    f"Lite holds exact rao. Allowed up to {SHARE_ROUNDING_RAO} rao (D21, staking_gap.md H7)"
-)
+# D21: aligned (Lite replayed Real's block offsets) on a fresh chain (the same netuid on
+# both), the pool and stake compare exactly, like every other field. (A 100-rao allowance
+# for stake was dropped in Phase 8B once the dividend take split, H8, was ported.)
 BUSY_CHAIN_REASON = (
     "chain history: Real's chain has run other scenarios, whose subnets share each block's TAO "
     "emission and the pool's path with this one; Lite's private chain has only this subnet "
@@ -255,7 +249,7 @@ def compare(lite: dict, real: dict) -> Report:
     # stakes feeding the epoch differ (D12). Exact equality is required otherwise.
     aligned = bool(lite.get("aligned"))
     fresh = aligned and lite.get("netuid") == real.get("netuid")
-    stake_reason = SHARE_REASON if fresh else BUSY_CHAIN_REASON if aligned else STAKE_REASON
+    stake_reason = BUSY_CHAIN_REASON if aligned else STAKE_REASON
     budget = sum(int(n.get("emission_rao") or 0) for n in ln.values())
     rounding_bound = -(-budget // 2**32)
     for who in sorted(set(ln) | set(rn)):
@@ -286,11 +280,9 @@ def compare(lite: dict, real: dict) -> Report:
             if a.get(f) == b.get(f):
                 put(f"{who}.{f}", a.get(f), b.get(f))
                 continue
-            if f == "alpha_stake_rao" and fresh:
-                gap = abs(int(a.get(f) or 0) - int(b.get(f) or 0))
-                if gap > SHARE_ROUNDING_RAO:  # more than rounding: a real difference
-                    put(f"{who}.{f}", a.get(f), b.get(f))
-                    continue
+            if f == "alpha_stake_rao" and fresh:  # exact on a fresh chain: no allowance
+                put(f"{who}.{f}", a.get(f), b.get(f))
+                continue
             la, lb = _fmt(a.get(f)), _fmt(b.get(f))
             if f == "active":
                 la += f" (last_update {a.get('last_update')})"

@@ -123,3 +123,34 @@ effect is at most a few rao. Parity now allows it explicitly, bounded at 100 rao
   modelled. On Real's CI chain, after staking, other scenarios share the emission with
   earlier subnets, so their pool and stake are reported against that chain history rather
   than compared.
+## Phase 8B (4 Dec): every scenario on its own fresh chain, and the last differences
+
+**CI change.** Every parity scenario now runs on its own runner with its own fresh official
+localnet (`real-mode.yml`, job `parity`, a matrix). So pool and stake compare on every
+scenario, not only on the first.
+
+**H7 revisited: false.** The share pool is not the cause. With one coldkey per hotkey, as in
+every scenario, a member's shares equal the pool's denominator, so reading a stake back is
+exact, and the miner's stake always matched. What H7 found in the source is real, but it
+doesn't produce these differences.
+
+**H8 (written before the fix): the dividend's take split loses a rao.** *Test:* read
+`distribute_dividends_and_incentives`. *Result: true.* Each validator's dividends are split
+into the delegate take (`get_hotkey_take_float`, default 11796/65535) and the nominators'
+part, and each is truncated with `tou64!`. That loses up to 1 rao per validator per epoch:
+the owner's ~10 epochs gave 10 rao, the staking validator's ~2 gave 2. Lite credited the
+whole dividend. Ported (`4573d4f`).
+
+**Multi-subnet: exact.** The emission gate's fixed-point power is ported from substrate-fixed
+v0.6.0 (I32F32 `ln` and `exp`, its constants and rounding). `scenarios/multi_subnet.yaml` has
+three subnets emitting at once, so each block's TAO is shared through the gate.
+
+**Result** (real-mode run 47331475059): every scenario reaches PARITY with **0 expected
+differences**: `basic` 45 fields, `commit_reveal` 45, `many_miners` 86, `multi_subnet` 54
+(all three pools exact), `no_permit_validator` 58, `staking` 63. The 100-rao stake allowance
+is removed: stake is compared exactly.
+
+**Liquidity injection** needs root TAO (`root_proportion`). `tools/root_probe.py` on the
+official localnet: `SubtokenEnabled[0]` is false, root holds 0 TAO, and a 10-TAO root stake is
+refused with `SubtokenDisabled`, exactly as on Lite. So injection can't happen on the localnet
+either; Lite behaves identically. It's not a difference, so it's not a limitation.

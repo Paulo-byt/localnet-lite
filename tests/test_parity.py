@@ -154,16 +154,12 @@ def aligned_pair(same_netuid: bool = True):
     return lite, real
 
 
-def test_aligned_on_a_fresh_chain_stake_allows_only_share_pool_rounding() -> None:
-    """D21: replayed at Real's offsets and first on a fresh chain, stake differs only by
-    the runtime's share-pool truncation (H7), within SHARE_ROUNDING_RAO."""
+def test_aligned_on_a_fresh_chain_stake_is_compared_exactly() -> None:
+    """Phase 8B: with the dividend take split ported (H8), every scenario's stake matched to
+    the rao on a fresh chain, so no allowance remains: 1 rao is a difference."""
     lite, real = aligned_pair()
     stake = lite["observed"]["neurons"]["miner"]["alpha_stake_rao"]
-    real["observed"]["neurons"]["miner"]["alpha_stake_rao"] = stake - 11  # as measured
-    rep = parity.compare(lite, real)
-    exp = next(f for f in rep.expected if f.what == "miner.alpha_stake_rao")
-    assert "share-pool rounding" in exp.note
-    real["observed"]["neurons"]["miner"]["alpha_stake_rao"] = stake - 101  # beyond the bound
+    real["observed"]["neurons"]["miner"]["alpha_stake_rao"] = stake - 1
     rep = parity.compare(lite, real)
     assert any(f.what == "miner.alpha_stake_rao" for f in rep.differences)
 

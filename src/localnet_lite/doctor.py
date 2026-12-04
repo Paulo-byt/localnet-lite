@@ -27,7 +27,7 @@ MIB = 1024**2
 # What Lite itself uses (docs/DECISIONS.md D9): the measured peak of lnl-state + 1 miner +
 # 1 validator running the reference subnet (sum of each process's own peak, the higher of
 # this repo's dev laptop and windows-latest CI). With less free than this, Lite doesn't fit.
-LITE_MEASURED_PEAK_MB = 169.9  # re-measured 2026-12-04
+LITE_MEASURED_PEAK_MB = 170.4  # re-measured 2026-12-04 (Phase 8 F)
 LITE_FLOOR_BYTES = int(LITE_MEASURED_PEAK_MB * MIB)
 # Comfortable (D17): Lite plus at least 0.5 GB of headroom for the OS and the user's other
 # apps, rounded up to a number we can print exactly. Between the floor and this, Lite runs

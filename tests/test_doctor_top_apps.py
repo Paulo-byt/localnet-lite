@@ -37,8 +37,8 @@ def chrome_code_procs() -> list[FakeProc]:
 
 def test_thresholds_are_the_measured_peak_and_0_7_gb() -> None:
     # D9: Lite itself (chain + miner + validator); D17: >= 0.5 GB headroom, rounded up
-    assert LITE_MEASURED_PEAK_MB == 169.9 and HEADROOM_GB == 0.5
-    assert int(169.9 * 1024**2) == LITE_FLOOR_BYTES
+    assert LITE_MEASURED_PEAK_MB == 170.4 and HEADROOM_GB == 0.5
+    assert int(170.4 * 1024**2) == LITE_FLOOR_BYTES
     assert gib(0.7) == LITE_COMFORT_BYTES
 
 

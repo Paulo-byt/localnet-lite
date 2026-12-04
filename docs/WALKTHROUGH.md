@@ -123,7 +123,7 @@ too. Then one line per round, every ~25 s:
 (~58 MB), and the total is ~140–170 MB.
 
 **Point to make on camera:** a chain, a miner and a validator, as three separate Windows
-processes, in about 170 MB (measured: 168–169 MB, DECISIONS D9), with no Docker, no WSL and no Rust.
+processes, in about 170 MB (measured: 168–171 MB, DECISIONS D9), with no Docker, no WSL and no Rust.
 
 ## 7. Stop everything
 

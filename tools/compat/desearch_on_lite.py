@@ -80,9 +80,9 @@ def main() -> int:
         ops[op] += 1
         return await real_call(self, op.split(" ")[0], **kw)
 
-    def recording_unsupported(self, name):
+    def recording_unsupported(self, name, instead=None):
         refused.append(name)
-        return real_unsupported(self, name)
+        return real_unsupported(self, name, instead)
 
     lite_client.LiteSubstrate._call = recording_call
     lite_client.LiteSubstrate._unsupported = recording_unsupported

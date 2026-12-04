@@ -90,6 +90,14 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         installer: [pip, uv, pip-git]
+        python: ["3.13"]
+        # the other Pythons the package allows (D23: Linux and macOS 3.11 to 3.13)
+        include:
+          - { os: ubuntu-latest, installer: pip, python: "3.11" }
+          - { os: ubuntu-latest, installer: pip, python: "3.12" }
+          - { os: macos-latest, installer: pip, python: "3.11" }
+          - { os: macos-latest, installer: pip, python: "3.12" }
+    name: install (${{ matrix.os }}, ${{ matrix.installer }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -97,6 +105,7 @@ jobs:
         shell: bash
     env:
       INSTALLER: ${{ matrix.installer }}
+      PYV: ${{ matrix.python }}
       FIND_LINKS: https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
     steps:
       # no checkout: only the wheel, as a user who installs from PyPI has
@@ -109,7 +118,7 @@ jobs:
         run: |
           set -x
           W=$(ls wheel/*.whl)
-          uv venv --seed --python 3.13 venv
+          uv venv --seed --python "$PYV" venv
           if [ "$RUNNER_OS" = Windows ]; then PY=venv/Scripts/python.exe; LINKS="--find-links $FIND_LINKS"; else PY=venv/bin/python; LINKS=""; fi
           start=$(date +%s)
           if [ "$INSTALLER" = pip ]; then
@@ -122,7 +131,8 @@ jobs:
             uv pip install --python "$PY" "$W[sdk]" --only-binary bittensor-core $LINKS
           fi
           echo "install: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
-          "$PY" -c "import importlib.metadata as m; print('bittensor', m.version('bittensor'), '| bittensor-core', m.version('bittensor-core'))" | tee -a "$GITHUB_STEP_SUMMARY"
+          "$PY" -c "import sys, importlib.metadata as m; print('Python', sys.version.split()[0], '| bittensor', m.version('bittensor'), '| bittensor-core', m.version('bittensor-core'))" | tee -a "$GITHUB_STEP_SUMMARY"
+          "$PY" -c "import sys; assert sys.version.startswith('$PYV.'), sys.version"
       - name: It works without the repository
         run: |
           if [ "$RUNNER_OS" = Windows ]; then source venv/Scripts/activate; else source venv/bin/activate; fi

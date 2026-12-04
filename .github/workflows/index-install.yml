@@ -27,6 +27,15 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.13"]
+        # the other Pythons the package allows (D23: Linux and macOS 3.11 to 3.13). For a
+        # version published before 0.1.1 (3.13 only), these jobs fail at the install, rightly.
+        include:
+          - { os: ubuntu-latest, python: "3.11" }
+          - { os: ubuntu-latest, python: "3.12" }
+          - { os: macos-latest, python: "3.11" }
+          - { os: macos-latest, python: "3.12" }
+    name: install (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -35,6 +44,7 @@ jobs:
     env:
       INDEX: ${{ inputs.index }}
       VERSION: ${{ inputs.version }}
+      PYV: ${{ matrix.python }}
       FIND_LINKS: https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
     steps:
       # no checkout: only what the index serves, as a user has
@@ -42,7 +52,7 @@ jobs:
       - name: Install localnet-lite ${{ inputs.version }} from ${{ inputs.index }}
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([a-z]+[0-9]+)?$ ]] || { echo "::error::bad version '$VERSION'"; exit 1; }
-          uv venv -q --seed --python 3.13 "$RUNNER_TEMP/lnl-test"
+          uv venv -q --seed --python "$PYV" "$RUNNER_TEMP/lnl-test"
           if [ "$RUNNER_OS" = Windows ]; then
             source "$RUNNER_TEMP/lnl-test/Scripts/activate"; LINKS="--find-links $FIND_LINKS"
           else
@@ -65,7 +75,8 @@ jobs:
             done
           fi
           echo "install on $RUNNER_OS: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
-          python -c "import importlib.metadata as m; print('localnet-lite', m.version('localnet-lite'), '| bittensor', m.version('bittensor'), '| bittensor-core', m.version('bittensor-core'))" | tee -a "$GITHUB_STEP_SUMMARY"
+          python -c "import sys, importlib.metadata as m; print('Python', sys.version.split()[0], '| localnet-lite', m.version('localnet-lite'), '| bittensor', m.version('bittensor'), '| bittensor-core', m.version('bittensor-core'))" | tee -a "$GITHUB_STEP_SUMMARY"
+          python -c "import sys; assert sys.version.startswith('$PYV.'), sys.version"
           test "$(python -c "import importlib.metadata as m; print(m.version('localnet-lite'))")" = "$VERSION"
       - name: It works without the repository
         run: |

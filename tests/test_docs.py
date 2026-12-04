@@ -180,7 +180,9 @@ def test_index_install_runs_the_publishing_commands() -> None:
     tells a person to: the same venv, the same two pip commands, on all three OSes."""
     text = (ROOT / "docs" / "PUBLISHING.md").read_text(encoding="utf-8")
     workflow = (ROOT / ".github" / "workflows" / "index-install.yml").read_text(encoding="utf-8")
-    assert "uv venv --seed --python 3.13" in text and "uv venv -q --seed --python 3.13" in workflow
+    assert (
+        "uv venv --seed --python 3.13" in text and 'uv venv -q --seed --python "$PYV"' in workflow
+    )
     # py -3.13 finds only a python.org install, not uv's (the Windows laptop has only uv's)
     assert "py -3.13" not in "\n".join(re.findall(r"```\w*\n(.*?)```", text, re.S))
     for cmd in (
@@ -193,3 +195,35 @@ def test_index_install_runs_the_publishing_commands() -> None:
     assert "actions/checkout" not in workflow
     for os_ in ("ubuntu-latest", "windows-latest", "macos-latest"):
         assert os_ in workflow
+
+
+def _matrix_pythons(workflow: str, job: str) -> set[tuple[str, str]]:
+    """The (os, python) pairs a job's matrix runs: the product, plus its include entries."""
+    import itertools
+
+    import yaml
+
+    m = yaml.safe_load((ROOT / ".github" / "workflows" / workflow).read_text(encoding="utf-8"))
+    matrix = m["jobs"][job]["strategy"]["matrix"]
+    pairs = set(itertools.product(matrix["os"], matrix["python"]))
+    pairs |= {(i["os"], i["python"]) for i in matrix.get("include", [])}
+    return pairs
+
+
+@pytest.mark.parametrize(
+    ("workflow", "job"),
+    [
+        ("ci.yml", "test"),
+        ("ci.yml", "sdk-extra"),
+        ("fresh-user.yml", "install"),
+        ("index-install.yml", "install"),
+    ],
+)
+def test_ci_covers_every_python_the_package_allows(workflow, job) -> None:
+    """D23: 3.11 to 3.13 on Linux and macOS, 3.13 only on Windows, each one run in CI."""
+    pairs = _matrix_pythons(workflow, job)
+    for os_ in ("ubuntu-latest", "macos-latest"):
+        for py in ("3.11", "3.12", "3.13"):
+            assert (os_, py) in pairs, (workflow, job, os_, py)
+    windows = {py for os_, py in pairs if os_ == "windows-latest"}
+    assert windows <= {"3.13"}, windows

@@ -13,20 +13,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Python: 3.13 everywhere, plus 3.11 and 3.12 on Linux and macOS (D23: Windows is 3.13 only).
   test:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.13"]
+        include:
+          - { os: ubuntu-latest, python: "3.11" }
+          - { os: ubuntu-latest, python: "3.12" }
+          - { os: macos-latest, python: "3.11" }
+          - { os: macos-latest, python: "3.12" }
+    name: test (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    env:
+      UV_PYTHON: ${{ matrix.python }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
-      # Python version comes from .python-version (3.13). The bittensor SDK is an
+      # UV_PYTHON overrides .python-version (3.13). The bittensor SDK is an
       # optional extra and is deliberately not installed here (see docs/DECISIONS.md).
       - run: uv sync --locked
+      - run: uv run python -c "import sys; print(sys.version); assert sys.version.startswith('${{ matrix.python }}.')"
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
@@ -42,23 +53,28 @@ jobs:
       - name: Spike 3 (cross-process state) RAM numbers for this OS
         shell: bash
         run: |
-          { echo "## Spike 3 on ${{ matrix.os }}"; uv run python spikes/state_server/run_spike.py --count 1000; } | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo "## Spike 3 on ${{ matrix.os }}, Python ${{ matrix.python }}"; uv run python spikes/state_server/run_spike.py --count 1000; } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The pinned SDK must install from wheels alone (no Rust build) wherever upstream
   # publishes them. Windows is excluded: bittensor-core ships no Windows wheel.
+  # Every Python the package allows on these OSes (D23).
   sdk-extra:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        python: ["3.11", "3.12", "3.13"]
+    name: sdk-extra (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    env:
+      UV_PYTHON: ${{ matrix.python }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
       - run: uv sync --locked --extra sdk --no-build-package bittensor-core
-      - run: uv run python -c "import bittensor, importlib.metadata as m; print('bittensor', m.version('bittensor'))"
+      - run: uv run python -c "import bittensor, sys, importlib.metadata as m; print('bittensor', m.version('bittensor'), 'on', sys.version); assert sys.version.startswith('${{ matrix.python }}.')"
       # The full suite with the SDK installed: tests that skip without it (dev keys, Lite
       # client, end to end, trace parity) run here. Windows: the sdk-windows job.
       - run: uv run pytest -rs
@@ -75,7 +91,7 @@ jobs:
       - name: RAM of lnl-state + miner + validator (captured 0.25 s blocks)
         run: |
           uv run python -m examples.reference_subnet.run_lite --rounds 2 --block-time 0.25 --json ram.json
-          { echo "## Lite RAM on ${{ matrix.os }}"; echo '```json'; cat ram.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Lite RAM on ${{ matrix.os }}, Python ${{ matrix.python }}"; echo '```json'; cat ram.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   # The SDK on Windows, installed as QUICKSTART's clone steps do: our published, attested
   # bittensor-core wheel (verified), binaries only. Then the whole suite, Lite end to end

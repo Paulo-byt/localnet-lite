@@ -9,7 +9,10 @@ scripts/demo.ps1 step 6 prints this. The artifact holds two kinds of report:
 - the readiness checks, which aren't scenarios: `parity-compat.txt` (the SDK calls real
   subnets' validators use, compared on both chains; last line `PARITY` or `N DIFFERENCES`)
   and `parity-crv3-lite.txt` / `parity-crv3-real.txt` (the commit-reveal probe; last line
-  `REVEALED after N s: ...` or `NOT REVEALED ...`).
+  `REVEALED: committed at block N, revealed at block M ...; due at block D ...` or
+  `NOT REVEALED ...`). Reveals are reported in blocks against the block the reveal period
+  made them due at, never in seconds (on Real the SDK returns after inclusion, so a reveal
+  can be in before the probe's first look, which read as "0 s").
 
 Every line printed has a result: a report without one says so, rather than showing a blank.
 """
@@ -46,13 +49,51 @@ def compat_result(text: str) -> str:
     return NO_RESULT
 
 
+REVEAL = re.compile(
+    r"REVEALED: committed at block (?P<commit>\d+), revealed at block (?P<reveal>\d+) .*?"
+    r"due at block (?P<due>\d+), .*?\(reveal period (?P<period>\d+) epoch\(s\) x "
+    r"tempo (?P<tempo>\d+)\)"
+)
+
+
+def crv3_reveal(text: str) -> dict[str, int] | None:
+    """The probe's verdict (tools/crv3_probe.py `verdict`), as numbers."""
+    m = REVEAL.match(_last_line(text))
+    return {k: int(v) for k, v in m.groupdict().items()} if m else None
+
+
 def crv3_result(text: str) -> str:
     last = _last_line(text)
-    if m := re.match(r"REVEALED after (\d+) s", last):
-        return f"weights committed, then revealed after {m.group(1)} s"
+    if r := crv3_reveal(text):
+        waited = r["reveal"] - r["commit"]
+        epochs = "epoch" if r["period"] == 1 else "epochs"
+        head = f"committed at block {r['commit']}, revealed at block {r['reveal']}"
+        head += f" ({waited} blocks later)"
+        rule = f"reveal period {r['period']} {epochs} of {r['tempo']} blocks"
+        if r["reveal"] == r["due"]:
+            return f"{head}: due then, at the end of the commit's epoch ({rule})"
+        late = r["reveal"] - r["due"]
+        return f"{head}: {late} blocks after its due block {r['due']} ({rule}); drand pulse late"
+    if last.startswith("REVEALED after"):  # an older report, in seconds
+        return "revealed (this older report has no block numbers)"
     if last.startswith("NOT REVEALED"):
-        return "FAILED: " + last.lower()
+        return "FAILED: " + last.replace("NOT REVEALED", "not revealed", 1)
     return NO_RESULT
+
+
+def crv3_comparison(lite: str, real: str) -> str | None:
+    """Why the two probes waited a different number of blocks, in one line."""
+    a, b = crv3_reveal(lite), crv3_reveal(real)
+    if not (a and b):
+        return None
+    on_time = [r["reveal"] == r["due"] for r in (a, b)]
+    if all(on_time):
+        return (
+            "same rule, both on time: revealed in the block that ends the commit's epoch; "
+            "the wait differs only by where in its epoch each commit landed"
+        )
+    late = " and ".join(n for n, ok in zip(("Lite", "Real"), on_time, strict=True) if not ok)
+    return f"same rule; {late} revealed after the due block, waiting for its drand pulse"
 
 
 def scenario_result(name: str, text: str, scenarios: Path) -> str:
@@ -83,6 +124,9 @@ def summary(folder: Path, scenarios: Path = ROOT / "scenarios") -> list[str]:
         if name in reports:
             fn = compat_result if name == "compat" else crv3_result
             lines.append(f"{label:<{WIDTH}} {fn(reports[name])}")
+    pair = reports.get("crv3-lite"), reports.get("crv3-real")
+    if all(pair) and (why := crv3_comparison(*pair)):
+        lines.append(f"{'commit-reveal, Lite vs Real':<{WIDTH}} {why}")
     return lines
 
 

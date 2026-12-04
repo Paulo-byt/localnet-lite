@@ -436,7 +436,27 @@ Don't edit it.
   the same CI artifact, and step 6 only looked for a scenario's `Result:` line.
 - `scripts/parity_summary.py` now builds step 6. It lists the scenarios first, then those
   checks with their own verdicts in plain words: "SDK calls used by real subnets: PARITY
-  (13 of 13 checks match)", "commit-reveal probe, Lite/Real: weights committed, then revealed
-  after N s". A report without a verdict says so; no line is blank. Tests cover the current
-  artifact, failures and truncated reports.
+  (13 of 13 checks match)", and the commit-reveal probes' reveals (in seconds at first; in
+  blocks since the next fix). A report without a verdict says so; no line is blank. Tests
+  cover the current artifact, failures and truncated reports.
 - The landing page and README don't read this artifact, so they had no blank entries.
+## Small fix: commit-reveal reveals reported in blocks; Lite prefetches drand pulses (4 Dec)
+
+- Step 6 said "revealed after 1 s" (Lite) and "0 s" (Real). Those were the probe's own wall
+  clock from the SDK call's return to its first look. On Real the SDK returns only after the
+  commit is included, so the reveal was already in: "0 s" never meant no waiting.
+- The probe now reports blocks: the commit block (its extrinsic id), the reveal block (the
+  owner's `LastUpdate`, which the reveal's set-weights writes), and the block the reveal
+  period made it due at. That is the block ending the commit's epoch, for a period of 1
+  epoch of 10 blocks (`due_block`; a commit in a boundary block belongs to the next epoch,
+  tested on Lite). Step 6 prints, for example, "committed at block 116, revealed at block 120
+  (4 blocks later): due then, at the end of the commit's epoch (reveal period 1 epoch of 10
+  blocks)", and a Lite vs Real line.
+- **The Lite/Real difference.** Same rule on both. The blocks waited differ only by where in
+  its epoch each commit landed (every Lite transaction gets its own block, B5).
+- **A real gap found and fixed.** Measuring in blocks showed Lite revealing 3 blocks *after*
+  its due block on the laptop (commit 114, due 117, revealed 120). A drand fetch takes about
+  1.0–1.2 s from there. The chain's drand pallet stores every pulse as it's published, but
+  Lite fetched a round only once a commit needed it. Lite now also prefetches the latest
+  round while any subnet has commit-reveal on (still no network use while it's off, B6). Two
+  laptop runs after the fix: 116 → 120 and 113 → 117, both in the due block.

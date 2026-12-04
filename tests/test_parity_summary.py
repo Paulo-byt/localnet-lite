@@ -15,7 +15,18 @@ _spec.loader.exec_module(ps)
 SCENARIO = "Scenario basic\nResult: 41 matching, 0 differing, 1 expected differences -> PARITY\n"
 STAKING = "Result: 53 matching, 4 differing, 3 expected differences -> DIFFERENCES FOUND\n"
 COMPAT = "ok   subnet 0: Tempo: real 100 | lite 100\nok   subnet 1: Tempo: real 100 | lite 100\n"
-CRV3 = '{"set_weights": true}\n{"t": 1.0, "commits": 0}\nREVEALED after 1 s: [[1, 65535]]\n'
+
+
+def crv3(commit: int, reveal: int, due: int) -> str:
+    """A probe report, its last line made by the probe's own `verdict`."""
+    from .test_crv3 import _probe
+
+    line = _probe().verdict(commit, reveal, due, 1, 10, [[1, 65535]])
+    return '{"set_weights": true}\n{"t": 0.0, "commits": 1}\n' + line + "\n"
+
+
+CRV3 = crv3(114, 117, 117)  # Lite: committed 3 blocks before its epoch ended
+CRV3_REAL = crv3(1262, 1270, 1270)  # Real: 8 blocks before
 
 
 def artifact(tmp_path: Path, **reports: str) -> Path:
@@ -42,7 +53,7 @@ def test_the_ci_artifact_as_it_is_now(tmp_path) -> None:
         staking=STAKING,
         compat=COMPAT + "PARITY\n",
         crv3_lite=CRV3,
-        crv3_real=CRV3.replace("1 s", "0 s"),
+        crv3_real=CRV3_REAL,
     )
     lines = ps.summary(art, scenarios(tmp_path))
     names = [ln.split("  ")[0].strip() for ln in lines]
@@ -52,12 +63,18 @@ def test_the_ci_artifact_as_it_is_now(tmp_path) -> None:
         "SDK calls used by real subnets",
         "commit-reveal probe, Lite",
         "commit-reveal probe, Real",
+        "commit-reveal, Lite vs Real",
     ]
     assert lines[0].endswith("-> PARITY")
     assert lines[1].endswith("DIFFERENCES FOUND  (documented gap: LIMITATIONS.md B12)")
     assert lines[2].endswith("PARITY (2 of 2 checks match)")
-    assert lines[3].endswith("weights committed, then revealed after 1 s")
-    assert lines[4].endswith("weights committed, then revealed after 0 s")
+    assert lines[3].endswith(
+        "committed at block 114, revealed at block 117 (3 blocks later): due then, at the end"
+        " of the commit's epoch (reveal period 1 epoch of 10 blocks)"
+    )
+    assert "committed at block 1262, revealed at block 1270 (8 blocks later): due then" in lines[4]
+    assert "both on time" in lines[5] and "where in its epoch each commit landed" in lines[5]
+    assert not any(" s" in ln.split("  ")[-1].replace("blocks", "") for ln in lines[3:])
     # the bug: no line may be a bare name
     assert all(ln[ps.WIDTH :].strip() for ln in lines)
 
@@ -67,7 +84,13 @@ def test_the_ci_artifact_as_it_is_now(tmp_path) -> None:
     [
         ("compat", COMPAT + "1 DIFFERENCES\n", "DIFFERENCES (1 of 3 checks differ)"),
         ("compat", COMPAT, ps.NO_RESULT),  # cut off before its verdict
-        ("crv3_real", '{"set_weights": true}\nNOT REVEALED within 300 s\n', "FAILED: not revealed"),
+        (
+            "crv3_real",
+            "NOT REVEALED within 300 s: committed at block 5, due at block 10\n",
+            "FAILED: not revealed within 300 s: committed at block 5, due at block 10",
+        ),
+        ("crv3_lite", crv3(114, 120, 117), "3 blocks after its due block 117 (reveal period"),
+        ("crv3_lite", "REVEALED after 0 s: [(1, 65535)]\n", "this older report has no block"),
         ("crv3_lite", "", ps.NO_RESULT),
         ("basic", "Scenario basic\nTraceback (most recent call last):\n", ps.NO_RESULT),
     ],
@@ -86,6 +109,14 @@ def test_differences_without_a_documented_gap_are_not_excused(tmp_path) -> None:
     artifact(art, basic=STAKING)
     (line,) = ps.summary(art, scenarios(tmp_path))
     assert line.endswith("DIFFERENCES FOUND")
+
+
+def test_a_late_reveal_is_named_in_the_comparison(tmp_path) -> None:
+    art = tmp_path / "art"
+    art.mkdir()
+    artifact(art, crv3_lite=crv3(114, 120, 117), crv3_real=CRV3_REAL)
+    *_, why = ps.summary(art, scenarios(tmp_path))
+    assert why.endswith("same rule; Lite revealed after the due block, waiting for its drand pulse")
 
 
 def test_cli(tmp_path, capsys) -> None:

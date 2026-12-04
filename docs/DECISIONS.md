@@ -675,8 +675,10 @@ pallet had fetched.
   on the chain. Commits are keyed by `SubnetEpochIndex`, with the runtime's lookahead.
 
 **Drand.** lnl-state's worker does what the drand pallet's offchain worker does: it fetches
-the quicknet pulses that pending commits wait for. It only runs while commits are pending,
-and fetches on a thread. Decryption uses bittensor-core (the SDK's own native part), which
+the quicknet pulses that pending commits wait for and, while any subnet has commit-reveal on,
+the latest round as it is published, as the pallet stores every pulse (amended 4 Dec: fetching
+only on demand revealed up to 3 blocks late over a 1 s link). It uses no network while
+commit-reveal is off everywhere, and fetches on a thread. Decryption uses bittensor-core (the SDK's own native part), which
 wraps the stored ciphertext as its `UserData`; it is loaded on the first reveal.
 
 **Choices.**
@@ -685,7 +687,8 @@ wraps the stored ciphertext as its `UserData`; it is loaded on the first reveal.
 - Reveals need the internet, on Lite as on the chain.
 
 **Proof.** `scenarios/commit_reveal.yaml` reaches PARITY against the official localnet;
-`tools/crv3_probe.py` reveals end to end on both chains.
+`tools/crv3_probe.py` reveals end to end on both chains, in the block that ends the commit's
+epoch (it reports commit, reveal and due blocks).
 
 ---
 

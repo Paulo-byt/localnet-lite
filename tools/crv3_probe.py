@@ -9,6 +9,11 @@ on, timelock-encrypts them to a drand round and commits), then watches, block by
 the commit in TimelockedWeightCommits, Drand.LastStoredRound, and the owner's Weights row,
 until the weights are revealed or a timeout. Prints one JSON line per observation and a
 verdict; exits 0 if the weights were revealed and match.
+
+The verdict is in blocks, not seconds: the commit's block (from its extrinsic id), the reveal
+block (the owner's LastUpdate, which the reveal's set-weights writes), and the block the
+reveal period made it due at (`due_block`). Seconds mislead: on Real the SDK returns only
+after the commit is included, so the reveal can already be in by the probe's first look.
 """
 
 from __future__ import annotations
@@ -19,7 +24,31 @@ import os
 import sys
 import time
 
-import bittensor as bt
+
+def due_block(commit: int, last_epoch: int, period: int, tempo: int) -> int:
+    """The block a commit is revealed at, if its drand pulse is in. Epochs end every `tempo`
+    blocks from any LastEpochBlock (read whenever: before or after the commit). A commit
+    belongs to the epoch that ends at the first boundary after its block (in a boundary block
+    the epoch has already run: the runtime's lookahead), and is revealed `period` epochs
+    later, in the block that ends that epoch."""
+    first = last_epoch + ((commit - last_epoch) // tempo + 1) * tempo
+    return first + (period - 1) * tempo
+
+
+def verdict(commit: int, reveal: int, due: int, period: int, tempo: int, row) -> str:
+    """The last line: parsed by scripts/parity_summary.py (demo step 6)."""
+    when = (
+        "on time"
+        if reveal == due
+        else f"{reveal - due} blocks after it (waiting for the drand pulse)"
+        if reveal > due
+        else f"{due - reveal} blocks BEFORE it"
+    )
+    return (
+        f"REVEALED: committed at block {commit}, revealed at block {reveal} "
+        f"({reveal - commit} blocks later); due at block {due}, the end of the commit's epoch "
+        f"(reveal period {period} epoch(s) x tempo {tempo}), {when}; weights {row}"
+    )
 
 
 async def main(target: str) -> int:
@@ -35,6 +64,8 @@ async def main(target: str) -> int:
 
 
 async def probe(c, owner, miner) -> int:
+    import bittensor as bt
+
     from localnet_lite.registration import burned_register
 
     r = await c.execute(bt.RegisterSubnet(), owner)
@@ -61,6 +92,11 @@ async def probe(c, owner, miner) -> int:
     print(json.dumps({"set_weights": r.success, "message": r.message, "reveal_round": rr}))
     if not r.success:
         return 1
+    commit_block = int(str(r.extrinsic_id).split("-", 1)[0])
+    period, tempo = int(info["reveal_period_epochs"]), int(info["tempo"])
+    last_epoch = int(await q(S.LastEpochBlock, [netuid]))
+    due = due_block(commit_block, last_epoch, period, tempo)
+    print(json.dumps({"commit_block": commit_block, "last_epoch_block": last_epoch, "due": due}))
     t0, deadline = time.monotonic(), time.monotonic() + 300
     while time.monotonic() < deadline:
         head = await c.block()
@@ -71,10 +107,11 @@ async def probe(c, owner, miner) -> int:
                           "commits": len(commits or []), "drand_last_round": last_round,
                           "weights_row": row}, default=str), flush=True)  # fmt: skip
         if row:
-            print(f"REVEALED after {time.monotonic() - t0:.0f} s: {row}")
+            reveal_block = int((await q(S.LastUpdate, [netuid]))[0])
+            print(verdict(commit_block, reveal_block, due, period, tempo, row))
             return 0
         await c.wait_for_block(head + 4, timeout=120)
-    print("NOT REVEALED within 300 s")
+    print(f"NOT REVEALED within 300 s: committed at block {commit_block}, due at block {due}")
     return 1
 
 

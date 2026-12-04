@@ -57,6 +57,10 @@ jobs:
               fi
             fi
             cat "parity-$s.txt"
+            if [ "$s" = staking ]; then  # Phase 8 A: the pool, block by block, while it's kept
+              uv run python tools/pool_history.py ws://127.0.0.1:9944 parity-staking.json \
+                > pool-history-staking.jsonl 2>&1 || true
+            fi
           done
           exit $status
       # The calls added for real subnets (readiness A3): block_info and the epoch API.
@@ -84,7 +88,9 @@ jobs:
         if: always()
         with:
           name: pool-probe
-          path: pool-probe.jsonl
+          path: |
+            pool-probe.jsonl
+            pool-history-*.jsonl
           if-no-files-found: warn
       - name: Summary
         if: always()
@@ -129,6 +135,10 @@ jobs:
           sleep 2
           uv run lnl parity scenarios/basic.yaml --real-endpoint ws://127.0.0.1:19944 \
             --json parity-remote-link.json | tee parity-remote-link.txt
+      - name: The pool block by block (Phase 8 A diagnostic)
+        if: success() || failure()
+        continue-on-error: true
+        run: uv run python tools/pool_history.py ws://127.0.0.1:9944 parity-remote-link.json > pool-history-basic.jsonl 2>&1 || true
       - name: Link recovery drill (the forwarder killed, then stalled, mid-session)
         run: |
           set -o pipefail
@@ -165,6 +175,7 @@ jobs:
           name: parity-remote-link
           path: |
             parity-remote-link.*
+            pool-history-basic.jsonl
             link-drill.txt
             own-code.txt
           if-no-files-found: warn

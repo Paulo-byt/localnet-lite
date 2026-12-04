@@ -242,6 +242,16 @@ class Runner:
         off = self.align[i - 1]
         return None if off is None else self.result.base_block + off
 
+    async def _clear_of_the_epoch_stagger(self) -> None:
+        """Before a replayed registration: a new subnet's first epoch is staggered back by
+        netuid mod tempo (init_new_network), saturating at block 0. On a fresh Lite chain the
+        registration would land in block 1 and saturate, shifting every epoch against Real's;
+        so register only once the chain is past one tempo."""
+        tempo = int(await self.client.query(S.Tempo, [4095]) or 0)  # unused netuid: the default
+        head = await self.client.block()
+        if head < tempo:
+            await self.client.wait_for_block(tempo, timeout=tempo * 30 + 60)
+
     async def _wait_until_landing_at(self, target: int | None) -> None:
         """Wait so that the next extrinsic lands in `target`: on Lite each one gets its own
         new block, so submit right after block target - 1 is produced."""
@@ -258,6 +268,8 @@ class Runner:
         w = self.wallets.get(role) if role else None
         t0 = time.monotonic()
         land_at = None if isinstance(step, WaitBlocks | WaitEpochs) else self._target(i)
+        if i == 1 and self.align is not None:
+            await self._clear_of_the_epoch_stagger()
         await self._wait_until_landing_at(land_at)
         if isinstance(step, RegisterSubnet):
             try:

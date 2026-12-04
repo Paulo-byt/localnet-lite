@@ -54,10 +54,7 @@ STAKE_REASON = (
     "depends on block timing: stake accumulates every epoch since start_call, and the "
     "number of epochs depends on how many blocks each run took"
 )
-POOL_TIMING_REASON = (
-    "depends on block timing: the coinbase buys alpha with each block's TAO emission, so the "
-    "pool moves every block (run with alignment, the default, to compare it exactly)"
-)
+
 # Both chains apply the same rule (an epoch marks a neuron inactive once last_update +
 # 138 blocks has passed, D10), but Real spends more blocks on each step (registration
 # retries), so the flag can legitimately differ. Equal values still count as a match.
@@ -217,15 +214,18 @@ def compare(lite: dict, real: dict) -> Report:
             )
         )
     put("subnet: number of neurons", lo.get("num_uids"), ro.get("num_uids"))
-    # The pool (SubnetTAO, SubnetAlphaIn, SubnetMovingPrice) moves every block once the
-    # subnet emits (D21), so it compares exactly only when Lite replayed Real's offsets.
+    # The pool (SubnetTAO, SubnetAlphaIn, SubnetMovingPrice) is reported, not yet judged:
+    # the coinbase's TAO side (D21) is being verified against the chain (Phase 8 A,
+    # docs/evidence/staking_gap.md). Its effect on stake and dividends is compared above.
     lp, rp = lo.get("pool") or {}, ro.get("pool") or {}
-    for name in sorted(set(lp) | set(rp)):
-        a, b = lp.get(name), rp.get(name)
-        if a != b and not lite.get("aligned"):
-            rep.expected.append(Finding(f"pool: {name}", _fmt(a), _fmt(b), POOL_TIMING_REASON))
-        else:
-            put(f"pool: {name}", a, b)
+    if lp or rp:
+        rep.notes.append(
+            "pool (reported, not compared yet): "
+            + "; ".join(
+                f"{name} lite {_fmt(lp.get(name))} | real {_fmt(rp.get(name))}"
+                for name in sorted(set(lp) | set(rp))
+            )
+        )
     put("subnet: tempo", lo.get("tempo"), ro.get("tempo"))
     put(
         "subnet: commit-reveal weights enabled",

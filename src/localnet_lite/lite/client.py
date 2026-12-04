@@ -403,14 +403,15 @@ class LiteSubstrate:
         self._unsupported("decode_commitment_registration")
 
     async def estimate_weight(self, call, keypair=None) -> dict:
-        """The dispatch weight {ref_time, proof_size} the official localnet reported for this
-        call (the capture). Lite has no benchmarks, so other calls are refused by name."""
+        """The dispatch weight {ref_time, proof_size} the official localnet declares for this
+        call (defaults/weights.json). Lite has no benchmarks, so other calls are refused."""
         c = decode_call((await self.compose(call)).data)
         weight = await self._call("weight", module=c["module"], function=c["function"])
         if weight is None:
             self._unsupported(
-                f"estimate_weight for {c['module']}.{c['function']} (Lite knows only the "
-                "weights the official localnet reported for the calls it captured)"
+                f"estimate_weight for {c['module']}.{c['function']} (Lite knows the weights "
+                "the official localnet declares for the calls its users submit: "
+                "defaults/weights.json)"
             )
         return weight
 

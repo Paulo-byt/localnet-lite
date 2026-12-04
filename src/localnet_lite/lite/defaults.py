@@ -137,6 +137,16 @@ def _weight_table(cap: dict) -> dict[str, dict]:
     return weights
 
 
+def _declared_weights() -> dict[str, dict]:
+    """The dispatch weights the official localnet declares for every call Lite's users
+    submit (defaults/weights.json, tools/capture_weights.py; Phase 8B). They win over the
+    weights the trace happened to record."""
+    path = resources.files("localnet_lite") / "defaults" / "weights.json"
+    if not path.is_file():
+        return {}
+    return dict(json.loads(path.read_text(encoding="utf-8"))["weights"])
+
+
 def _emission_per_block(cap: dict, tempo: int) -> int:
     """Approximate: alpha emitted per block, from the Q2 subnet after start_call."""
     q2 = (cap.get("questions") or {}).get("q2_start_call") or {}
@@ -203,7 +213,7 @@ def load_defaults() -> Defaults:
         globals=globals_,
         constants=consts,
         fees=_fee_table(cap),
-        weights=_weight_table(cap),
+        weights=_weight_table(cap) | _declared_weights(),
         alpha_emission_per_block_rao=_emission_per_block(cap, tempo),
         token_symbols=symbols,
         metagraph_keys=mg_keys,

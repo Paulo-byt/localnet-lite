@@ -1,0 +1,82 @@
+{
+  "about": "Dispatch weights the official localnet declares (tools/capture_weights.py), at the image digest in localnet_capture.json.",
+  "shapes": {
+    "SubtensorModule.set_mechanism_weights": "3 uids (a validator weighting two miners and itself)",
+    "SubtensorModule.set_weights": "3 uids",
+    "SubtensorModule.commit_timelocked_mechanism_weights": "a 512-byte commit",
+    "SubtensorModule.commit_timelocked_weights": "a 512-byte commit",
+    "Commitments.set_commitment": "one 64-byte Raw field",
+    "Commitments.set_commitment_to": "one 64-byte Raw field",
+    "MevShield.submit_encrypted": "a 1200-byte ciphertext (a shielded registration)"
+  },
+  "weights": {
+    "SubtensorModule.register_network": {
+      "ref_time": 6918682000,
+      "proof_size": 18677
+    },
+    "SubtensorModule.burned_register": {
+      "ref_time": 55914016000,
+      "proof_size": 930462
+    },
+    "SubtensorModule.start_call": {
+      "ref_time": 581000000,
+      "proof_size": 8781
+    },
+    "SubtensorModule.serve_axon": {
+      "ref_time": 440000000,
+      "proof_size": 12603
+    },
+    "SubtensorModule.set_mechanism_weights": {
+      "ref_time": 1410893084,
+      "proof_size": 33325
+    },
+    "SubtensorModule.set_weights": {
+      "ref_time": 114946639000,
+      "proof_size": 10343802
+    },
+    "SubtensorModule.commit_timelocked_mechanism_weights": {
+      "ref_time": 1544059000,
+      "proof_size": 56809
+    },
+    "SubtensorModule.commit_timelocked_weights": {
+      "ref_time": 1302772000,
+      "proof_size": 21098
+    },
+    "SubtensorModule.add_stake": {
+      "ref_time": 3217437000,
+      "proof_size": 12925
+    },
+    "SubtensorModule.add_stake_limit": {
+      "ref_time": 3368668000,
+      "proof_size": 12925
+    },
+    "SubtensorModule.remove_stake": {
+      "ref_time": 92867688000,
+      "proof_size": 15206
+    },
+    "SubtensorModule.remove_stake_limit": {
+      "ref_time": 92973936000,
+      "proof_size": 15240
+    },
+    "AdminUtils.sudo_set_commit_reveal_weights_enabled": {
+      "ref_time": 393914000,
+      "proof_size": 8581
+    },
+    "Balances.transfer_keep_alive": {
+      "ref_time": 299051000,
+      "proof_size": 7791
+    },
+    "Commitments.set_commitment": {
+      "ref_time": 736900000,
+      "proof_size": 8167
+    },
+    "Commitments.set_commitment_to": {
+      "ref_time": 57365916000,
+      "proof_size": 934431
+    },
+    "MevShield.submit_encrypted": {
+      "ref_time": 342223000,
+      "proof_size": 4198
+    }
+  }
+}

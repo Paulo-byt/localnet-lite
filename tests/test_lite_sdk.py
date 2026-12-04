@@ -356,9 +356,15 @@ def test_storage_exists_map_has_entries_and_estimate_weight(chain) -> None:
             assert await sub.map_has_entries("SubtensorModule", "Uids", [netuid])
             w = await c.estimate_weight(bt.calls.SubtensorModule.start_call(netuid), address=hot)
             assert w["ref_time"] > 0 and w["proof_size"] > 0  # as the localnet reported it
-            with pytest.raises(NotImplementedError, match="captured"):
-                await c.estimate_weight(bt.calls.SubtensorModule.serve_axon(
-                    netuid, 0, 0, 0, 4, 0, 0, 0), address=hot)  # fmt: skip
+            for call in (  # every call Lite's users submit has the localnet's declared weight
+                bt.calls.SubtensorModule.serve_axon(netuid, 0, 0, 0, 4, 0, 0, 0),
+                bt.calls.SubtensorModule.set_mechanism_weights(netuid, 0, [0], [65535], 0),
+                bt.calls.Commitments.set_commitment(netuid, {"fields": []}),
+            ):
+                w = await c.estimate_weight(call, address=hot)
+                assert w["ref_time"] > 0 and w["proof_size"] > 0
+            with pytest.raises(NotImplementedError, match=r"weights\.json"):
+                await c.estimate_weight(bt.calls.Balances.transfer_all(hot, False), address=hot)
         await sub.close()
 
     go(body())

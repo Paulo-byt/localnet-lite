@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import crv3, fixed, prices, yuma
+from . import crv3, fixed, pool, prices, yuma
 from .defaults import GENESIS_POOLS, GENESIS_SUBNET_PARAMS, Defaults
 from .mlkem import encapsulation_key
 
@@ -92,7 +92,8 @@ MIN_STAKE_RAO = 2_000_000  # DefaultMinStake (capture: InitialMinStake)
 
 
 def swap_fee(amount: int) -> int:
-    return amount * SWAP_FEE_RATE // 65_535
+    """impls.rs calculate_fee_amount (U64F64 rate, truncated): lite/pool.py."""
+    return pool.fee_amount(amount, SWAP_FEE_RATE)
 
 
 def pool_price_rao(sn) -> int:
@@ -122,12 +123,12 @@ def pool_alpha_for_lock(lock: int, median_bits: int) -> int:
 
 
 def alpha_for_tao(sn, tao: int) -> int:
-    """alpha_reserve x (1 - tao_reserve / (tao_reserve + tao))."""
-    return sn.alpha_in * tao // (sn.tao_in + tao) if tao > 0 else 0
+    """alpha_reserve x (1 - tao_reserve / (tao_reserve + tao)), the balancer's own rounding."""
+    return pool.buy_alpha(sn.alpha_in, sn.tao_in, tao)
 
 
 def tao_for_alpha(sn, alpha: int) -> int:
-    return sn.tao_in * alpha // (sn.alpha_in + alpha) if alpha > 0 else 0
+    return pool.sell_alpha(sn.alpha_in, sn.tao_in, alpha)
 
 
 def max_tao_in(sn, limit_price_rao: int) -> int:
@@ -251,6 +252,9 @@ class Subnet:
     alpha_in: int = 0  # pool alpha reserve
     stakes: dict[tuple[str, str], int] = field(default_factory=dict)  # (hotkey, coldkey) -> alpha
     epoch_index: int = 0  # SubnetEpochIndex: +1 each time the epoch fires
+    moving_price: int = 0  # SubnetMovingPrice (I96F32 bits): the emission-share EMA
+    protocol_alpha: int = 0  # SubnetProtocolAlpha: alpha the coinbase bought with excess TAO
+    excess_tao: int = 0  # SubnetExcessTao: this block's excess TAO that bought alpha
     # TimelockedWeightCommits (mechanism 0): epoch -> [(hotkey, block, commit, reveal round)]
     commits: dict[int, list[tuple[str, int, bytes, int]]] = field(default_factory=dict)
 
@@ -289,6 +293,7 @@ class Chain:
         self.globals.setdefault("NetworkLastLockCost", self.globals["NetworkMinLockCost"])
         self.globals.setdefault("NetworkLockReductionInterval", prices.LOCK_REDUCTION_INTERVAL)
         self.last_lock_block = 0  # RateLimitKey::NetworkLastRegistered
+        self.gate_bar = 0  # EmissionGateBar (U64F64 bits); 0 until first computed
         self.mev_key = encapsulation_key()
         self.genesis = _hash("lnl-genesis", defaults.spec_version)
         self.free[DEV_COLDKEYS["alice"]] = defaults.alice_free_rao
@@ -316,8 +321,54 @@ class Chain:
                 int(p["Burn"]), int(p.get("MinBurn") or 0), int(p.get("MaxBurn") or prices.U64_MAX),
                 int(p.get("BurnHalfLife") or 0), self.head,
             )  # fmt: skip
-        for sn in self.subnets.values():
+        for sn in self.subnets.values():  # block_step 3: reveal matured weights
+            if sn.netuid != 0:
+                self._reveal_commits(sn)
+        self._tao_side()  # block_step 4: run_coinbase, TAO side (emit_to_subnets)
+        for sn in self.subnets.values():  # then the alpha side and the epochs
             self._block_step(sn)
+        for sn in self.subnets.values():  # block_step 5: moving prices AFTER their use
+            if sn.netuid != 0 and sn.first_emission is not None:
+                sn.moving_price = pool.next_moving_price(
+                    sn.moving_price,
+                    pool.price_bits(sn.alpha_in, sn.tao_in),
+                    self.head - (sn.first_emission - 1),
+                    int(sn.params.get("EMAPriceHalvingBlocks") or pool.EMA_HALVING_BLOCKS),
+                )
+
+    def _tao_side(self) -> None:
+        """run_coinbase.rs emit_to_subnets, TAO side (D21). Each block's TAO emission is
+        shared by moving price (subnet_emissions.rs get_shares). Of a subnet's share,
+        get_subnet_terms injects alpha up to root_proportion x its alpha emission; Lite has
+        no root stake, so that cap is 0 and the whole share is excess TAO. inject_and_maybe_swap
+        spends it on alpha, fee-free, at any price; the protocol keeps the alpha."""
+        emitting = [
+            sn
+            for sn in self.subnets.values()
+            if sn.netuid != 0
+            and sn.first_emission is not None
+            and sn.subtoken_enabled
+            and sn.params.get("NetworkRegistrationAllowed", True)
+        ]
+        if not emitting:
+            return
+        shares = pool.emission_shares({sn.netuid: sn.moving_price for sn in emitting})
+        if self.gate_bar == 0 or self.head % 360 == 0:  # maybe_update_emission_gate_bar
+            self.gate_bar = pool.gate_bar(shares) or self.gate_bar
+        shares = pool.gate(shares, self.gate_bar)
+        total = block_emission(0)  # 1 TAO a block: the localnet's issuance is far below 10.5M
+        for sn in emitting:
+            excess = pool.tao_emission(total, shares[sn.netuid])
+            sn.excess_tao = 0
+            if excess <= 0:
+                continue
+            bought = pool.buy_alpha(sn.alpha_in, sn.tao_in, excess)
+            if bought <= 0:  # ReservesTooLow: the swap fails and the TAO is recycled
+                continue
+            sn.tao_in += excess
+            sn.alpha_in -= bought
+            sn.protocol_alpha += bought
+            sn.excess_tao = excess
 
     def network_lock_cost(self) -> int:
         g = self.globals
@@ -632,7 +683,8 @@ class Chain:
             symbol=symbol,
             params=params,
             locked=lock,
-            last_epoch=at,
+            # subnet.rs init_new_network: LastEpochBlock = now - netuid mod tempo (a stagger)
+            last_epoch=max(0, at - netuid % max(int(params["Tempo"]), 1)),
             tao_in=lock,
             alpha_in=lock,
         )
@@ -1037,7 +1089,6 @@ class Chain:
         pay), as on the real chain: they assign permits and activity."""
         if sn.netuid == 0:
             return
-        self._reveal_commits(sn)  # block_step.rs: reveal matured weights, then the coinbase
         if sn.first_emission is not None and self.head >= sn.first_emission:
             alpha_out = block_emission(sn.alpha_out_issued)
             sn.alpha_out_issued += alpha_out
@@ -1185,6 +1236,13 @@ class Chain:
                 "FirstEmissionBlockNumber": sn.first_emission,
                 "SubtokenEnabled": sn.subtoken_enabled,
                 "TokenSymbol": sn.symbol,
+                "SubnetTAO": sn.tao_in,
+                "SubnetAlphaIn": sn.alpha_in,
+                "SubnetMovingPrice": {"bits": sn.moving_price},
+                "SubnetProtocolAlpha": sn.protocol_alpha,
+                "SubnetExcessTao": sn.excess_tao,
+                "SubnetTaoInEmission": 0,  # no injection without root stake (see _tao_side)
+                "SubnetAlphaInEmission": 0,
                 "LastUpdate": [n.last_update for n in sn.neurons],
                 "ValidatorPermit": [n.validator_permit for n in sn.neurons],
             }
@@ -1269,7 +1327,7 @@ class Chain:
             "pending_alpha_emission": sn.pending_server + sn.pending_validator,
             "pending_root_emission": 0,
             "subnet_volume": 0,
-            "moving_price": {"bits": 0},
+            "moving_price": {"bits": sn.moving_price},
             "rho": p.get("Rho"),
             "kappa": p.get("Kappa"),
             "min_allowed_weights": p.get("MinAllowedWeights"),

@@ -465,3 +465,59 @@ Don't edit it.
   `LastUpdate` only when commit-reveal is off (`weights.rs` step 18); with it on, `LastUpdate`
   is the commit's block. Lite wrote it on the reveal too, and Yuma's activity check reads it.
   Lite now follows the runtime (tested), and the probe no longer uses `LastUpdate`.
+## Phase 8 (4 Dec)
+
+### Part A: the staking dividend gap (B12): PARITY
+
+- **Result:** `staking` reaches PARITY against the official localnet (real-mode run
+  47297960615). Dividend split, emission and bonds are exact. So is the pool, to the rao:
+  SubnetTAO 1,145,199,558,624 on both. It was 0.840 against 0.861.
+- **Hypotheses**, each written down before it was tested
+  ([staking_gap.md](evidence/staking_gap.md)):
+  - H1, block timing: true. `lnl parity` now runs Real first and replays Lite at Real's
+    block offsets (D21).
+  - H2, the coinbase's TAO side: true, refined by the I96F32 moving price. Ported.
+  - H3, the swap formula: the runtime's own truncations, ported to the rao.
+  - H4, the epoch anchor: false, and a Lite bug (the netuid stagger). Fixed.
+  - H5, the registration burn goes through the pool: true. Ported.
+  - H6, a new subnet's burn starts at 1 TAO: true. Fixed.
+  - H7, stake is held as pool shares: true, not ported. Parity bounds it at 100 rao (11
+    measured).
+- **Two more Lite fixes on the way:** replayed registrations wait past one tempo, so the
+  stagger doesn't saturate; and `LastUpdate` stays at the commit block with commit-reveal on.
+- **Still not exact:** the emission gate with several emitting subnets (floating point), and
+  liquidity injection, which needs root stake Lite doesn't have.
+
+### Part B: refused calls (B8)
+
+- **Commitments:** implemented (`lite/commitments.py`).
+  - Legacy `set_commitment` and channel `set_commitment_to`, with the pallet's checks and
+    error names, field and space limits, timelocked reveals and the bonds-reset hook.
+  - The reads, the metagraph's commitments, and two runtime APIs.
+  - Tested on the chain state and through the SDK.
+  - Commitment burns are not modelled (off by default).
+- **`storage_exists` and `map_has_entries`:** answered from Lite's state.
+- **`estimate_weight`:** returns the localnet's own reported weight for the 3 calls the
+  capture recorded; any other call is refused by name.
+- **Multisig, hashed accounts and out-of-process signing:** still refused. Each refusal now
+  says why and what to do on Lite instead.
+  - Lite's extrinsics aren't SCALE, so an external signer has nothing to verify.
+  - Multisig needs benchmarked weights.
+  - Hashed accounts need finalized authority snapshots.
+
+### Part C: real subnets, wider
+
+Desearch's miner and Numinous's validator now run on Lite, unedited, in CI, with no refused
+calls ([real_subnet_compat.md](evidence/real_subnet_compat.md)).
+
+### Part D: packaging
+
+- **D1:** `bittensor-core==0.1.14` is pinned in the `sdk` extra (D22). The weekly drift job
+  reports newer versions; today PyPI has 0.1.15, with no Windows wheel.
+- **D2, D3:** see Part F. PUBLISHING.md is updated. Nothing is published.
+
+### Part E: ~/.bittensor
+
+Checked by hand: `lnl up`, then owner, miner and validator as separate processes, with
+`LNL_MODE=lite` and no `LNL_HOME`, then `lnl down`. `~/.bittensor` stayed absent.
+Fresh-user CI now fails if it exists before or after any documented command, on three OSes.

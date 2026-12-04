@@ -29,6 +29,7 @@ appears here.)
 | `Lite chain is not running. Start it with: lnl up` / `Lite chain was not running.` | `lnl status` / `lnl down` found nothing to report or stop. | Nothing to fix; `lnl up` starts it. |
 | `lnl-state exited with N; see .lnl/lnl-state.log` | The chain process failed at start. | Read `.lnl/lnl-state.log`. A common cause is an incomplete install: in a clone run `uv sync`; otherwise re-run the install command. |
 | `lnl-state did not start within 15s` | The chain didn't answer in time; usually a very busy or low-memory machine. | Run `uv run lnl doctor`, close memory-heavy apps, and retry. |
+| `commit-reveal: can't reach the drand beacon (...): N weight commits waiting to be revealed` (`lnl status`, `.lnl/lnl-state.log`) | A subnet has commit-reveal on, and Lite can't fetch the drand pulses that reveal its commits (no network, or the beacon is down). Lite keeps producing blocks and retrying. As on the chain, a commit not revealed by the end of its reveal epoch is dropped (the message counts those too). | Reconnect: pending commits then reveal on their own. For offline work, turn commit-reveal off for the subnet (Lite's default). |
 | `Lite chain closed the connection (was lnl down run?)` | The chain stopped while your process was using it. | Start it again with `lnl up`. |
 | `lost the connection to the Lite chain during 'OP'` | The OS dropped the local connection during a request that changes state (reads are retried automatically). | Check with `lnl status`, then retry the step. |
 | `lnl-state error: ...` / `unknown op ...` | The chain received a request it couldn't handle. Usually mismatched versions of the tool and the running chain. | `lnl down`, then `lnl up` from the same environment. |
@@ -95,7 +96,7 @@ the same order as the official localnet.
 | `failed: ERROR - UNEXPECTED, expected OUTCOME` next to a step, then `scenario NAME FAILED on Lite` | A step's outcome didn't match its `expect:` (success by default). | Read the error shown on that step. |
 | `stopped: ...` | The run hit an error outside the steps (for example the chain stopped). | Read the message; check `lnl status`. |
 | `DIFFERENCES FOUND` (from `lnl parity`) | Lite and Real disagree on something that should match: a Lite fidelity bug, or a behaviour Lite doesn't model. | The report lists each difference. Check [LIMITATIONS.md](LIMITATIONS.md) and open an issue with the report. |
-| `Known gap (documented in the scenario): ...` | This scenario's differences are a documented limitation (`parity_known_gap`), e.g. staking (B12). | Nothing to fix; it's listed in LIMITATIONS.md. |
+| `Known gap (documented in the scenario): ...` | This scenario's differences are a documented limitation (`parity_known_gap`). None of the shipped scenarios declares one now. | Nothing to fix if it's listed in LIMITATIONS.md; otherwise it's a difference to investigate. |
 | `invalid subnet name ...` / `... would shadow a Python name` / `... already exists and isn't empty; pick another name or folder` | `lnl new subnet` can't use that name or folder. | Pick another name or `--dir`. |
 
 ## The reference subnet (`examples/reference_subnet`, and projects from `lnl new subnet`)

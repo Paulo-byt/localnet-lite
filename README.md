@@ -64,6 +64,12 @@ uv run lnl up
 Your code connects with one line, `client = localnet_lite.connect()`. `LNL_MODE` picks Lite,
 Real, or (unset) the normal SDK client.
 
+**Network:** once installed, Lite needs no network, unless a subnet turns commit-reveal
+weights (or timelocked commitments) on. Then, as the real chain does, it fetches drand
+beacon pulses to reveal them. Offline, `lnl status` says the beacon can't be reached and how
+many commits are waiting; as on the chain, a weight commit not revealed by the end of its
+reveal epoch is dropped. Commit-reveal is off by default on Lite.
+
 | Command | |
 |---|---|
 | `lnl doctor` | Checks RAM, ports and Python, and recommends Lite or Real mode |
@@ -79,7 +85,7 @@ Each claim links to the run or file that shows it.
 
 | Claim | Evidence |
 |---|---|
-| Lite and the official localnet agree on every step, and on Yuma's consensus, incentive, dividends, emission (to the rao) and bonds, in every scenario but one: after staking, two validators split dividends differently ([LIMITATIONS B12](docs/LIMITATIONS.md)) | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](docs/evidence/parity_live_basic.txt) |
+| Lite and the official localnet agree on every step, and on Yuma's consensus, incentive, dividends, emission (to the rao) and bonds, in every scenario. Staking included: replayed at Real's block offsets on a fresh chain, the pool matches to the rao too, and stake within 11 rao ([staking_gap.md](docs/evidence/staking_gap.md), [run 47297960615](https://github.com/Paulo-byt/localnet-lite/actions/runs/47297960615)) | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](docs/evidence/parity_live_basic.txt) |
 | Real mode works end to end on a live codespace: node ready in about 80 s warm and 130 s cold; the `gh` forwarder uses about 40 MB on the laptop | [live run, 1 Dec](docs/evidence/real_mode_live_2026-12-01.md), [first run, 30 Nov](docs/evidence/real_mode_live_2026-11-30.md) |
 | Neuron registration through a remote link was fixed after a root-cause investigation: 0 of 20 landed before; 15 of 15 since, all on the first attempt, in the permanent CI test through a 300 ms-RTT proxy (30 Nov to 2 Dec) | [investigation](docs/evidence/registration_investigation.md), [every CI run](docs/evidence/remote_link_ci_history.md) |
 | Chain + miner + validator together use about 170 MB of RAM; the chain process alone (the RSS `lnl status` shows) peaks at about 30–45 MB | [DECISIONS.md D9](docs/DECISIONS.md), re-measured on 2 Dec after Yuma and staking were added |

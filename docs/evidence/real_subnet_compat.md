@@ -1,8 +1,8 @@
-# Real subnets on Lite (readiness A3, 3 Dec)
+# Real subnets on Lite (readiness A3, 3 Dec; widened in Phase 8 C, 4 Dec)
 
 What happens when an existing open-source subnet's own code runs on Lite through
-`localnet_lite.connect()`, changing as little of it as possible. Both checks run on every
-push (CI job `subnet-compat` in `.github/workflows/ci.yml`), at pinned commits.
+`localnet_lite.connect()`, changing as little of it as possible. Every check runs on every push (CI job
+`subnet-compat` in `.github/workflows/ci.yml`), at pinned commits.
 
 ## 1. The official subnet template: can't start on SDK v11, with or without Lite
 
@@ -76,6 +76,58 @@ is in the job summary.
 API, embedding API, ScrapingDog and wandb). Those aren't chain calls, and they need
 Desearch's keys.
 
+## 3. Desearch (SN22): its miner, unedited
+
+- **What it does on the chain:** nothing. A static scan finds no chain call in its miner.
+  Its one chain-facing step is identity: it claims work from Desearch's hosted task API with
+  requests signed by its hotkey (`X-Hotkey`, `X-Signature` over the method, path, body hash,
+  timestamp and nonce), and the service admits registered miners.
+- **The harness** (`tools/compat/desearch_miner_on_lite.py`) runs their `Miner` unedited
+  against a local stand-in for that task API. The stand-in checks what the real service has
+  to check, against Lite: the signature, with the SDK's `Keypair`, and that the hotkey is
+  registered on the subnet, from Lite's metagraph. It answers a registered miner with
+  `QUEUE_EMPTY` and anyone else with 403.
+
+**Result on Lite** (CI, commit `0fccb5e`, job `subnet-compat`):
+
+```
+ok   setup (ours): subnet 2: one miner registered, one not
+ok   their Miner.run(), registered on Lite: 2 signed claims verified, uid 1; QUEUE_EMPTY twice, so it exited on its own
+ok   their Miner.poll(), not registered: signature valid, refused (403); it backs off 2.0 s
+```
+
+**Not run:** crawling and uploading, which need Desearch's real tasks and storage.
+
+## 4. Numinous: its validator's chain code, unedited
+
+- **Repository:** `numinouslabs/numinous` (MIT), a mainnet forecasting subnet on SDK v11
+  (it pins `bittensor==11.0.2`; it runs here on 11.3.7). Pinned at
+  `66220f0083cfe07c20e098ad824df38884b58361`. Its miners don't call the chain (they sign with
+  their keypair and seal forecasts with the SDK's timelock); its validator does, through
+  `bittensor.Subtensor(network)` in three places.
+- **The harness** (`tools/compat/numinous_on_lite.py`) changes none of their files. It
+  rebinds `bittensor.Subtensor` in-process, before their modules load, to
+  `localnet_lite.connect()`. Then their own code runs: their database migrations, their
+  `SyncMinersMetadata` task, their scores through their `save_scores`, and their
+  `SetWeights` task (their ranking, their `process_weights` against the chain's limits, the
+  SDK's `SetWeights` intent).
+
+**Result on Lite** (CI, commit `0fccb5e`, job `subnet-compat`):
+
+```
+ok   setup (ours): subnet 2: their validator is the owner; 2 miners
+ok   their DatabaseClient.migrate(): fresh SQLite schema
+ok   their SyncMinersMetadata.run(): 3 neurons in their database
+ok   their DkgDatabaseOperations.save_scores(): uid 1: 0.9, uid 2: 0.3
+ok   their SetWeights.run(): stored row for uid 0: [[1, 65535], [2, 7661]]
+
+SDK calls Lite refused: none
+```
+
+Their code needed nothing Lite lacked: the metagraph runtime API, the weights
+hyperparameters, `CollateralLockShare`, `SubnetEpochConsensus`, `MechanismCountCurrent` and
+two submissions (one MEV-shielded). **Not run:** Numinous's own DKG backend (rounds,
+forecasts, posting scores), which is their service, not the chain.
 ## Parity for the added calls
 
 `tools/compat_parity.py` runs against the official localnet in the real-mode parity job:

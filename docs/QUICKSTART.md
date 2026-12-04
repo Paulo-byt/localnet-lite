@@ -5,7 +5,8 @@ your own subnet project, and run its miner and validator against the chain. You 
 Docker, Rust or a wallet.
 
 **You need:** [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
-uv installs Python 3.13 for you.
+uv installs Python 3.13 for you. The install needs the internet; everything after it works
+offline (only commit-reveal weights, off by default, need the drand beacon online).
 
 CI runs every command on this page exactly as written, on Windows, macOS and Linux
 (`.github/workflows/fresh-user.yml`), so the page can't drift from what works. There it

@@ -110,10 +110,13 @@ async def probe(c, owner, miner) -> int:
     limit = int(await q(S.WeightsSetRateLimit, [netuid]) or 0)
     await c.wait_for_block(await c.block() + limit + 2, timeout=600)
     r = await c.execute(bt.SetWeights(netuid=netuid, uids=[1], weights=[1.0]), owner)
-    if not r.success and "older than the most recently stored DRAND round" in (r.message or ""):
-        # The SDK picks the reveal round from block timing; a commit landing next to an
-        # epoch boundary can name a round the chain already stored, and the chain refuses
-        # it. An SDK/chain timing edge, not what this probe tests: say so, and retry once.
+    transient = (
+        "older than the most recently stored DRAND round",  # the SDK's round, next to a boundary
+        "The pool marked the extrinsic invalid after submission",  # the 0.25 s blocks' pool
+    )
+    if not r.success and any(m in (r.message or "") for m in transient):
+        # Timing edges of the SDK and the fast localnet, not what this probe tests (the
+        # scenario runner retries the same pool error): say so, and retry once.
         print(json.dumps({"retry_after": r.message}), flush=True)
         await c.wait_for_block(await c.block() + 3, timeout=120)
         r = await c.execute(bt.SetWeights(netuid=netuid, uids=[1], weights=[1.0]), owner)

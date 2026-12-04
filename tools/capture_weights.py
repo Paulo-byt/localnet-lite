@@ -79,7 +79,8 @@ async def capture(endpoint: str) -> dict:
     out: dict = {}
     async with bt.Client(endpoint, fallback_endpoints=[], archive_endpoints=[]) as client:
         for name, call in calls(bt).items():
-            w = await client.estimate_weight(call, address=ALICE_HOT)
+            composed = await client.compose(call)  # estimate_weight takes a composed call
+            w = await client.estimate_weight(composed, address=ALICE_HOT)
             out[name] = {"ref_time": int(w["ref_time"]), "proof_size": int(w["proof_size"])}
             print(f"{name}: {out[name]}", flush=True)
     return out

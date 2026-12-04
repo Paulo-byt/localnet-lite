@@ -248,7 +248,8 @@ def test_a_prefetched_pulse_reveals_at_the_due_block(env) -> None:
     assert not sn.weights.get(0)
     ch.produce_block()
     assert ch.head == due and sn.weights[0] == [(1, 65535)]
-    assert sn.neurons[0].last_update == due  # what the probe reads as the reveal block
+    # weights.rs step 18: with commit-reveal on, the reveal leaves LastUpdate at the commit
+    assert sn.neurons[0].last_update == r["block"]
 
 
 def _probe():
@@ -280,7 +281,7 @@ def test_probe_due_block_matches_the_chain(env, offset) -> None:
         if sn.weights.get(0):
             break
         ch.produce_block()
-    assert sn.neurons[0].last_update == due, (r["block"], sn.last_epoch, due)
+    assert ch.head == due, (r["block"], sn.last_epoch, due)  # revealed in this very block
 
 
 def test_probe_verdict_says_blocks_not_seconds() -> None:
@@ -293,6 +294,23 @@ def test_probe_verdict_says_blocks_not_seconds() -> None:
     assert v.startswith("REVEALED: committed at block 114, revealed at block 117 (3 blocks")
     assert "due at block 117" in v and "on time" in v and " s" not in v.replace("epoch(s)", "")
     assert "3 blocks after it (waiting for the drand pulse)" in p.verdict(114, 120, 117, 1, 10, [])
+
+
+@pytest.mark.parametrize("revealed_at", [101, 102, 117, 160])
+def test_probe_finds_the_exact_reveal_block_on_a_chain_with_history(revealed_at) -> None:
+    import asyncio
+
+    async def has(b: int) -> bool:  # Real: the row is in every block's state from the reveal
+        return b >= revealed_at
+
+    lo, hi = asyncio.run(_probe().first_block(has, 100, 160))
+    assert (lo, hi) == (revealed_at - 1, revealed_at)
+
+
+def test_probe_counts_blocks_in_plain_english() -> None:
+    p = _probe()
+    assert "(1 block later)" in p.verdict(125, 126, 126, 1, 10, [])
+    assert "revealed by block 126" in p.verdict(120, 126, 126, 1, 10, [], exact=False)
 
 
 def test_unused_names_keep_their_meaning() -> None:

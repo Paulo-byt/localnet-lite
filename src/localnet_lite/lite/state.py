@@ -757,7 +757,8 @@ class Chain:
             self_weight or limit_w == U16_MAX or max_limited(upscaled, limit_w), "MaxWeightExceeded"
         )
         sn.weights[uid] = list(zip(uids, upscaled, strict=True))
-        sn.neurons[uid].last_update = self.head
+        if not sn.params.get("CommitRevealWeightsEnabled"):  # step 18: with commit-reveal on,
+            sn.neurons[uid].last_update = self.head  # LastUpdate is the commit's block
         return [_event("SubtensorModule", "WeightsSet", [netuid, uid])]
 
     def _tx_SubtensorModule_start_call(self, coldkey: str, netuid: int) -> list:

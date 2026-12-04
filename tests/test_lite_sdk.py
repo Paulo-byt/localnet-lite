@@ -203,7 +203,7 @@ def test_unsupported_and_offline(chain) -> None:
     async def body():
         sub = lite(chain)
         with pytest.raises(NotImplementedError):
-            await sub.events()
+            await sub.storage_exists("System", "Account")  # LIMITATIONS B8
         with pytest.raises(NotImplementedError):
             await sub.query("SubtensorModule", "NoSuchItem", [1])
         await sub.close()

@@ -33,8 +33,10 @@ def log(msg: str) -> None:
 
 def resolve() -> dict[str, str]:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    reqs = [
-        r for r in pyproject["project"]["optional-dependencies"]["sdk"] if r.startswith("bittensor")
+    reqs = [  # the SDK itself; bittensor-core is pinned in the extra too (D22)
+        r
+        for r in pyproject["project"]["optional-dependencies"]["sdk"]
+        if r.replace(" ", "").split("==")[0].split(">")[0].split("<")[0] == "bittensor"
     ]
     if len(reqs) != 1 or "==" not in reqs[0]:
         raise SystemExit(f"expected exactly one pinned bittensor==X in the sdk extra, got {reqs}")

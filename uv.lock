@@ -280,6 +280,7 @@ dependencies = [
 [package.optional-dependencies]
 sdk = [
     { name = "bittensor" },
+    { name = "bittensor-core" },
 ]
 
 [package.dev-dependencies]
@@ -291,6 +292,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "bittensor", marker = "extra == 'sdk'", specifier = "==11.3.7" },
+    { name = "bittensor-core", marker = "extra == 'sdk'", specifier = "==0.1.14" },
     { name = "psutil", specifier = ">=6.0" },
     { name = "pydantic", specifier = ">=2.7" },
     { name = "pyyaml", specifier = ">=6.0" },

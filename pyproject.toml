@@ -23,6 +23,8 @@ lnl = "localnet_lite.cli:app"
 [project.optional-dependencies]
 sdk = [
     "bittensor==11.3.7",
+    # the version CI tests on every OS, and the one with our attested Windows wheel (D22)
+    "bittensor-core==0.1.14",
 ]
 
 [dependency-groups]

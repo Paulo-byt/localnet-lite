@@ -774,3 +774,19 @@ replays the scenario, landing each extrinsic at the same offset from the subnet'
 registration block. The report says whether every step landed on its offset. Nothing is
 compared more loosely: the change only controls a variable that both chains define the same
 way. `--no-align` restores the old order.
+---
+
+## D22. bittensor-core is pinned in the sdk extra (2026-12-04)
+
+**Why.** `bittensor==11.3.7` depends on `bittensor-core` without an exact version. When PyPI
+published 0.1.15, a package install on Linux and macOS took 0.1.15, a version CI had never
+run with this release, and on Windows it would have tried to compile 0.1.15 from Rust, since
+only 0.1.14 has our attested Windows wheel (readiness C1).
+
+**Decision.** The `sdk` extra pins `bittensor-core==0.1.14` next to `bittensor==11.3.7`, so
+every OS installs the version CI tests. The bittensor SDK pin itself is unchanged.
+
+**Watching for new versions.** The weekly drift job runs `tools/core_drift.py`: it reads the
+pin from the installed metadata, compares it with PyPI's latest, and warns when a newer one
+is out, saying whether it has a Windows wheel. Moving the pin needs a new entry here, and on
+Windows a new attested wheel release.

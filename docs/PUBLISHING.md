@@ -5,20 +5,14 @@ proves it is this repository through GitHub's OIDC token, so no API token is sto
 It runs only when you start it by hand, and defaults to **TestPyPI**. Nothing has been
 published yet.
 
-## 0. Before the first publish: one decision
+## 0. bittensor-core is pinned (D22)
 
-`bittensor==11.3.7` depends on `bittensor-core` without an exact version. PyPI now has
-`bittensor-core` 0.1.15, while this repository locks and tests 0.1.14, and only 0.1.14 has
-our attested Windows wheel. So a plain `pip install localnet-lite[sdk]`:
-
-- on Linux and macOS, installs core 0.1.15, a version CI never tested with this release;
-- on Windows, tries to build 0.1.15 from source (Rust), unless the command says
-  `--only-binary bittensor-core`, which the docs' install command does.
-
-The clean fix is to pin `bittensor-core==0.1.14` in the `sdk` extra, next to the bittensor
-pin. That changes the package's dependencies, so it's your call. If you make it, record it in
-DECISIONS.md as rule c asks for the SDK pin. Until then the documented commands work, and
-fresh-user CI shows which core each OS gets.
+`bittensor==11.3.7` depends on `bittensor-core` without an exact version, and PyPI now has
+0.1.15. So the `sdk` extra pins `bittensor-core==0.1.14` too: the version CI tests on every
+OS, and the only one with this project's attested Windows wheel. On Windows the install
+still needs `--find-links` to that wheel's release, and `--only-binary bittensor-core` so
+that nothing is ever compiled. The weekly drift job warns when a newer bittensor-core is
+out, and says whether it has a Windows wheel.
 
 ## 1. Register the trusted publishers (once, in a browser)
 

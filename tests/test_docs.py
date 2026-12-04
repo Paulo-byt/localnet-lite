@@ -77,7 +77,9 @@ def test_quickstart_has_runnable_blocks_for_both_shells(shell) -> None:
     main = "\n".join(rdc.blocks(QUICKSTART, shell, "quickstart"))
     for step in ("lnl doctor", "lnl up", "lnl new subnet", "my_subnet.validator", "pytest"):
         assert step in main, (shell, step)
-    clone = "\n".join(rdc.blocks(QUICKSTART, shell, "clone"))
+    # the chain's state lives in the folder `lnl up` ran in (.lnl), so start it in the project
+    assert main.index("cd my-subnet") < main.index("lnl up"), shell
+    clone ="\n".join(rdc.blocks(QUICKSTART, shell, "clone"))
     for step in ("git clone", "uv run lnl up", "reference_subnet.validator", "lnl new subnet"):
         assert step in clone, (shell, step)
 

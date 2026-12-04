@@ -38,22 +38,23 @@ than Lite itself uses).
 lnl doctor
 ```
 
-**3. Start the Lite chain.** It runs in the background, ready in about a second, with the
-dev accounts funded.
-
-```powershell quickstart
-lnl up
-```
-
-**4. Create your subnet and run it.** `lnl new subnet` writes a ready-to-run project (a copy
-of the reference subnet: miner, validator, protocol, scenario, tests). The owner creates the
-subnet, the miner registers and serves, and the validator queries it, scores it and sets
-weights. (Normally you'd run the miner in its own terminal; here it runs in the background
-and is stopped at the end.)
+**3. Create your subnet and start the Lite chain in it.** `lnl new subnet` writes a
+ready-to-run project (a copy of the reference subnet: miner, validator, protocol, scenario,
+tests). The chain runs in the background, ready in about a second, with the dev accounts
+funded. It keeps its state in the folder you start it from (`.lnl`), so run your subnet's
+commands from that folder too.
 
 ```powershell quickstart
 lnl new subnet my-subnet
 cd my-subnet
+lnl up
+```
+
+**4. Run your subnet.** The owner creates the subnet, the miner registers and serves, and the
+validator queries it, scores it and sets weights. (Normally you'd run the miner in its own
+terminal; here it runs in the background and is stopped at the end.)
+
+```powershell quickstart
 $env:LNL_MODE = "lite"
 python -m my_subnet.owner
 $miner = Start-Process python -ArgumentList "-m", "my_subnet.miner", "--port", "8091" -NoNewWindow -PassThru
@@ -83,9 +84,9 @@ uv venv --python 3.13
 uv pip install "localnet-lite[sdk] @ git+https://github.com/Paulo-byt/localnet-lite" --only-binary bittensor-core
 source .venv/bin/activate
 lnl doctor
-lnl up
 lnl new subnet my-subnet
 cd my-subnet
+lnl up
 export LNL_MODE=lite
 python -m my_subnet.owner
 python -m my_subnet.miner --port 8091 &

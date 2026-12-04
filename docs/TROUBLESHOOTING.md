@@ -8,7 +8,10 @@ appears here.)
 
 | Message | Meaning | Fix |
 |---|---|---|
-| `This needs the bittensor SDK: uv sync --extra sdk` | `lnl scenario run`, `lnl parity` and the reference subnet use the SDK, which is an optional extra. | macOS/Linux: `uv sync --extra sdk`. Windows: the install block in [QUICKSTART.md](QUICKSTART.md). |
+| `This needs the bittensor SDK: uv sync --extra sdk` | `lnl scenario run`, `lnl parity` and the reference subnet use the SDK, which is an optional extra. | Installed as a package: install `localnet-lite[sdk]`, with the `[sdk]` ([QUICKSTART.md](QUICKSTART.md)). In a clone: `uv sync --extra sdk` on macOS/Linux; on Windows, QUICKSTART's "From a clone" block. |
+| `Failed to build bittensor-core`, or `cargo` / `rustc` not found, during an install | The install command lost `--only-binary bittensor-core`, so pip or uv tried to compile the SDK's native part from source. | Run the install exactly as in [QUICKSTART.md](QUICKSTART.md), with `--only-binary bittensor-core`. Localnet Lite never needs Rust. |
+| `no wheels with a matching platform tag`, or `Could not find a version that satisfies the requirement bittensor-core` (Windows) | Upstream has no Windows wheel for `bittensor-core` (LIMITATIONS U1), and the command lacks the `--find-links` line that points at this project's. | Add `--find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5`, as in QUICKSTART. |
+| `running scripts is disabled on this system` (PowerShell, at `.venv\Scripts\activate`) | Windows' default execution policy blocks the venv's activation script. | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, once. Or skip activating and prefix each command with `uv run` (it finds the folder's `.venv`). |
 | `Warning: This Python is Python 3.12: on Windows the bittensor SDK can't write wallet files before Python 3.13` (or ``` `python` on your PATH is Python 3.x ```) | The SDK's `keyfiles.py` calls `os.fchmod`, which Windows only has from Python 3.13 (LIMITATIONS U2). | `uv python install 3.13`, then recreate the environment: `uv venv --python 3.13`. |
 | `unknown LNL_MODE=...: use 'lite' or 'real', or unset it for the normal SDK client` | `LNL_MODE` has a typo. It never falls back to mainnet silently. | Set `LNL_MODE=lite` or `LNL_MODE=real`, or unset it. |
 | `dev keys (//Alice, ...) have public secrets and are only allowed with LNL_MODE=lite or LNL_MODE=real` | `dev_wallet()` refuses outside a local chain, because anyone can sign with these keys. | Set `LNL_MODE=lite` (or `real`). On public networks use a real wallet. |
@@ -24,13 +27,12 @@ appears here.)
 | `Lite chain not running (no .lnl/state.json): start it with lnl up, or set LNL_LITE_ADDR` | `connect()` in Lite mode found no running chain in this folder's state directory. | Run `uv run lnl up` in the same folder (or set `LNL_HOME` to the folder `lnl up` used). |
 | `Lite chain not running at 127.0.0.1:PORT: start it with lnl up` | The chain recorded in `state.json` isn't answering (it stopped, or the machine restarted). | `uv run lnl up` starts a new one. |
 | `Lite chain is not running. Start it with: lnl up` / `Lite chain was not running.` | `lnl status` / `lnl down` found nothing to report or stop. | Nothing to fix; `lnl up` starts it. |
-| `lnl-state exited with N; see .lnl/lnl-state.log` | The chain process failed at start. | Read `.lnl/lnl-state.log`. A common cause is an incomplete install: run `uv sync`. |
+| `lnl-state exited with N; see .lnl/lnl-state.log` | The chain process failed at start. | Read `.lnl/lnl-state.log`. A common cause is an incomplete install: in a clone run `uv sync`; otherwise re-run the install command. |
 | `lnl-state did not start within 15s` | The chain didn't answer in time; usually a very busy or low-memory machine. | Run `uv run lnl doctor`, close memory-heavy apps, and retry. |
 | `Lite chain closed the connection (was lnl down run?)` | The chain stopped while your process was using it. | Start it again with `lnl up`. |
 | `lost the connection to the Lite chain during 'OP'` | The OS dropped the local connection during a request that changes state (reads are retried automatically). | Check with `lnl status`, then retry the step. |
 | `lnl-state error: ...` / `unknown op ...` | The chain received a request it couldn't handle. Usually mismatched versions of the tool and the running chain. | `lnl down`, then `lnl up` from the same environment. |
 | `localnet-lite: Lite doesn't support <X> yet. Run it against the real chain instead: LNL_MODE=real` | Your code (or the SDK on its behalf) used a call, storage item or runtime API that Lite doesn't model (LIMITATIONS B8). | Use Real mode for that part, or file an issue with the call's name. |
-| `Lite does not support commit-reveal weights (drand timelock) yet` | Lite has plain weights only (LIMITATIONS B1). | Turn commit-reveal off for the subnet (the reference owner does), or use Real mode. |
 
 ## Chain errors you'll meet in development
 
@@ -44,7 +46,7 @@ the same order as the official localnet.
 | `InvalidIpAddress` | The chain rejects exactly `127.0.0.1` in `serve_axon` (LIMITATIONS U6). | Publish `127.0.0.2`, or your machine's IPv4. The reference miner picks one for you. |
 | `HotKeyAlreadyRegisteredInSubNet` | That hotkey already has a uid on the subnet. | Nothing to do, or use another hotkey. |
 | `AdminActionProhibitedDuringWeightsWindow` | On the official localnet, owner hyperparameter calls are blocked near each epoch (AdminFreezeWindow 10 at tempo 10). Lite uses 0. | Real mode's runner sets it to 0 as root first; for your own code, run `LNL_MODE=real uv run python -m localnet_lite.real_setup` once after `lnl up --real`. |
-| `SlippageTooHigh` | A stake would move the pool price beyond the limit (default 5%). A new subnet's pool holds 1000 TAO. | Stake less, raise `rate_tolerance`, or pass `slippage_protection=False`. |
+| `SlippageTooHigh` | A stake would move the pool price beyond the limit (default 5%). A new subnet's pool holds its lock cost in TAO: 1000 TAO for the first one on a fresh chain, more for later ones. | Stake less, raise `rate_tolerance`, or pass `slippage_protection=False`. |
 | `SubtokenDisabled` | The subnet hasn't been activated. | The owner calls `start_call` first. |
 | `NotEnoughBalanceToStake` / `CannotAffordLockCost` | Not enough free TAO. On Lite every dev account starts with 10,000 TAO; on Real, //Alice has the most. | Fund the account (Real: transfer from //Alice). |
 | `BadProof`, `AncientBirthBlock`, `ShieldInnerExpired` on registration through Real mode | MEV-shielded registration can't land through a remote link on 0.25 s blocks ([investigation](evidence/registration_investigation.md)). | Use `localnet_lite.registration.burned_register(client, wallet, netuid)`, which registers in the clear in Real mode (D13). |

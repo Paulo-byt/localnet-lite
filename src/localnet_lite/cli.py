@@ -217,8 +217,9 @@ def new_subnet(
         str, typer.Option("--dir", help="Where to create it (default: the current folder).")
     ] = ".",
 ) -> None:
-    """Scaffold a ready-to-run subnet (miner, validator, protocol, scenario, tests) from the
-    reference subnet. Works offline, on Lite, with no edits."""
+    """Scaffold a ready-to-run subnet: miner, validator, protocol, scenario and tests.
+
+    A copy of the reference subnet. It works offline, on Lite, with no edits."""
     from pathlib import Path
 
     from localnet_lite.scaffold import ScaffoldError

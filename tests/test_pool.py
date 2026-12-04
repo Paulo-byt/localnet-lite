@@ -112,3 +112,33 @@ def test_unused_names_keep_their_meaning() -> None:
 def test_a_new_subnets_registration_burn_starts_at_one_tao() -> None:
     _, sn = emitting_chain()
     assert int(sn.params["Burn"]) == TAO  # lib.rs DefaultNeuronBurnCost (H6)
+
+
+def test_fixed_point_ln_and_exp_follow_substrate_fixed() -> None:
+    """The emission gate's I32F32 ln/exp (Phase 8B): close to the real functions, with the
+    crate's own error (its 23-bit constants), and its exact special cases."""
+    import math
+
+    for v in (0.01, 0.5, 1.5, 3.7, 100.0):
+        assert abs(pool.ln_i32f32(int(v * 2**32)) / 2**32 - math.log(v)) < 1e-6
+    for v in (-2.0, -0.3, 0.7, 2.5, 5.0):
+        assert abs(pool.exp_i32f32(int(v * 2**32)) / 2**32 - math.exp(v)) < 1e-6 * math.exp(v)
+    assert pool.exp_i32f32(0) == 1 << 32 and pool.exp_i32f32(1 << 32) == pool.E_I32F32
+    assert pool.safe_pow(0, pool.GATE_EXPONENT) == 0  # ln(0) fails: 0, as the runtime returns
+    huge = pool.safe_pow(1 << 100, pool.GATE_EXPONENT)  # exp overflows: i32::MAX
+    assert huge == (((1 << 31) - 1) << 32) << 32
+
+
+def test_the_gate_reweights_several_subnets_and_leaves_one_alone() -> None:
+    one = {2: pool.ONE}
+    assert pool.gate(one, pool.gate_bar(one)) == one
+    shares = pool.emission_shares({2: 3 << 32, 3: 1 << 32})  # 3/4 and 1/4
+    theta = pool.gate_bar(shares)  # fewer than 32 subnets: the smallest positive share
+    assert theta == shares[3]
+    gated = pool.gate(shares, theta)
+    # 1/4 sits at the bar: gate 1/2; 3/4 has (1/3)^3 = 1/27: gate 27/28
+    expect = {2: 0.75 * 27 / 28, 3: 0.25 * 0.5}
+    total = sum(expect.values())
+    for n in shares:
+        assert abs(gated[n] / pool.ONE - expect[n] / total) < 1e-6
+    assert sum(gated.values()) <= pool.ONE

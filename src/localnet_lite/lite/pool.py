@@ -82,21 +82,115 @@ def emission_shares(moving_i96f32: dict[int, int]) -> dict[int, int]:
     return {n: (s << 64) // weight for n, s in shares.items()} if weight else shares
 
 
-def gate(shares: dict[int, int], theta: int, exponent: float = 3.0) -> dict[int, int]:
-    """subnet_emissions.rs apply_emission_gate: s x 1 / (1 + (theta / s)^h), renormalized.
+# -- substrate-fixed v0.6.0 transcendental ln / exp on I32F32 (the emission gate's power) ---
+I32F32_ONE = 1 << 32
+I64_MIN, I64_MAX = -(1 << 63), (1 << 63) - 1
+# consts.rs LOG2_E (U1F127) and E (U2F126), cut to I9F23 as transcendental.rs does, then
+# widened losslessly to I32F32 (From<I9F23>)
+LOG2_E_I32F32 = (0xB8AA_3B29_5C17_F0BB_BE87_FED0_691D_3E88 >> 104) << 9
+E_I32F32 = (0xADF8_5458_A2BB_4A9A_AFDC_5620_273D_3CF1 >> 103) << 9
+GATE_EXPONENT = 3 << 64  # EmissionGateExponent on the localnet (U64F64 3.0)
 
-    Exact for a single subnet (it renormalizes to 1). With several, the runtime's
-    fixed-point ln/exp power is approximated in floating point: shares can then differ
-    from the chain's in their last bits (LIMITATIONS B12)."""
-    if theta <= 0 or len([s for s in shares.values() if s > 0]) <= 1:
+
+class _Overflow(Exception):
+    pass
+
+
+def _fits(x: int) -> int:
+    if not I64_MIN <= x <= I64_MAX:
+        raise _Overflow
+    return x
+
+
+def _mul(a: int, b: int) -> int:
+    """I32F32 checked_mul: the exact product, floored (arithmetic shift), or overflow."""
+    return _fits((a * b) >> 32)
+
+
+def _div(a: int, b: int) -> int:
+    """I32F32 checked_div: (a << 32) / b, truncated toward zero, or overflow."""
+    if b == 0:
+        raise _Overflow
+    n = a << 32
+    q = abs(n) // abs(b)
+    return _fits(q if (n < 0) == (b < 0) else -q)
+
+
+def _rs(x: int) -> int:
+    """transcendental.rs rs: a right shift that rounds half up."""
+    return (x >> 1) + (x & 1)
+
+
+def _log2_inner(x: int) -> int:
+    result = 0
+    while x >= 2 * I32F32_ONE:
+        result += 1
+        x = _rs(x)
+    if x == I32F32_ONE:
+        return result << 32
+    for _ in range(32):
+        x = _mul(x, x)
+        result <<= 1
+        if x >= 2 * I32F32_ONE:
+            result |= 1
+            x = _rs(x)
+    return result
+
+
+def ln_i32f32(x: int) -> int:
+    """transcendental.rs ln: log2(x) / LOG2_E. Raises _Overflow where the crate errs."""
+    if x <= 0:
+        raise _Overflow
+    log2 = -_log2_inner(_div(I32F32_ONE, x)) if x < I32F32_ONE else _log2_inner(x)
+    return _div(log2, LOG2_E_I32F32)
+
+
+def exp_i32f32(x: int) -> int:
+    """transcendental.rs exp: the Taylor series to 31 terms, inverted for negative x."""
+    if x == 0:
+        return I32F32_ONE
+    if x == I32F32_ONE:
+        return E_I32F32
+    neg = x < 0
+    if neg:
+        x = _fits(-x)
+    result = _fits(x + I32F32_ONE)
+    term = x
+    for i in range(2, 32):
+        term = _div(_mul(term, x), i << 32)
+        result = _fits(result + term)
+    return _div(I32F32_ONE, result) if neg else result
+
+
+def safe_pow(val: int, p: int) -> int:
+    """subnet_emissions.rs safe_pow(val, p) on U64F64 bits, through I32F32 ln and exp:
+    0 when ln fails; I32F32::MAX-ish (i32::MAX) when exp overflows."""
+    v = min(val >> 32, I64_MAX)  # I32F32::saturating_from_num(U64F64): truncate, saturate
+    try:
+        lnv = ln_i32f32(v)
+    except _Overflow:
+        return 0
+    prod = max(I64_MIN, min(I64_MAX, ((p >> 32) * lnv) >> 32))  # saturating_mul
+    try:
+        e = exp_i32f32(prod)
+    except _Overflow:
+        e = ((1 << 31) - 1) << 32  # unwrap_or(I32F32::saturating_from_num(i32::MAX))
+    return max(e, 0) << 32  # U64F64::saturating_from_num: negatives saturate to 0
+
+
+def gate(shares: dict[int, int], theta: int, exponent: int = GATE_EXPONENT) -> dict[int, int]:
+    """subnet_emissions.rs apply_emission_gate, exactly: s x 1 / (1 + safe_pow(theta / s, h)),
+    renormalized; the ungated shares when every gated one underflows to 0."""
+    if theta <= 0:
         return shares
     gated = {}
     for n, s in shares.items():
         if s <= 0:
             gated[n] = s
             continue
-        g = 1.0 / (1.0 + (theta / s) ** exponent)
-        gated[n] = int(s * g)
+        ratio = (theta << 64) // s
+        g = (ONE << 64) // min(ONE + safe_pow(ratio, exponent), (1 << 128) - 1)
+        gated[n] = min((s * g) >> 64, (1 << 128) - 1)
     total = sum(gated.values())
     return {n: (s << 64) // total for n, s in gated.items()} if total else shares
 

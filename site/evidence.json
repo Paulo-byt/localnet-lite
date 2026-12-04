@@ -39,5 +39,14 @@
     "number": "3 OSes",
     "shows": "The README and quickstart commands run exactly as written on Windows, macOS and Linux on every push.",
     "link": "https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml"
+  },
+  {
+    "number": "On PyPI",
+    "shows": "Published on PyPI with full provenance: built and uploaded by this repository's publish workflow through trusted publishing (no API token), with a signed attestation for the wheel and the sdist. The published version installs and runs on Windows, macOS and Linux.",
+    "link": "https://pypi.org/project/localnet-lite/",
+    "more": [
+      {"text": "publish run", "link": "https://github.com/Paulo-byt/localnet-lite/actions/runs/47423288981"},
+      {"text": "install check", "link": "https://github.com/Paulo-byt/localnet-lite/actions/runs/47425723913"}
+    ]
   }
 ]

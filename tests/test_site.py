@@ -94,7 +94,9 @@ def test_page_content(tmp_path) -> None:
 
 def test_every_evidence_number_links_to_its_proof(tmp_path) -> None:
     rows = json.loads((ROOT / "site" / "evidence.json").read_text(encoding="utf-8"))
-    assert rows and all(r["link"].startswith("https://github.com/Paulo-byt/") for r in rows)
+    own = ("https://github.com/Paulo-byt/", "https://pypi.org/project/localnet-lite/")
+    assert rows and all(r["link"].startswith(own) for r in rows)
+    assert any(r["link"] == "https://pypi.org/project/localnet-lite/" for r in rows)
     page = built(tmp_path)
     for r in rows:
         for url in [r["link"]] + [m["link"] for m in r.get("more", [])]:

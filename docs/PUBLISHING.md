@@ -6,7 +6,9 @@ It runs only when you start it by hand, and defaults to **TestPyPI**.
 
 **Status (4 Dec):** 0.1.0 is on TestPyPI (<https://test.pypi.org/project/localnet-lite/0.1.0/>,
 publish run 47417095039). It installed as step 3 says on Linux, Windows and macOS (run
-47417475487) and on the Windows laptop. Nothing is on the real PyPI yet.
+47417475487) and on the Windows laptop. **0.1.0 is on PyPI**
+(<https://pypi.org/project/localnet-lite/>, publish run 47423288981, with a provenance
+attestation for each file) and installs from PyPI alone on all three OSes (run 47425723913).
 
 ## 0. bittensor-core is pinned (D22)
 

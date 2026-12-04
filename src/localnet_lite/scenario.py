@@ -33,6 +33,7 @@ Role = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
 # What each action submits (shown in reports): the pallet call behind the SDK intent.
 CALLS = {
     "register_subnet": "SubtensorModule.register_network",
+    "add_subnet": "SubtensorModule.register_network",
     "register": "SubtensorModule.burned_register",
     "start_call": "SubtensorModule.start_call",
     "set_hyperparameter": "AdminUtils.sudo_set_commit_reveal_weights_enabled",
@@ -72,6 +73,14 @@ class _ByRole(_Step):
 
 class RegisterSubnet(_ByRole):
     action: Literal["register_subnet"]
+
+
+class AddSubnet(_ByRole):
+    """Another subnet, owned by this role, next to the scenario's own: so several subnets
+    emit at once and share each block's TAO (Phase 8B). `start_call` by the same role
+    starts it. Neurons still register on the scenario's own subnet."""
+
+    action: Literal["add_subnet"]
 
 
 class Register(_ByRole):
@@ -136,6 +145,7 @@ class WaitEpochs(_Step):
 
 Step = Annotated[
     RegisterSubnet
+    | AddSubnet
     | Register
     | StartCall
     | SetHyperparameter
@@ -171,6 +181,8 @@ class Scenario(BaseModel):
         for i, step in enumerate(self.steps, 1):
             if i > 1 and isinstance(step, RegisterSubnet):
                 raise ValueError(f"step {i}: only one `register_subnet` per scenario")
+            if isinstance(step, AddSubnet) and step.as_ == self.owner:
+                raise ValueError(f"step {i}: `add_subnet` needs a role other than the owner")
             used = [getattr(step, "as_", None), getattr(step, "hotkey", None)]
             if isinstance(step, SetWeights):
                 used += list(step.weights)
@@ -185,6 +197,11 @@ class Scenario(BaseModel):
     @property
     def owner(self) -> str:
         return self.steps[0].as_  # type: ignore[union-attr]
+
+    @property
+    def subnet_owners(self) -> list[str]:
+        """Roles that add another subnet (`add_subnet`), in order."""
+        return [s.as_ for s in self.steps if isinstance(s, AddSubnet)]
 
 
 def epoch_target(last_epoch: int, tempo: int, ref_block: int, epochs: int) -> int:

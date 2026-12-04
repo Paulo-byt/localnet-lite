@@ -162,3 +162,15 @@ def test_epoch_target_counts_from_the_weights_block() -> None:
     assert epoch_target(100, 10, 110, 1) == 120
     # the chain may already be past several epochs since `last` was read
     assert epoch_target(80, 10, 103, 2) == 120
+
+
+def test_add_subnet_needs_a_role_other_than_the_owner() -> None:
+    base = {"name": "x", "roles": {"owner": "charlie", "rival": "eve"}}
+    ok = Scenario.model_validate(base | {"steps": [
+        {"action": "register_subnet", "as": "owner"}, {"action": "add_subnet", "as": "rival"},
+        {"action": "start_call", "as": "rival"}]})  # fmt: skip
+    assert ok.subnet_owners == ["rival"]
+    with pytest.raises(ValueError, match="other than the owner"):
+        Scenario.model_validate(base | {"steps": [
+            {"action": "register_subnet", "as": "owner"},
+            {"action": "add_subnet", "as": "owner"}]})  # fmt: skip

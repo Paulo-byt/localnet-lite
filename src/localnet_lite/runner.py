@@ -28,6 +28,7 @@ from .registration import burned_register
 from .scenario import (
     CALLS,
     AddStake,
+    AddSubnet,
     Register,
     RegisterSubnet,
     RemoveStake,
@@ -97,6 +98,7 @@ class RunResult:
     stopped_at: int | None = None  # the 1-based step that didn't go as expected
     fatal: str | None = None
     base_block: int | None = None  # the block the subnet was registered in
+    other_netuids: dict[str, int] = field(default_factory=dict)  # add_subnet role -> netuid
     # Replayed at another run's block offsets (parity, D21): the steps that missed theirs
     align_misses: list[dict] = field(default_factory=list)
     aligned: bool = False
@@ -190,7 +192,13 @@ class Runner:
         for role, w in self.wallets.items():
             if w.name == "alice":
                 continue
-            want = (lock if role == self.sc.owner else 0) + 100 * RAO
+            # the owner pays the lock; an add_subnet role pays a later, doubled one
+            if role == self.sc.owner:
+                want = lock + 100 * RAO
+            elif role in self.sc.subnet_owners:
+                want = 4 * lock + 100 * RAO
+            else:
+                want = 100 * RAO
             have = int((await self.client.balances.get(w.coldkey.ss58_address)).rao)
             if have >= want:
                 self.result.setup.append(
@@ -283,11 +291,21 @@ class Runner:
                         res.success, res.error = False, "no netuid in the RegisterSubnet result"
             except bt.ChainError as e:
                 res.success, res.error, res.message = False, e.name or str(e), str(e)
+        elif isinstance(step, AddSubnet):
+            try:
+                r = await self.client.execute(bt.RegisterSubnet(), w)
+                res.success, res.error, res.message = r.success, _error_of(r), r.message or ""
+                res.block = _inclusion_block(r)
+                if r.success:
+                    self.result.other_netuids[role] = int((r.data or {}).get("netuid") or 0)
+            except bt.ChainError as e:
+                res.success, res.error, res.message = False, e.name or str(e), str(e)
         elif isinstance(step, Register):
             await self._register(res, w, role)
         elif isinstance(step, StartCall):
+            netuid = self.result.other_netuids.get(role, self.netuid)  # an added subnet's
             res.success, res.error, res.message, res.block = await _execute(
-                self.client, bt.StartCall(netuid=self.netuid), w
+                self.client, bt.StartCall(netuid=netuid), w
             )
         elif isinstance(step, SetHyperparameter):
             await self.open_admin_window()
@@ -448,17 +466,26 @@ class Runner:
         for name in ("Yuma3On", "LiquidAlphaOn", "BondsPenalty", "Kappa", "BondsMovingAverage"):
             value = await self.client.query(getattr(S, name), [self.netuid], block=at)
             settings[name] = value if isinstance(value, bool) else int(value or 0)
-        pool = {}
-        for name, item in (
-            ("tao_in", S.SubnetTAO),
-            ("alpha_in", S.SubnetAlphaIn),
-            ("moving_price_bits", S.SubnetMovingPrice),
-        ):
-            value = await self.client.query(item, [self.netuid], block=at)
-            pool[name] = int(value["bits"] if isinstance(value, dict) else value or 0)
+
+        async def pool_of(netuid: int) -> dict:
+            out = {}
+            for name, item in (
+                ("tao_in", S.SubnetTAO),
+                ("alpha_in", S.SubnetAlphaIn),
+                ("moving_price_bits", S.SubnetMovingPrice),
+            ):
+                value = await self.client.query(item, [netuid], block=at)
+                out[name] = int(value["bits"] if isinstance(value, dict) else value or 0)
+            return out
+
+        pool = await pool_of(self.netuid)
+        other_pools = {
+            role: await pool_of(netuid) for role, netuid in self.result.other_netuids.items()
+        }
         return {
             "block": mg.block,
             "pool": pool,
+            "other_pools": other_pools,
             "num_uids": len(mg.neurons),
             "neurons": neurons,
             "weights": weights,

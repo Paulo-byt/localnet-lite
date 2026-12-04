@@ -227,15 +227,19 @@ def compare(lite: dict, real: dict) -> Report:
     # The pool (SubnetTAO, SubnetAlphaIn, SubnetMovingPrice) is reported, not yet judged:
     # the coinbase's TAO side (D21) is being verified against the chain (Phase 8 A,
     # docs/evidence/staking_gap.md). Its effect on stake and dividends is compared above.
-    lp, rp = lo.get("pool") or {}, ro.get("pool") or {}
     fresh = bool(lite.get("aligned")) and lite.get("netuid") == real.get("netuid")
-    for name in sorted(set(lp) | set(rp)):
-        a, b = lp.get(name), rp.get(name)
-        if fresh or a == b:
-            put(f"pool: {name}", a, b)
-        else:
-            reason = BUSY_CHAIN_REASON if lite.get("aligned") else STAKE_REASON
-            rep.expected.append(Finding(f"pool: {name}", _fmt(a), _fmt(b), reason))
+    pools = [("pool", lo.get("pool") or {}, ro.get("pool") or {})]
+    lop, rop = lo.get("other_pools") or {}, ro.get("other_pools") or {}
+    pools += [(f"pool of {r}'s subnet", lop.get(r) or {}, rop.get(r) or {})
+              for r in sorted(set(lop) | set(rop))]  # fmt: skip
+    for label, lp, rp in pools:
+        for name in sorted(set(lp) | set(rp)):
+            a, b = lp.get(name), rp.get(name)
+            if fresh or a == b:
+                put(f"{label}: {name}", a, b)
+            else:
+                reason = BUSY_CHAIN_REASON if lite.get("aligned") else STAKE_REASON
+                rep.expected.append(Finding(f"{label}: {name}", _fmt(a), _fmt(b), reason))
     put("subnet: tempo", lo.get("tempo"), ro.get("tempo"))
     put(
         "subnet: commit-reveal weights enabled",

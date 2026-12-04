@@ -275,3 +275,12 @@ def test_cli_parity_refuses_without_a_real_node(monkeypatch, tmp_path) -> None:
         env={"COLUMNS": "200"},
     )
     assert r.exit_code == 2 and "No Real-mode node answers" in r.output
+
+
+def test_added_subnets_pools_are_compared_too() -> None:
+    lite, real = aligned_pair()
+    for side, tao in ((lite, 2032), (real, 2033)):
+        side["observed"]["other_pools"] = {"rival": {"tao_in": tao, "alpha_in": 1968}}
+    rep = parity.compare(lite, real)
+    assert any(f.what == "pool of rival's subnet: tao_in" for f in rep.differences)
+    assert any(f.what == "pool of rival's subnet: alpha_in" for f in rep.matches)

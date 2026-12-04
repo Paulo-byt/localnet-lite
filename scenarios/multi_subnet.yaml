@@ -1,0 +1,22 @@
+# Three subnets emitting at once (Phase 8B). Each block's TAO is shared between them by
+# moving price, through the emission gate's fixed-point power, and each share buys alpha
+# for its pool. Parity compares all three pools, and the scenario subnet's neurons, exactly.
+name: multi_subnet
+description: Three subnets share each block's emission; the scenario's own runs Yuma.
+roles:
+  owner: charlie
+  rival: eve
+  third: ferdie
+  miner: bob
+steps:
+  - {action: register_subnet, as: owner}
+  - {action: add_subnet, as: rival}
+  - {action: add_subnet, as: third}
+  - {action: register, as: miner}
+  - {action: start_call, as: owner}
+  - {action: start_call, as: rival}
+  - {action: start_call, as: third}
+  - {action: set_hyperparameter, as: owner, name: commit_reveal_weights_enabled, value: false}
+  - {action: serve_axon, as: miner, port: 8091}
+  - {action: set_weights, as: owner, weights: {miner: 1.0}}
+  - {action: wait_epochs, epochs: 2}

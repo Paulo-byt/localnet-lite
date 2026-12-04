@@ -136,3 +136,14 @@ def test_replay_lands_each_step_at_the_given_block_offset() -> None:
         o for o in offsets if o is not None
     ]
     assert r["observed"]["pool"]["tao_in"] > 1000 * 10**9  # the coinbase bought alpha
+
+
+def test_multi_subnet_shares_each_blocks_emission_between_three_pools() -> None:
+    """Phase 8B: three subnets emit at once; every pool buys alpha with its share."""
+    r = run("multi_subnet")
+    assert r["passed"], r
+    assert set(r["other_netuids"]) == {"rival", "third"}
+    obs = r["observed"]
+    grew = [p["tao_in"] for p in (obs["pool"], *obs["other_pools"].values())]
+    locks = [1000, 2000, 4000]  # each registration doubles the lock (D20)
+    assert all(t > lock * 10**9 for t, lock in zip(sorted(grew), locks, strict=True))

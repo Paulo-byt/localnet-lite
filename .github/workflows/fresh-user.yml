@@ -2,7 +2,8 @@ name: Fresh user
 
 # Part C: run the README and QUICKSTART commands exactly as written, extracted from the docs
 # (scripts/run_doc_commands.py), on all three OSes, in a fresh folder. The only
-# substitution: the clone comes from this checkout, so the commit under test is what runs.
+# substitutions, so the commit under test is what runs: the install spec becomes a wheel built
+# from this checkout, and the clone comes from this checkout.
 
 on:
   push:
@@ -35,13 +36,25 @@ jobs:
       - name: Which shell the docs use here
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then echo "DOC_SHELL=powershell" >> "$GITHUB_ENV"; else echo "DOC_SHELL=bash" >> "$GITHUB_ENV"; fi
+      # the docs install from GitHub until the first PyPI release; CI installs this wheel instead
+      - name: Build the wheel under test
+        run: |
+          uv build --wheel --out-dir "$RUNNER_TEMP/dist"
+          echo "WHEEL=$(ls "$RUNNER_TEMP"/dist/*.whl)" >> "$GITHUB_ENV"
       - name: README quick start, as written
-        run: uv run --no-project --python 3.13 python scripts/run_doc_commands.py README.md readme --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/readme" --repo "$GITHUB_WORKSPACE"
+        run: |
+          RUN="uv run --no-project --python 3.13 python scripts/run_doc_commands.py README.md"
+          $RUN readme --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/readme" --wheel "$WHEEL"
+          $RUN readme-clone --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/readme-clone" --repo "$GITHUB_WORKSPACE"
       - name: QUICKSTART.md, as written
         run: |
+          RUN="uv run --no-project --python 3.13 python scripts/run_doc_commands.py docs/QUICKSTART.md"
           start=$(date +%s)
-          uv run --no-project --python 3.13 python scripts/run_doc_commands.py docs/QUICKSTART.md quickstart --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/quickstart" --repo "$GITHUB_WORKSPACE"
-          echo "QUICKSTART on $RUNNER_OS: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          $RUN quickstart --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/quickstart" --wheel "$WHEEL"
+          echo "QUICKSTART (package install) on $RUNNER_OS: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          start=$(date +%s)
+          $RUN clone --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/clone" --repo "$GITHUB_WORKSPACE"
+          echo "QUICKSTART (from a clone) on $RUNNER_OS: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Readiness C1/C2: install from a wheel in ONE command, as from PyPI, on a clean runner with
   # no checkout of this repository. Windows also finds our attested bittensor-core wheel on
@@ -65,7 +78,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        installer: [pip, uv]
+        installer: [pip, uv, pip-git]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -86,10 +99,14 @@ jobs:
           set -x
           W=$(ls wheel/*.whl)
           uv venv --seed --python 3.13 venv
-          if [ "$RUNNER_OS" = Windows ]; then PY=venv/Scripts/python; LINKS="--find-links $FIND_LINKS"; else PY=venv/bin/python; LINKS=""; fi
+          if [ "$RUNNER_OS" = Windows ]; then PY=venv/Scripts/python.exe; LINKS="--find-links $FIND_LINKS"; else PY=venv/bin/python; LINKS=""; fi
           start=$(date +%s)
           if [ "$INSTALLER" = pip ]; then
             "$PY" -m pip install "$W[sdk]" --only-binary bittensor-core $LINKS
+          elif [ "$INSTALLER" = pip-git ]; then
+            # the README's command until the first PyPI release, at the commit under test
+            "$PY" -m pip install "localnet-lite[sdk] @ git+https://github.com/$GITHUB_REPOSITORY@$GITHUB_SHA" \
+              --only-binary bittensor-core $LINKS
           else
             uv pip install --python "$PY" "$W[sdk]" --only-binary bittensor-core $LINKS
           fi

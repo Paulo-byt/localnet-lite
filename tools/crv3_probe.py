@@ -28,6 +28,11 @@ import os
 import sys
 import time
 
+# Tries of SetWeights when the official localnet's fast pool rejects it (U5): 10, as the
+# scenario runner allows for the same pool error at registration (REGISTER_ATTEMPTS). The
+# report's `set_weights` line says how many retries were used.
+MAX_ATTEMPTS = 10
+
 
 def due_block(commit: int, last_epoch: int, period: int, tempo: int) -> int:
     """The block a commit is revealed at, if its drand pulse is in. Epochs end every `tempo`
@@ -115,15 +120,18 @@ async def probe(c, owner, miner) -> int:
         "The pool marked the extrinsic invalid after submission",  # the 0.25 s blocks' pool
     )
     attempts = 1
-    while not r.success and attempts < 5 and any(m in (r.message or "") for m in transient):
+    while (
+        not r.success and attempts < MAX_ATTEMPTS and any(m in (r.message or "") for m in transient)
+    ):
         # Timing edges of the SDK and the fast localnet (U5), not what this probe tests;
-        # the scenario runner retries the same pool error up to 10 times. Say so, retry.
+        # the scenario runner retries the same pool error up to 10 times too. Say so, retry.
         print(json.dumps({"retry_after": r.message, "attempt": attempts}), flush=True)
         await c.wait_for_block(await c.block() + 3, timeout=120)
         r = await c.execute(bt.SetWeights(netuid=netuid, uids=[1], weights=[1.0]), owner)
         attempts += 1
     rr = (r.data or {}).get("reveal_round")
-    print(json.dumps({"set_weights": r.success, "message": r.message, "reveal_round": rr}))
+    print(json.dumps({"set_weights": r.success, "message": r.message, "reveal_round": rr,
+                      "retries": attempts - 1}))  # fmt: skip
     if not r.success:
         return 1
     commit_block = int(str(r.extrinsic_id).split("-", 1)[0])

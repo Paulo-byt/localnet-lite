@@ -66,7 +66,23 @@ def crv3_reveal(text: str) -> dict[str, int | bool] | None:
     return nums | {"exact": m.group("by") == "at"}
 
 
+RETRIES = re.compile(r'^\{"set_weights":.*"retries": (\d+)', re.M)
+
+
+def crv3_retries(text: str) -> int | None:
+    """How many times the probe retried SetWeights after the pool rejected it (U5)."""
+    m = RETRIES.search(text)
+    return int(m.group(1)) if m else None
+
+
 def crv3_result(text: str) -> str:
+    result = _crv3_verdict(text)
+    if (n := crv3_retries(text)) is not None:
+        result += f" [pool retries: {n}]"
+    return result
+
+
+def _crv3_verdict(text: str) -> str:
     last = _last_line(text)
     if r := crv3_reveal(text):
         waited = r["reveal"] - r["commit"]

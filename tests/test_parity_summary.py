@@ -120,6 +120,24 @@ def test_a_late_reveal_is_named_in_the_comparison(tmp_path) -> None:
     assert why.endswith("same rule; Lite revealed after the due block, waiting for its drand pulse")
 
 
+@pytest.mark.parametrize("n", [0, 3])
+def test_the_pool_retries_used_are_in_the_line(tmp_path, n) -> None:
+    """Phase 8C: the probe logs how many SetWeights retries the pool flake (U5) cost."""
+    art = tmp_path / "art"
+    art.mkdir()
+    report = CRV3_REAL.replace('{"set_weights": true}', f'{{"set_weights": true, "retries": {n}}}')
+    artifact(art, crv3_real=report)
+    (line,) = ps.summary(art, scenarios(tmp_path))
+    assert line.endswith(f"[pool retries: {n}]")
+    assert ps.crv3_retries(report) == n and ps.crv3_retries(CRV3_REAL) is None
+
+
+def test_the_probe_allows_ten_attempts() -> None:
+    from .test_crv3 import _probe
+
+    assert _probe().MAX_ATTEMPTS == 10
+
+
 def test_cli(tmp_path, capsys) -> None:
     artifact(tmp_path, compat=COMPAT + "PARITY\n")
     assert ps.main([str(tmp_path)]) == 0

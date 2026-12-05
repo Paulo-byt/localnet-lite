@@ -326,6 +326,26 @@ def alpha_sigmoid(
     return max(low, min(high, alpha))
 
 
+def _walk(row: list[tuple[int, int]], n: int) -> dict[int, int]:
+    """The value compute_liquid_alpha_values_sparse reads for each column j = 0..n-1: it walks
+    the row with a forward-only iterator, skipping entries whose column is below j. A row in
+    ascending column order reads exactly; an unsorted one (stored weights keep the order the
+    validator sent them, and bonds the order of those weights) reads 0 for every entry after
+    the first one out of order. That is what the runtime does, so it is what Lite does."""
+    out: dict[int, int] = {}
+    k = 0
+    for j in range(n):
+        while k < len(row):
+            col, val = row[k]
+            if col < j:
+                k += 1
+                continue
+            if col == j:
+                out[j] = val
+            break
+    return out
+
+
 def liquid_alphas(
     weights: Sparse, bonds: Sparse, consensus: list[int], la: LiquidAlpha
 ) -> list[list[int]]:
@@ -334,8 +354,9 @@ def liquid_alphas(
     high = fx.div(fx.from_int(la.alpha_high), fx.from_int(fx.U16_MAX))
     steep = int(la.steepness) << F32
     out = []
+    n = len(consensus)
     for w_row, b_row in zip(weights, bonds, strict=True):
-        w, b = dict(w_row), dict(b_row)
+        w, b = _walk(w_row, n), _walk(b_row, n)
         out.append(
             [
                 alpha_sigmoid(c, w.get(j, 0), b.get(j, 0), low, high, steep)

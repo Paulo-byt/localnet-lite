@@ -158,12 +158,13 @@ def compare(fixture: dict) -> Report:
     null = p["consensus"] == "Null"
     single = p["mechanisms"] == 1
 
-    outs = []
+    outs, traces = [], []
     for k, m in enumerate(fixture["mechs"]):
         events = m["outputs"].get("server_emission")
         mining = sum(events) if events else 0
         trace = yuma.EpochTrace()
         first = yuma.epoch(epoch_input(fixture, k, mining=mining), trace)
+        traces.append(trace)
         rao = None
         if single and not null:
             rao = solve_budget(trace.norm_combined, fixture["outputs"]["emission"], skip)
@@ -174,6 +175,8 @@ def compare(fixture: dict) -> Report:
             emission = fixture["outputs"]["emission"]
             v_units = [max(0, e - s) for e, s in zip(emission, events or [0] * n, strict=False)]
             out = yuma.epoch(epoch_input(fixture, k, mining=mining, dividend=sum(v_units)))
+            if single:
+                rep.budget = mining + sum(v_units)
         elif rao is not None:
             out = yuma.epoch(epoch_input(fixture, k, rao=rao, mining=mining, dividend=rao - mining))
         else:
@@ -231,11 +234,114 @@ def compare(fixture: dict) -> Report:
                 if u not in skip:
                     f.add(f"uid {u}", lite[u], _at(chain[key], u))
     else:
-        rep.notes.append(
-            f"{p['mechanisms']} mechanisms: compared per mechanism; the subnet-level folds "
-            "(weighted by each mechanism's emission split) are not compared"
-        )
+        _compare_folds(rep, fixture, outs, traces, skip)
     return rep
+
+
+def split_emissions(alpha: int, split: list[int] | None, k: int) -> list[int]:
+    """mechanism.rs split_emissions: by MechanismEmissionSplit (u16 shares), or evenly; the
+    truncation's remainder goes to mechanism 0."""
+    if split is not None and len(split) == k:
+        out = [alpha * s // U16_MAX for s in split]
+    else:
+        out = [alpha // k] * k
+    out[0] += alpha - sum(out)
+    return out
+
+
+def _acc(existing: int, added: int, weight: int, cap: int | None = None) -> int:
+    """weighted_acc_u16 / weighted_acc_alpha: existing + added x weight in U64F64, floored."""
+    v = ((existing << 64) + added * weight) >> 64
+    return min(v, cap) if cap is not None else v
+
+
+def _fold(values: list[list[int]], weights: list[int], cap: int | None) -> list[int]:
+    out = [0] * len(values[0])
+    for vals, w in zip(values, weights, strict=True):
+        out = [_acc(a, v, w, cap) for a, v in zip(out, vals, strict=True)]
+    return out
+
+
+def _sub_weights(subs: list[int], total: int) -> list[int]:
+    if total == 0:
+        return [1 << 64 if m == 0 else 0 for m in range(len(subs))]
+    return [(s << 64) // total for s in subs]
+
+
+def _compare_folds(rep: Report, fixture: dict, outs, traces, skip: set[int]) -> None:
+    """Several mechanisms (epoch_per_mechanism_with_budgets): the subnet-level outputs are
+    each mechanism's, weighted by its share of the epoch's budget and folded in order. The
+    whole budget is recovered as the one integer for which the fold reproduces every stored
+    emission (Yuma); for Null, the validators' budget per mechanism likewise."""
+    p, n = fixture["params"], fixture["neurons"]["n"]
+    k = len(outs)
+    chain = fixture["outputs"]
+    split = p.get("mechanism_split")
+    stored = chain["emission"]
+    keep = [u for u in range(n) if u not in skip]
+    events = [m["outputs"].get("server_emission") or [0] * n for m in fixture["mechs"]]
+    weights = None
+    emission = None
+    if p["consensus"] != "Null":
+        norms = [t.norm_combined for t in traces]
+        # Each mechanism's emission is share x its budget (split_emissions(T)), and the fold
+        # weights it again by budget / T: the stored emissions sum to about T x sum(w^2),
+        # less truncation (one per uid and mechanism, and shares summing to just under 1).
+        # So T is searched around sum / sum(w^2), wide enough for both.
+        stored_sum = sum(stored[u] for u in keep)
+        probe = split_emissions(10**18, split, k)
+        w2 = sum((s * s) for s in probe) / 10**36  # sum of squared budget fractions
+        centre = int(stored_sum / w2) if w2 else stored_sum
+        width = int((2 * n * k + 64) / max(w2, 1e-9)) + centre // 10**8 + 64
+        for total in range(max(stored_sum, centre - width), centre + width + 1):
+            subs = split_emissions(total, split, k)
+            ws = _sub_weights(subs, total)
+            per = [[(norms[m][u] * subs[m]) >> 32 for u in range(n)] for m in range(k)]
+            folded = _fold(per, ws, None)
+            if all(folded[u] == stored[u] for u in keep):
+                weights, emission, rep.budget = ws, folded, total
+                break
+    else:
+        miners = [sum(e) for e in events]
+        validators_total = sum(max(0, stored[u] - sum(e[u] for e in events)) for u in range(n))
+        inp = epoch_input(fixture, 0)
+        shares = [s if s > 0 else 0 for s in inp.stake_bits]
+        # the validators' budget is split per pool (local and root separately), so a
+        # mechanism's part can differ from split(total) by a few units: try those
+        base = split_emissions(validators_total, split, k)
+        for d in sorted(range(-4 * k, 4 * k + 1), key=abs):
+            v = [base[0] + d, *base[1:-1], base[-1] - d] if k > 1 else base
+            if min(v) < 0:
+                continue
+            paid = [yuma.apportion_units(shares, v[m]) for m in range(k)]
+            trial = [sum(events[m][u] + paid[m][u] for m in range(k)) for u in range(n)]
+            if all(trial[u] == stored[u] for u in keep):
+                emission = trial
+                subs = [miners[m] + v[m] for m in range(k)]
+                weights = _sub_weights(subs, sum(subs))
+                rep.budget = sum(subs)
+                break
+    if weights is None:
+        rep.notes.append("no budget reproduces every stored emission through the fold")
+        return
+    for name, values, cap in (
+        ("consensus", [o.consensus for o in outs], U16_MAX),
+        ("dividends", [o.dividends for o in outs], U16_MAX),
+        ("validator trust", [o.validator_trust for o in outs], U16_MAX),
+        ("stake weight", [o.stake_weight for o in outs], U16_MAX),
+    ):
+        lite = _fold(values, weights, cap)
+        f = rep.fields.setdefault(name, FieldResult())
+        for u in keep:
+            f.add(f"uid {u}", lite[u], _at(chain[name.replace(" ", "_")], u))
+    for name, lite in (
+        ("active", [any(o.active[u] for o in outs) for u in range(n)]),
+        ("validator permit", [any(o.new_validator_permit[u] for o in outs) for u in range(n)]),
+        ("emission", emission),
+    ):
+        f = rep.fields.setdefault(name, FieldResult())
+        for u in keep:
+            f.add(f"uid {u}", lite[u], _at(chain[name.replace(" ", "_")], u))
 
 
 def _at(xs: list, i: int):

@@ -762,3 +762,40 @@ only. A test forbids `--extra-index-url` in both.
 - **TROUBLESHOOTING:** every new message, checked by test.
 - **LIMITATIONS:** L25 (fixed); B14 to B16 (by design: fork approximations, warp and drand
   time, why's 4 epochs).
+
+## Phase 8C, Part E (5 Dec): 0.2.0 on TestPyPI
+
+- 0.2.0 (`2c5a0d6`, CHANGELOG entry) was published to TestPyPI (run 47511884410): author Paul
+  Adesola with no email, Requires-Python `>=3.11, <3.14`.
+- Install from the index (run 47511967708) passed all 7 jobs (Linux and macOS × 3.11, 3.12,
+  3.13; Windows × 3.13). Each installed bittensor 11.3.7 and bittensor-core 0.1.14.
+- Two Ubuntu jobs found 0.2.0 on their second try: the stale-index wait from Part 0 worked
+  without a re-run.
+- The real PyPI is left to the owner.
+
+## Phase 8C, Part F (5 Dec): final audit
+
+- **Claims sweep:**
+  - README, the landing page and the docs now carry the fork, warp and why story and the 133
+    of 133 result.
+  - LITE_CHAIN_SPEC §7 ("APPROXIMATE: not Yuma") and D12's "not ported" list are marked as
+    superseded, and `state.py`'s docstring is corrected.
+  - No file names Juwonlo as author or copyright holder.
+- **Memory:**
+  - Laptop: 170.9, 171.1 and 171.3 MB (chain + miner + validator), unchanged from Phase 8B
+    and well inside the 10% budget.
+  - A forked 256-neuron subnet's chain process uses 29.8 MB after loading, and peaks at
+    30.1 MB after a 5,000-block warp.
+- **Soak:** 60 minutes (run 47502622646), FLAT. Weights were set 142 times and nothing was
+  left running.
+- **Demo:** `demo.ps1` ran twice in a row in both flows (Lite, Fork, Lite, Fork). All four
+  exited 0, printed "Done. Nothing left running." and left no process (65, 97, 64 and 79 s).
+- **LIMITATIONS, final:**
+  - **Fixed:** L1 to L25.
+  - **Upstream:** U1 to U7, and U9.
+  - **By design:** B2, B5, B6, B7, B10, B11, B13, B14, B15 and B16.
+  - **Not yet:** B8.
+- **CI:** all five workflows green on every commit pushed in this phase (CI, Real mode and
+  parity, Fresh user, Landing page, Soak). The first push of `lnl fork` (`6d98cf0`) went red
+  on two tests. One was too fast for Linux and macOS runners; in the other, the console width
+  split a message across lines. Both were fixed in `63fb0d7`.

@@ -16,6 +16,11 @@ publish run 47475895813) and installed as step 3 says on Linux and macOS with Py
 47480555265, an attestation for each file) and installs from PyPI alone on all 7
 Python/OS jobs (run 47480860855).
 
+**Status (5 Dec, later):** 0.2.0 is on TestPyPI (<https://test.pypi.org/project/localnet-lite/0.2.0/>,
+publish run 47511884410, from `2c5a0d6`). It installed on all 7 Python/OS jobs (run
+47511967708); two Ubuntu jobs found it on their second try, waiting out a stale index copy
+without a re-run. It is not on PyPI yet.
+
 A runner's copy of an index can list only the previous version for minutes after an upload
 (it happened on both runs above, and each needed a re-run). **Install from the index** now
 waits it out itself: up to 50 tries, 30 s apart, with pip's cache off. A version that isn't

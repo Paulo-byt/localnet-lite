@@ -625,3 +625,29 @@ only. A test forbids `--extra-index-url` in both.
   attempt 4: attempts 1–3 got no macOS runner (GitHub capacity), so the job never started.
 - The post-release doc switch (install from PyPI) is ready on the local branch
   `after-pypi-release`, not pushed.
+
+## After the PyPI release, and 0.1.1 (4–5 Dec)
+
+- **0.1.0 on PyPI** (published by the owner, run 47423288981, an attestation for each file):
+  **Install from the index** with index `pypi` passed on all three OSes (run 47425723913).
+- **Docs on PyPI:** the `after-pypi-release` branch went to main with a "published on PyPI
+  with full provenance" claim in README's Proof table and the landing page evidence
+  (`2d00ab2`, all five workflows green). The live landing page and README show
+  `"localnet-lite[sdk]"` from PyPI as the main install.
+- **0.1.1, a metadata and docs release** (`dffb5bd`, `a7d295e`, `60c74a5`):
+  - Python 3.11 to 3.13 on Linux and macOS (D23). CI's suite, the SDK jobs (suite with the
+    SDK, scaffold, all 7 scenarios), Fresh user's installs and Install from the index now run
+    3.11 and 3.12 there. All passed first time (531 passed with the SDK on each). Windows
+    stays 3.13: `lnl doctor` reports an older Python as an error and exits 1, and other
+    `lnl` commands refuse to run.
+  - Author Paul Adesola, with no email in the package metadata.
+  - README (the PyPI page): the PyPI install leads, and a plain `pip install localnet-lite`
+    is explained as the tool without the SDK, with the `[sdk]` command and the Windows
+    `--find-links` line.
+  - CI on `60c74a5`: all five workflows green.
+- **TestPyPI dry run for 0.1.1:** published (run 47475895813), then installed from TestPyPI
+  on 7 jobs (Linux and macOS × 3.11, 3.12, 3.13; Windows × 3.13), run 47475984918. Ubuntu
+  3.11 failed on attempt 1: its TestPyPI index still listed only 0.1.0 for all ten tries (a
+  stale index copy; the other six found 0.1.1). It passed on re-run, with no code change, so
+  **0.1.1 is the version for PyPI**. The real PyPI publish is left to the owner.
+- `lnl-real` is Shutdown; nothing is running.

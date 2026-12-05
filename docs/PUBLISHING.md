@@ -10,6 +10,12 @@ publish run 47417095039). It installed as step 3 says on Linux, Windows and macO
 (<https://pypi.org/project/localnet-lite/>, publish run 47423288981, with a provenance
 attestation for each file) and installs from PyPI alone on all three OSes (run 47425723913).
 
+**Status (5 Dec):** 0.1.1 is on TestPyPI (<https://test.pypi.org/project/localnet-lite/0.1.1/>,
+publish run 47475895813) and installed as step 3 says on Linux and macOS with Python 3.11,
+3.12 and 3.13, and on Windows with 3.13 (run 47475984918). It is not on PyPI yet. If a
+TestPyPI install job can't find a version that was just published, the index on that runner
+is stale (its error lists only older versions): re-run the job; don't bump the version.
+
 ## 0. bittensor-core is pinned (D22)
 
 `bittensor==11.3.7` depends on `bittensor-core` without an exact version, and PyPI now has

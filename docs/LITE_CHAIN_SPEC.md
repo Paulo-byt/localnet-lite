@@ -231,6 +231,12 @@ fine for Lite (each process signs its own) and documented as a known limitation.
 
 ## 7. Emission model (APPROXIMATE: not Yuma)
 
+> **Superseded.** This was the v1 plan. Lite now runs Yuma ported from the runtime
+> (DECISIONS.md D12), with the coinbase and pools ported too (D21), and the branches mainnet
+> uses (D24). It matches the official localnet field for field (parity CI), and every
+> mainnet subnet's epoch, 133 of 133 ([mainnet_yuma.md](evidence/mainnet_yuma.md)). The
+> original plan follows, for the record.
+
 > **This is a deliberately simplified approximation for local development. It is not
 > Yuma consensus, and numbers will differ from the real chain. Parity mode reports the
 > difference; never use Lite emissions to tune economics.**

@@ -26,6 +26,18 @@ times (12 in the last 5 minutes), and nothing was left running.
 | miner | 37.3 MB | 20.0 MB | -17.3 MB | -4.31 MB/h | 19.7 / 60.0 MB |
 | validator | 40.1 MB | 19.9 MB | -20.2 MB | -7.27 MB/h | 19.8 / 63.9 MB |
 
+**Re-run at the end of Phase 8C** (5 Dec, commit `69d5d13`, run
+[47502622646](https://github.com/Paulo-byt/localnet-lite/actions/runs/47502622646)), with
+`lnl why`'s epoch log, the commit-reveal mask, liquid alpha and fork support in Lite:
+**FLAT** again. Weights were set 142 times (12 in the last 5 minutes), and nothing was left
+running.
+
+| Process | after warm-up | at the end | growth | slope | min / max |
+|---|---|---|---|---|---|
+| lnl-state | 26.5 MB | 25.7 MB | -0.8 MB | -0.85 MB/h | 25.2 / 35.4 MB |
+| miner | 35.5 MB | 19.7 MB | -15.8 MB | -3.77 MB/h | 19.7 / 56.0 MB |
+| validator | 38.1 MB | 19.9 MB | -18.2 MB | -6.65 MB/h | 19.9 / 59.8 MB |
+
 The 3 Dec run's full minute-by-minute report follows.
 
 What changed to keep it flat (A3): Lite now keeps block timestamps and transaction results

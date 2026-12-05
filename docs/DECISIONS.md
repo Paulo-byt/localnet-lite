@@ -507,7 +507,9 @@ differences, each for a timing reason:
 
 **Not ported:** commit-reveal masking (Lite has no commit-reveal), the Null consensus type,
 mechanisms other than 0, root dividends (no root stake on a localnet), childkeys, collateral,
-and the alpha-in/TAO pool injection, which affects prices, not payouts.
+and the alpha-in/TAO pool injection, which affects prices, not payouts. (Later, D24: the
+commit-reveal mask, Null, liquid alpha, the exact mainnet stake vector and the mechanism fold
+are ported, for Lite and the mainnet replay.)
 
 ---
 
@@ -840,6 +842,12 @@ session, measured 188.0 MB, because lnl-state alone peaked at 62.3 MB. It didn't
 repeats, including one with the package's bytecode deleted, so it wasn't compilation. It's
 recorded here unexplained rather than left out. `lnl doctor` peaked at 39.4 MB. CI (run 47337527199):
 windows-latest 169.0 MB, macOS 179.1, Linux 184.6 (Linux as explained above).
+
+**Re-measured after Phase 8C (5 Dec):** three laptop runs at 170.9, 171.1 and 171.3 MB
+(lnl-state 45.4 to 46.0, miner 62.2 to 62.4, validator 63.1 to 63.4). That's within 0.1 MB of
+Phase 8B, so fork, warp and why left the footprint unchanged, and doctor's 171.4 MB floor
+stands. A forked 256-neuron mainnet subnet's chain process uses 29.8 MB after loading and
+30.1 MB at its peak after a 5,000-block warp.
 
 ---
 

@@ -6,7 +6,8 @@ one `Chain` on a single event loop, so every op is atomic.
 Fidelity: each transaction's checks follow the official pallet's order and use its exact
 error names (pallets/subtensor and admin-utils, read at the captured runtime, spec 497);
 the function each check mirrors is named in its docstring. Values default from the capture
-of the official localnet (defaults.py). Emissions are an APPROXIMATION, not Yuma (§7).
+of the official localnet (defaults.py). The epoch is Yuma, ported from the runtime (yuma.py,
+D12, D24); the coinbase and pools are ported too (D21).
 """
 
 from __future__ import annotations

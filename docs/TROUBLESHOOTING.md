@@ -109,3 +109,9 @@ the same order as the official localnet.
 | `registered HOTKEY but it is not in the metagraph` | The registration was accepted but the neuron didn't appear (it was pruned, or another subnet). | Check `LNL_NETUID`; re-run the miner. |
 | `registration attempt N failed, retrying: ...` | A transient registration error (on the official localnet's fast blocks); it retries up to 10 times. | Nothing, unless it gives up; then see the chain errors above. |
 | `no miner has published an ip:port after N s` / `no round set weights: did a miner register and serve?` | The validator found no served miner (it waits up to `--wait-for-miners` seconds, 120 by default); with `--rounds N`, it exits non-zero if no round set weights. | Start the miner first and wait for `miner uid N serving ...`; check that both use the same `LNL_NETUID`. |
+
+## Mainnet capture, `lnl fork`, `lnl why` and `lnl warp`
+
+| Message | Meaning | Fix |
+|---|---|---|
+| `subnet N: no epoch ran at block B (it was skipped or deferred)` | The block asked for is the subnet's `LastEpochBlock`, but the runtime skipped that epoch (its inputs were inconsistent) or deferred it to a later block, so there's nothing to read. | Ask for an earlier epoch block, or wait for the subnet's next epoch (one tempo later). |

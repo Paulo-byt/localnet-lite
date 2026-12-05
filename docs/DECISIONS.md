@@ -862,3 +862,29 @@ SDK jobs too (`sdk-extra`: the suite with the SDK, the scaffold, every scenario)
 `install` job and **Install from the index** install on 3.11 and 3.12 on Linux and macOS as
 well as 3.13 everywhere. Re-locking for the wider range changed no locked version; it only
 added the cp311 and cp312 wheels of the same versions.
+---
+
+## D24. Mainnet runs the same epoch code; Lite's Yuma replays it (2026-12-05)
+
+**Finding.** Mainnet (finney) runs runtime spec 498; the localnet image Lite is ported from
+runs 497 (24e1fc7b). The 498 release (commit d0263cbc3f, one commit after 24e1fc7b) changes
+only the spec version: its release notes say "no new runtime calls, storage migrations, or
+parameter changes", and the diff touches no pallet file. So one port serves both, and Lite
+supports both versions without a second code path.
+
+**What mainnet adds to the port.** Mainnet subnets use epoch branches no localnet subnet in
+our scenarios reaches, all in the same `epoch_mechanism_with_budgets`: the exact I64F64 stake
+vector (inherited alpha plus inherited TAO x TaoWeight, where TaoWeight is a u64 share of
+u64::MAX), the commit-reveal column mask, liquid alpha (Yuma3 only), the Null consensus, and
+several mechanisms per subnet. `lite/yuma.py` now ports each of them; Lite's own epochs take
+the same path as before (the full suite and parity are unchanged), plus the commit-reveal mask.
+
+**How an epoch is replayed** (`capture.py`, `replay.py`). Inputs are read at the epoch block
+B-1, with weights at B when commit-reveal is on (that block reveals them before the epoch)
+and the commit queue at B; outputs at B. The budget is not stored after the epoch, so it is
+recovered from the chain's own outputs: the miners' share from the
+`IncentiveAlphaEmittedToMiners` event, the whole budget as the one integer that reproduces
+every stored emission. First laptop check (two subnets, a few dozen reads): subnets 64 and 1
+(classic Yuma; commit-reveal off and on) match exactly on every stored output. The full
+capture runs in GitHub Actions (`mainnet-capture.yml`); results in
+`docs/evidence/mainnet_yuma.md`.

@@ -115,3 +115,11 @@ the same order as the official localnet.
 | Message | Meaning | Fix |
 |---|---|---|
 | `subnet N: no epoch ran at block B (it was skipped or deferred)` | The block asked for is the subnet's `LastEpochBlock`, but the runtime skipped that epoch (its inputs were inconsistent) or deferred it to a later block, so there's nothing to read. | Ask for an earlier epoch block, or wait for the subnet's next epoch (one tempo later). |
+| `lnl why: no subnet has run an epoch yet; wait one tempo, or lnl warp` | No subnet on the Lite chain has reached its first epoch, so there is nothing to explain yet. | Wait one tempo (10 blocks on Lite's default subnets), or `lnl warp` past it. |
+| `subnet N has run no epoch yet (one runs every T blocks; lnl warp gets there at once)` | That subnet was created less than one tempo ago. | Wait, or `lnl warp T`. |
+| `no epoch of subnet N at block B is kept; Lite keeps the last 4: blocks ...` | `lnl why --block` asked for an epoch older than the last four Lite keeps per subnet. | Use one of the blocks listed, or leave out `--block` for the latest. |
+| `uid U is not on subnet N (it has uids 0 to M)` | The uid isn't registered on that subnet. | Check the uid (`lnl top`) and `--netuid`. |
+| `no Real-mode node answers at URL; start one with lnl up --real` | `lnl why --real` found no Real-mode node to read the epoch from. | `lnl up --real`, or pass `--real-endpoint`. |
+| `lnl warp works on Lite only: a real node makes blocks at its own pace, so Real mode can't be fast-forwarded` | `lnl warp --real`: the official node produces blocks on its own clock; nothing can skip it ahead. | Run the same steps on Lite (`lnl up`, or `lnl fork`) and warp there. |
+| `lnl warp needs a positive number of blocks` | `lnl warp 0` or a negative count. | Give the number of blocks to skip, e.g. `lnl warp 5000`. |
+| `N weight commits dropped: their drand round wasn't out before their reveal epoch ended` (in the warp summary) | Commit-reveal weights are revealed with a drand pulse, which arrives in real time; a warp moves blocks, not time, so commits made before it can expire unrevealed. As on the chain, an expired commit is dropped. | Warp with commit-reveal off, or let validators commit again after the warp. |

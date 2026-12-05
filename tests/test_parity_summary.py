@@ -31,7 +31,7 @@ CRV3_REAL = crv3(1262, 1270, 1270)  # Real: 8 blocks before
 
 def artifact(tmp_path: Path, **reports: str) -> Path:
     for name, text in reports.items():  # crv3_lite -> parity-crv3-lite.txt
-        path = tmp_path / f"parity-{name.replace('crv3_', 'crv3-')}.txt"
+        path = tmp_path / f"parity-{name.replace('crv3_', 'crv3-').replace('why_', 'why-')}.txt"
         path.write_text(text, encoding="utf-8")
     return tmp_path
 
@@ -136,6 +136,27 @@ def test_the_probe_allows_ten_attempts() -> None:
     from .test_crv3 import _probe
 
     assert _probe().MAX_ATTEMPTS == 10
+
+
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        (2 * "  This replay matches what the chain stored (incentive 4/4, dividends 4/4).\n",
+         "replay matches the chain (incentive 4/4, dividends 4/4)"),
+        ("  This replay matches what the chain stored (incentive 4/4).\n"
+         "  This replay DIFFERS from what the chain stored (incentive 3/4, dividends 4/4).\n",
+         "DIFFERS: incentive 3/4, dividends 4/4"),
+        ("Traceback (most recent call last):\n", ps.NO_RESULT),
+    ],
+)  # fmt: skip
+def test_lnl_why_on_real(tmp_path, text, want) -> None:
+    """Phase 8C: `lnl why --real` replays an epoch of the official localnet; the CI summary
+    says whether the replay matched what the chain stored."""
+    art = tmp_path / "art"
+    art.mkdir()
+    artifact(art, why_real=text)
+    (line,) = ps.summary(art, scenarios(tmp_path))
+    assert line.startswith("lnl why on Real, replayed") and line.endswith(want)
 
 
 def test_cli(tmp_path, capsys) -> None:

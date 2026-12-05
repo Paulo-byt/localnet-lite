@@ -101,6 +101,18 @@ jobs:
           LNL_MODE=real LNL_REAL_ENDPOINT=ws://127.0.0.1:9944 uv run python -m localnet_lite.real_setup
           uv run python tools/crv3_probe.py ws://127.0.0.1:9944 2>&1 | tee parity-crv3-real.txt
           uv run python tools/crv3_probe.py lite 2>&1 | tee parity-crv3-lite.txt
+      # Phase 8C, A: lnl why --real reads the newest subnet's latest epoch off the official
+      # localnet (the commit-reveal probe's: weights revealed by drand) and replays it through
+      # Lite's Yuma; it must match what the chain stored.
+      - name: lnl why on the official localnet, replayed
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          for uid in 1 0; do
+            uv run lnl why $uid --real --real-endpoint ws://127.0.0.1:9944 2>&1 | tee -a parity-why-real.txt
+          done
+          grep -q "This replay matches what the chain stored" parity-why-real.txt
+          ! grep -q "DIFFERS" parity-why-real.txt
       - name: Dispatch weights for estimate_weight (Phase 8B)
         if: success() || failure()
         run: |

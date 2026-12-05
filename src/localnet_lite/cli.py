@@ -455,3 +455,142 @@ def status() -> None:
     )
     if s.get("drand"):
         console.print(f"[yellow]{s['drand']}[/]")
+
+
+@app.command()
+def why(
+    uid: Annotated[int, typer.Argument(help="The neuron's uid.")],
+    netuid: Annotated[
+        int | None,
+        typer.Option(help="The subnet (default: the newest subnet that has run an epoch)."),
+    ] = None,
+    block: Annotated[
+        int | None,
+        typer.Option(help="The epoch's block (default: the latest; Lite keeps the last 4)."),
+    ] = None,
+    detail: Annotated[bool, typer.Option(help="Every step, not just the main reasons.")] = False,
+    json_out: Annotated[bool, typer.Option("--json", help="The full result as JSON.")] = False,
+    real_mode: Annotated[
+        bool,
+        typer.Option(
+            "--real",
+            help="Explain an epoch of the Real-mode chain: its inputs are read off the chain "
+            "and replayed through Lite's Yuma.",
+        ),
+    ] = False,
+    real_endpoint: Annotated[
+        str | None, typer.Option(help="With --real: the node (default: as lnl parity).")
+    ] = None,
+) -> None:
+    """Explain why a neuron got its incentive, dividends and emission in an epoch."""
+    import json
+
+    from localnet_lite import why as why_mod
+
+    console = Console()
+    try:
+        if real_mode:
+            result = _why_real(uid, netuid, block, real_endpoint)
+        else:
+            from localnet_lite.lite import service
+
+            run = service.read_state(_state_dir())
+            if run is None or not service.alive(run):
+                console.print("Lite chain is not running. Start it with: lnl up (or lnl fork)")
+                raise typer.Exit(1)
+            result = service.call(run, "why", timeout=60, netuid=netuid, uid=uid, block=block)
+    except (RuntimeError, ValueError) as e:
+        msg = str(e).removeprefix("ValueError: ")
+        console.print(f"[red]lnl why:[/] {msg}")
+        raise typer.Exit(1) from None
+    if json_out:
+        print(json.dumps(result, indent=1))
+    else:
+        print(why_mod.render(result, detail=detail))
+
+
+def _why_real(uid: int, netuid: int | None, block: int | None, endpoint: str | None) -> dict:
+    """Read the epoch off the Real-mode chain (read-only) and replay it through Lite's Yuma."""
+    import asyncio
+    import os
+
+    _require_sdk()
+    from localnet_lite import capture, real, replay
+    from localnet_lite import why as why_mod
+    from localnet_lite._connect import real_endpoint as default_endpoint
+
+    url = endpoint or default_endpoint()
+    if not endpoint:
+        from localnet_lite._connect import check_real_link
+
+        check_real_link()
+    if not real.rpc_ready(url):
+        raise RuntimeError(f"no Real-mode node answers at {url}; start one with lnl up --real")
+    os.environ["LNL_MODE"], os.environ["LNL_REAL_ENDPOINT"] = "real", url
+
+    async def go() -> dict:
+        import bittensor as bt
+
+        import localnet_lite
+
+        async with localnet_lite.connect() as c:
+            n = netuid
+            if n is None:
+                added = await c.query_map(bt.storage.SubtensorModule.NetworksAdded, [])
+                n = max(int(k) for k, on in added if on and int(k) != 0)
+            return await capture.capture_epoch(c, n, block)
+
+    fx = asyncio.run(go())
+    inp, _ = replay.explain_inputs(fx)
+    stored = dict(fx["outputs"])
+    stored["incentive"] = fx["mechs"][0]["outputs"]["incentive"]
+    b = fx["epoch_block"]
+    return why_mod.explain(
+        inp,
+        uid,
+        netuid=fx["netuid"],
+        block=b,
+        hotkeys=fx["neurons"]["hotkeys"],
+        source=f"Real mode: the epoch's inputs read off the chain (blocks {b - 1} and {b}) "
+        "and replayed through Lite's Yuma",
+        stored=stored,
+    )
+
+
+@app.command()
+def warp(
+    blocks: Annotated[int, typer.Argument(help="How many blocks to fast-forward.")],
+    real_mode: Annotated[
+        bool, typer.Option("--real", help="Refused: a real node can't be fast-forwarded.")
+    ] = False,
+) -> None:
+    """Fast-forward the Lite chain: every block runs (epochs, emission, immunity), quickly."""
+    from localnet_lite import warp as warp_mod
+
+    console = Console()
+    if real_mode:
+        console.print(f"[red]{warp_mod.REAL_REFUSAL}.[/]")
+        raise typer.Exit(2)
+    from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn
+
+    from localnet_lite.lite import service
+
+    run = service.read_state(_state_dir())
+    if run is None or not service.alive(run):
+        console.print("Lite chain is not running. Start it with: lnl up (or lnl fork)")
+        raise typer.Exit(1)
+
+    def call(op: str, **kw):
+        return service.call(run, op, timeout=120, **kw)
+
+    try:
+        with Progress(
+            TextColumn("warping"), BarColumn(), MofNCompleteColumn(), TextColumn("blocks"),
+            console=console, transient=True,
+        ) as bar:  # fmt: skip
+            task = bar.add_task("warp", total=blocks)
+            summary = warp_mod.run(call, blocks, lambda done, _: bar.update(task, completed=done))
+    except (RuntimeError, ValueError) as e:
+        console.print(f"[red]lnl warp:[/] {str(e).removeprefix('ValueError: ')}")
+        raise typer.Exit(1) from None
+    print(warp_mod.render(summary))

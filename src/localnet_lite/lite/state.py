@@ -38,6 +38,8 @@ RECENT_RESULTS = 4096
 # 13889 is the runtime default (subtensor docs, hyperparameters/activity-cutoff-factor);
 # the capture recorded its bounds (1000..50000). Found by `lnl parity` (D10).
 ACTIVITY_CUTOFF_FACTOR_MILLI = 13_889
+EPOCH_LOG = 4  # epochs per subnet `lnl why` can explain
+LITE_EPOCH = "Lite's own epoch: the exact inputs and intermediates it used"
 
 # Coinbase (run_coinbase.rs, subnets/emission_weights.rs at 24e1fc7b; D12). Emission weights
 # are u64 parts of u64::MAX: owner = InitialSubnetOwnerCut (11796/65535, about 18%), the
@@ -262,6 +264,9 @@ class Subnet:
     excess_tao: int = 0  # SubnetExcessTao: this block's excess TAO that bought alpha
     # TimelockedWeightCommits (mechanism 0): epoch -> [(hotkey, block, commit, reveal round)]
     commits: dict[int, list[tuple[str, int, bytes, int]]] = field(default_factory=dict)
+    # the last EPOCH_LOG epochs' exact inputs and hotkeys, for `lnl why` (rows are shared
+    # with the live state until they change, so this costs little)
+    epoch_log: deque = field(default_factory=lambda: deque(maxlen=EPOCH_LOG))
 
     def uid_of(self, hotkey: str) -> int | None:
         return next((n.uid for n in self.neurons if n.hotkey == hotkey), None)
@@ -301,6 +306,8 @@ class Chain:
         self.gate_bar = 0  # EmissionGateBar (U64F64 bits); 0 until first computed
         self.commitments = Commitments()  # the Commitments pallet (lite/commitments.py)
         self.dropped_commits = 0  # weight commits that expired unrevealed (reveal_commits.rs)
+        # neurons replaced by a registration into a full subnet (`lnl warp` reports them)
+        self.deregistered: deque[dict] = deque(maxlen=RECENT_RESULTS)
         self.mev_key = encapsulation_key()
         self.genesis = _hash("lnl-genesis", defaults.spec_version)
         self.free[DEV_COLDKEYS["alice"]] = defaults.alice_free_rao
@@ -600,6 +607,68 @@ class Chain:
             self.produce_block()
         return self.head
 
+    # -- lnl warp: fast-forward, every block produced exactly as the clock would --------------
+    def op_warp_mark(self) -> dict:
+        """Where a warp starts: compared with the end by op_warp_summary."""
+        return {
+            "block": self.head,
+            "subnets": {
+                str(k): [sn.epoch_index, sn.alpha_out_issued] for k, sn in self.subnets.items()
+            },
+            "deregistered": self._dereg_count(),
+            "dropped_commits": self.dropped_commits,
+        }
+
+    def _dereg_count(self) -> int:
+        return self.deregistered[-1]["seq"] if self.deregistered else 0
+
+    def op_warp(self, n: int) -> int:
+        """Produce n blocks now (each with its block step: epochs, emission, reveals, price
+        decay). The CLI calls this in short chunks so connected clients are answered between
+        them."""
+        for _ in range(max(0, int(n))):
+            self.produce_block()
+        return self.head
+
+    def op_warp_summary(self, mark: dict) -> dict:
+        """What happened since `mark`: epochs and alpha emitted per subnet, immunity periods
+        that ended, neurons deregistered, weight commits dropped."""
+        start = int(mark["block"])
+        gone = [d for d in self.deregistered if d["seq"] > int(mark["deregistered"])]
+        subnets = []
+        for k, sn in sorted(self.subnets.items()):
+            if k == 0:
+                continue
+            e0, a0 = mark["subnets"].get(str(k), [0, 0])
+            immunity = int(sn.params["ImmunityPeriod"])
+            ended = [
+                {"uid": n.uid, "hotkey": n.hotkey, "block": n.registered_at + immunity}
+                for n in sn.neurons
+                if start < n.registered_at + immunity <= self.head and n.hotkey != sn.owner_hotkey
+            ]
+            ended += [  # neurons since replaced: their immunity ended before they went
+                {"uid": d["uid"], "hotkey": d["hotkey"], "block": d["registered_at"] + immunity}
+                for d in gone
+                if d["netuid"] == k and start < d["registered_at"] + immunity <= d["block"]
+            ]
+            ended.sort(key=lambda e: (e["block"], e["uid"]))
+            subnets.append(
+                {
+                    "netuid": k,
+                    "epochs": sn.epoch_index - int(e0),
+                    "alpha_emitted_rao": sn.alpha_out_issued - int(a0),
+                    "immunity_ended": ended,
+                }
+            )
+        return {
+            "from": start,
+            "to": self.head,
+            "blocks": self.head - start,
+            "subnets": subnets,
+            "deregistered": gone,
+            "dropped_commits": self.dropped_commits - int(mark["dropped_commits"]),
+        }
+
     def stats(self) -> dict:
         out = {
             "head": self.head,
@@ -783,6 +852,17 @@ class Chain:
         ]
         _ensure(bool(prunable), "NoNeuronIdAvailable")
         victim = min(prunable, key=lambda n: (n.emission, n.registered_at, n.uid))
+        self.deregistered.append(
+            {
+                "seq": self._dereg_count() + 1,
+                "block": self.head,
+                "netuid": sn.netuid,
+                "uid": victim.uid,
+                "hotkey": victim.hotkey,
+                "registered_at": victim.registered_at,
+                "replaced_by": hotkey,
+            }
+        )
         sn.weights.pop(victim.uid, None)
         sn.neurons[victim.uid] = Neuron(victim.uid, hotkey, coldkey, self.head, self.head)
         return victim.uid
@@ -1237,29 +1317,30 @@ class Chain:
         sn.pending_server = sn.pending_validator = sn.pending_owner_cut = 0
         p = sn.params
         ns = sn.neurons
-        out = yuma.epoch(
-            yuma.EpochInput(
-                n=len(ns),
-                current_block=self.head,
-                activity_cutoff=self.activity_cutoff(sn),
-                last_update=[n.last_update for n in ns],
-                block_at_registration=[n.registered_at for n in ns],
-                stake_rao=[n.alpha_stake for n in ns],
-                stake_threshold=int(self.globals.get("StakeThreshold") or 0),
-                owner_uid=sn.owner_uid,
-                validator_permit=[n.validator_permit for n in ns],
-                max_allowed_validators=int(p["MaxAllowedValidators"]),
-                weights=sn.weights,
-                bonds=sn.bonds,
-                kappa=int(p["Kappa"]),
-                bonds_penalty=int(p.get("BondsPenalty", U16_MAX)),
-                bonds_moving_average=int(p["BondsMovingAverage"]),
-                bond_cutoff_block=sn.last_step + 1 if sn.last_step else self.head - int(p["Tempo"]),
-                mining_budget=server,
-                dividend_budget=validator,
-                yuma3=bool(p.get("Yuma3On", True)),
-            )
+        inp = yuma.EpochInput(
+            n=len(ns),
+            current_block=self.head,
+            activity_cutoff=self.activity_cutoff(sn),
+            last_update=[n.last_update for n in ns],
+            block_at_registration=[n.registered_at for n in ns],
+            stake_rao=[n.alpha_stake for n in ns],
+            stake_threshold=int(self.globals.get("StakeThreshold") or 0),
+            owner_uid=sn.owner_uid,
+            validator_permit=[n.validator_permit for n in ns],
+            max_allowed_validators=int(p["MaxAllowedValidators"]),
+            weights=dict(sn.weights),
+            bonds=dict(sn.bonds),
+            kappa=int(p["Kappa"]),
+            bonds_penalty=int(p.get("BondsPenalty", U16_MAX)),
+            bonds_moving_average=int(p["BondsMovingAverage"]),
+            bond_cutoff_block=sn.last_step + 1 if sn.last_step else self.head - int(p["Tempo"]),
+            mining_budget=server,
+            dividend_budget=validator,
+            yuma3=bool(p.get("Yuma3On", True)),
+            commit_blocks=self._commit_blocks(sn),
         )
+        out = yuma.epoch(inp)
+        sn.epoch_log.append((self.head, inp, [n.hotkey for n in ns], LITE_EPOCH))
         sn.last_epoch = self.head
         sn.epoch_index += 1  # SubnetEpochIndex, which commit-reveal keys commits by
         for n in ns:
@@ -1298,6 +1379,56 @@ class Chain:
                 credited = fixed.to_int(take) + fixed.to_int(fixed.sub(divs, take))
                 self._add_alpha(sn, n.hotkey, n.coldkey, credited)
         sn.last_step = self.head
+
+    def _commit_blocks(self, sn: Subnet) -> list[int | None] | None:
+        """run_epoch.rs commit-reveal column mask: each uid's earliest unexpired commit block
+        (is_commit_expired: current epoch > commit epoch + reveal period), or None when
+        commit-reveal is off. At the epoch the runtime's SubnetEpochIndex is already one up."""
+        if not sn.params.get("CommitRevealWeightsEnabled"):
+            return None
+        period = int(sn.params.get("RevealPeriodEpochs") or crv3.DEFAULT_REVEAL_PERIOD)
+        current = sn.epoch_index + 1
+        out: list[int | None] = [None] * len(sn.neurons)
+        for commit_epoch, queue in sn.commits.items():
+            if current > commit_epoch + period:
+                continue
+            for who, block, *_ in queue:
+                uid = sn.uid_of(who)
+                if uid is not None:
+                    out[uid] = block if out[uid] is None else min(out[uid], block)
+        return out
+
+    def op_why(self, netuid: int | None, uid: int, block: int | None = None) -> dict:
+        """`lnl why`: explain one uid's result in one of the subnet's last epochs. Without a
+        netuid: the newest subnet that has run an epoch."""
+        from localnet_lite import why
+
+        if netuid is None:
+            have = [k for k, s in self.subnets.items() if k != 0 and s.epoch_log]
+            if not have:
+                raise ValueError("no subnet has run an epoch yet; wait one tempo, or lnl warp")
+            netuid = max(have)
+        sn = self._subnet(int(netuid))
+        if not sn.epoch_log:
+            raise ValueError(
+                f"subnet {netuid} has run no epoch yet (one runs every {sn.params['Tempo']} "
+                "blocks; lnl warp gets there at once)"
+            )
+        blocks = [e[0] for e in sn.epoch_log]
+        found = [e for e in sn.epoch_log if block is None or e[0] == int(block)]
+        if not found:
+            raise ValueError(
+                f"no epoch of subnet {netuid} at block {block} is kept; Lite keeps the last "
+                f"{EPOCH_LOG}: blocks {', '.join(map(str, blocks))}"
+            )
+        at, inp, hotkeys, source = found[-1]
+        return why.explain(
+            inp, int(uid), netuid=int(netuid), block=at, hotkeys=hotkeys, source=source
+        )
+
+    def op_epochs(self, netuid: int) -> list[int]:
+        """The blocks of the epochs `lnl why` can explain on this subnet, oldest first."""
+        return [b for b, *_ in self._subnet(int(netuid)).epoch_log]
 
     @staticmethod
     def activity_cutoff(sn: Subnet) -> int:

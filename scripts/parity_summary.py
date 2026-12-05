@@ -12,7 +12,9 @@ scripts/demo.ps1 step 6 prints this. The artifact holds two kinds of report:
   `REVEALED: committed at block N, revealed at block M ...; due at block D ...` or
   `NOT REVEALED ...`). Reveals are reported in blocks against the block the reveal period
   made them due at, never in seconds (on Real the SDK returns after inclusion, so a reveal
-  can be in before the probe's first look, which read as "0 s").
+  can be in before the probe's first look, which read as "0 s");
+- `parity-why-real.txt`: `lnl why --real`, an epoch read off the official localnet and
+  replayed through Lite's Yuma (`This replay matches what the chain stored (...)`).
 
 Every line printed has a result: a report without one says so, rather than showing a blank.
 """
@@ -30,6 +32,7 @@ CHECKS = {
     "compat": "SDK calls used by real subnets",
     "crv3-lite": "commit-reveal probe, Lite",
     "crv3-real": "commit-reveal probe, Real",
+    "why-real": "lnl why on Real, replayed",
 }
 NO_RESULT = "no result in the report (see the CI run)"
 
@@ -117,6 +120,19 @@ def crv3_comparison(lite: str, real: str) -> str | None:
     return f"same rule; {late} revealed after the due block, waiting for its drand pulse"
 
 
+WHY = re.compile(r"This replay (matches|DIFFERS from) what the chain stored \((.+)\)\.")
+
+
+def why_result(text: str) -> str:
+    """`lnl why --real`: did each replayed epoch match what the chain stored?"""
+    found = WHY.findall(text)
+    if not found:
+        return NO_RESULT
+    if all(v == "matches" for v, _ in found):
+        return f"replay matches the chain ({found[-1][1]})"
+    return "DIFFERS: " + "; ".join(f for v, f in found if v != "matches")
+
+
 def scenario_result(name: str, text: str, scenarios: Path) -> str:
     m = re.search(r"^Result: (.+)$", text, re.M)
     if not m:
@@ -143,7 +159,7 @@ def summary(folder: Path, scenarios: Path = ROOT / "scenarios") -> list[str]:
             lines.append(f"{name:<{WIDTH}} {scenario_result(name, text, scenarios)}")
     for name, label in CHECKS.items():
         if name in reports:
-            fn = compat_result if name == "compat" else crv3_result
+            fn = {"compat": compat_result, "why-real": why_result}.get(name, crv3_result)
             lines.append(f"{label:<{WIDTH}} {fn(reports[name])}")
     pair = reports.get("crv3-lite"), reports.get("crv3-real")
     if all(pair) and (why := crv3_comparison(*pair)):

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.0 (5 Dec 2026)
+
+Fork a real subnet, warp ahead, ask why.
+
+- **`lnl fork --netuid N`** captures a mainnet subnet at its latest epoch (read-only, once)
+  and starts Lite from it. Every neuron is a stand-in with its stake, weights and bonds, and
+  your own miner or validator registers and runs against it. `lnl fork save` and `lnl fork
+  load` share forks as files; a loaded fork works offline. Each approximation is printed
+  ([FORK.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/FORK.md)).
+- **`lnl warp N`** fast-forwards Lite N blocks. Every block runs (epochs, emission,
+  immunity), and connected miners and validators keep working
+  ([WARP.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WARP.md)).
+- **`lnl why <uid>`** explains a neuron's incentive, dividends and emission in an epoch, in
+  plain words: on Lite, on a fork, or on a Real-mode chain with `--real`
+  ([WHY.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WHY.md)).
+- **Mainnet accuracy:** every mainnet subnet's latest epoch, 133 of 133, replays through
+  Lite's Yuma exactly. That's 364,432 of 364,432 stored values, in all four consensus
+  variants mainnet runs
+  ([evidence](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md)).
+  Lite's Yuma now ports the commit-reveal mask, liquid alpha, Null consensus and mainnet's
+  exact stake vector.
+
 ## 0.1.1 (4 Dec 2026)
 
 A metadata and docs release.

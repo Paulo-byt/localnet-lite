@@ -20,6 +20,17 @@ from typing import Any
 
 from . import pool
 
+# Each approximation in one line (what `lnl fork` prints) and in full (docs/FORK.md).
+SHORT = {
+    "stand-ins": "mainnet neurons are stand-ins: they can't sign; their weights stay as captured",
+    "stake": "stake frozen per neuron (child keys and root TAO x TaoWeight folded in)",
+    "delegators": "delegators merged into each hotkey's own position",
+    "emission": "emission split is the localnet's (18/41/41), no root dividends",
+    "tao": "TAO emission share is Lite's (other mainnet subnets aren't here)",
+    "commits": "pending commit-reveal commits not copied",
+    "axons": "axons cleared: nothing contacts mainnet machines",
+    "params": "uncaptured hyperparameters keep the localnet's defaults",
+}
 APPROXIMATIONS = {
     "stand-ins": "Mainnet neurons are stand-ins: their keys aren't available, so they can't "
     "sign. Their weights stay as captured; after the activity cutoff they turn inactive and "
@@ -161,10 +172,17 @@ def load(chain, fx: dict, *, commit_reveal: bool | None = None) -> dict:
         )
     )
     applies = [k for k in APPROXIMATIONS if k != "commits" or p["commit_reveal"]]
-    notes = [APPROXIMATIONS[k] for k in applies]
-    notes.append(_runtime_note(int(fx["spec_version"]), int(chain.d.spec_version)))
+    spec, lite_spec = int(fx["spec_version"]), int(chain.d.spec_version)
+    notes = [SHORT[k] for k in applies]
+    notes.append(
+        f"runtime {spec} vs Lite's {lite_spec}: identical epoch code (D24)"
+        if spec != lite_spec
+        else f"runtime {spec}, as Lite's port"
+    )
+    long = [APPROXIMATIONS[k] for k in applies] + [_runtime_note(spec, lite_spec)]
     if p["mechanisms"] > 1:
-        notes.append(f"Only mechanism 0 of {p['mechanisms']} is forked.")
+        notes.append(f"only mechanism 0 of {p['mechanisms']} is forked")
+        long.append(f"Only mechanism 0 of {p['mechanisms']} is forked.")
     info = {
         "netuid": netuid,
         "block": block,
@@ -175,6 +193,7 @@ def load(chain, fx: dict, *, commit_reveal: bool | None = None) -> dict:
         "replay_exact": rep.exact,
         "commit_reveal": params["CommitRevealWeightsEnabled"],
         "approximations": notes,
+        "approximations_long": long,
     }
     chain.fork_info = info
     return info

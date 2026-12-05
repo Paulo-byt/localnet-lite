@@ -232,6 +232,16 @@ def _check(out: yuma.EpochOutput, stored: dict, uid: int) -> dict:
 # -- text ------------------------------------------------------------------------------------
 
 
+def _cut(weight: float, kept: float | None) -> str:
+    """What consensus did to a weight: nothing, cut it to a value, or trimmed it by less than
+    the 4 decimals shown (then the amount, so the two numbers don't read the same)."""
+    if kept is None:
+        return ""
+    if weight - kept >= 0.00005:
+        return f" -> cut to {kept:.4f} (consensus)"
+    return f" -> trimmed by {weight - kept:.1e} (consensus)"
+
+
 def _pct(x: float) -> str:
     return f"{x * 100:.1f}%"
 
@@ -272,13 +282,11 @@ def render(r: dict, detail: bool = False) -> str:
         )
         rows = m["weighted_by"] if detail else m["weighted_by"][:SHOW]
         for w in rows:
-            kept = (
-                f" -> kept {w['clipped_to']:.3f} (consensus)" if w["clipped_to"] is not None else ""
-            )
+            kept = _cut(w["weight"], w["clipped_to"])
             note = f"  ({w['no_effect']}: no effect)" if w["no_effect"] else ""
             lines.append(
                 f"    uid {w['validator']:<4} stake {_pct(w['stake_share']):>6}   "
-                f"weight {w['weight']:.3f}{kept}   -> {_pct(w['share_of_ranks'])} of all ranks"
+                f"weight {w['weight']:.4f}{kept}   -> {_pct(w['share_of_ranks'])} of all ranks"
                 + note
             )
         if not detail and len(m["weighted_by"]) > SHOW:

@@ -60,10 +60,13 @@ def test_stand_ins_and_the_chain_line_up_with_mainnet(fx) -> None:
     assert all(not x.axon["ip"] for x in sn.neurons)  # nothing points at mainnet machines
     assert sn.last_epoch == fx["epoch_block"] and sn.epoch_index == fx["epoch_index"]
     assert info["replay_exact"] and info["variant"] in ("Yuma (classic bonds)", "Yuma3")
-    notes = " ".join(info["approximations"])
+    short, full = " ".join(info["approximations"]), " ".join(info["approximations_long"])
+    for phrase in ("can't sign", "child keys", "no root dividends", "axons cleared"):
+        assert phrase in short, phrase
     for phrase in ("can't sign", "child and parent keys", "root dividends", "Axons are cleared"):
-        assert phrase in notes, phrase
-    assert "Runtime: mainnet spec 498" in notes
+        assert phrase in full, phrase
+    assert "runtime 498 vs Lite's 497" in short and "Runtime: mainnet spec 498" in full
+    assert all(len(x) <= 80 for x in info["approximations"])  # one line each, on camera
 
 
 def test_why_answers_from_the_captured_epoch_at_once(fx) -> None:
@@ -161,14 +164,16 @@ def test_cli_fork_load_why_save_down(tmp_path, monkeypatch) -> None:
 def test_cli_fork_load_rejects_other_files(tmp_path) -> None:
     bad = tmp_path / "x.json.gz"
     bad.write_bytes(gzip.compress(b'{"hello": 1}'))
-    r = CliRunner().invoke(app, ["fork", "load", str(bad)])
-    assert r.exit_code == 2 and "is not a fork file" in r.output
+    r = CliRunner().invoke(app, ["fork", "load", str(bad)], env={"COLUMNS": "300"})
+    assert r.exit_code == 2 and "is not a fork file" in " ".join(r.output.split())
 
 
 def test_cli_fork_save_without_a_fork(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("LNL_HOME", str(tmp_path / ".lnl"))
-    r = CliRunner().invoke(app, ["fork", "save", str(tmp_path / "x.json.gz")])
-    assert r.exit_code == 1 and "no fork here yet" in r.output
+    r = CliRunner().invoke(
+        app, ["fork", "save", str(tmp_path / "x.json.gz")], env={"COLUMNS": "300"}
+    )
+    assert r.exit_code == 1 and "no fork here yet" in " ".join(r.output.split())
 
 
 def test_cli_fork_netuid_captures_then_starts(tmp_path, monkeypatch) -> None:

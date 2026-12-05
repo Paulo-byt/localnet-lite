@@ -145,30 +145,38 @@ def test_progress_and_chunks() -> None:
 
 
 def test_connected_clients_keep_working_during_a_warp(tmp_path) -> None:
-    """A real lnl-state: while a 20000-block warp runs, another client is answered within a
-    second each time, and its transaction lands mid-warp."""
+    """A real lnl-state: while a warp runs (sized to take at least 1.5 s on this machine),
+    another client is answered within a second each time, and its transactions land at
+    blocks inside the warp."""
     run, _ = service.up(tmp_path, block_time=0.5)
     try:
+
+        def call(op, **kw):
+            return service.call(run, op, timeout=60, **kw)
+
+        t0 = time.perf_counter()
+        warp.run(call, 2000)
+        per_block = (time.perf_counter() - t0) / 2000
+        blocks = max(20000, int(1.5 / per_block))
         result: dict = {}
-
-        def warping() -> None:
-            result["s"] = warp.run(lambda op, **kw: service.call(run, op, timeout=60, **kw), 20000)
-
-        t = threading.Thread(target=warping)
-        start = service.call(run, "info")
+        t = threading.Thread(target=lambda: result.update(s=warp.run(call, blocks)))
         t.start()
-        worst, heads = 0.0, []
+        worst, landed = 0.0, []
         while t.is_alive():
             t0 = time.perf_counter()
-            heads.append(service.call(run, "fund", address="5Probe", rao=1))
-            service.call(run, "info")
+            hotkey = f"probe-{len(landed)}"
+            r = call("submit", module="SubtensorModule", function="burned_register",
+                     params={"netuid": 1, "hotkey": hotkey}, signer=ALICE)  # fmt: skip
+            assert r["success"], r
+            landed.append(r["block"])
             worst = max(worst, time.perf_counter() - t0)
             time.sleep(0.02)
         t.join()
-        assert result["s"]["warped"] == 20000 and len(heads) >= 3
+        s = result["s"]
+        assert s["warped"] == blocks and len(landed) >= 3, (blocks, landed)
         assert worst < 1.0, worst
-        assert service.call(run, "query", module="System", item="Account", params=["5Probe"])
-        assert start is not None
+        inside = [b for b in landed if s["from"] < b < s["to"]]
+        assert len(inside) >= 2, (s["from"], s["to"], landed)
     finally:
         service.down(tmp_path)
 

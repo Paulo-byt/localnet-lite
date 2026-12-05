@@ -453,6 +453,8 @@ def status() -> None:
         f"block {s['head']}  subnets {s['subnets']}  neurons {s['neurons']}  "
         f"uptime {s['uptime_s']} s  RSS {s['rss_mb']} MB (peak {s['peak_rss_mb']} MB)"
     )
+    if s.get("fork"):
+        console.print(f"{s['fork']} (lnl fork; docs/FORK.md)")
     if s.get("drand"):
         console.print(f"[yellow]{s['drand']}[/]")
 
@@ -594,3 +596,147 @@ def warp(
         console.print(f"[red]lnl warp:[/] {str(e).removeprefix('ValueError: ')}")
         raise typer.Exit(1) from None
     print(warp_mod.render(summary))
+
+
+fork_app = typer.Typer(
+    help="A mainnet subnet on your laptop: capture it read-only, run it on Lite.",
+    invoke_without_command=True,
+)
+app.add_typer(fork_app, name="fork")
+CommitReveal = Annotated[
+    str,
+    typer.Option(
+        "--commit-reveal",
+        help="mainnet (as captured), on, or off (off works fully offline: reveals need drand).",
+    ),
+]
+
+
+def _fork_file():
+    return _state_dir() / "fork.json.gz"
+
+
+def _start_fork(path, commit_reveal: str, block_time: float | None) -> None:
+    from localnet_lite.lite import service
+
+    if commit_reveal not in ("mainnet", "on", "off"):
+        Console().print("--commit-reveal must be mainnet, on or off.")
+        raise typer.Exit(2)
+    d = _state_dir()
+    run, seconds = service.up(d, block_time, fork=path, fork_commit_reveal=commit_reveal)
+    info = service.call(run, "fork_info")
+    console = Console()
+    console.print(
+        f"[green]Forked mainnet subnet {info['netuid']}[/] ({info['neurons']} neurons, "
+        f"{info['variant']}) at block {info['block']:,}, captured {info['captured_at']}."
+    )
+    console.print(
+        f"Lite chain up at {run.host}:{run.port} in {seconds:.1f} s; it runs offline from here. "
+        "Stop it with: lnl down"
+    )
+    replay = "replays exactly" if info["replay_exact"] else "[red]does NOT replay exactly[/]"
+    console.print(
+        f"Mainnet's last epoch {replay} on Lite's Yuma. Ask about any neuron: "
+        f"lnl why <uid> --netuid {info['netuid']}"
+    )
+    console.print("Approximated (docs/FORK.md):")
+    for note in info["approximations"]:
+        console.print(f"  - {note}")
+    console.print(
+        f"Your own miner or validator: {service.env_hint(run)} LNL_NETUID={info['netuid']} with a "
+        "dev key; registering replaces the lowest-emission stand-in whose immunity has ended."
+    )
+
+
+@fork_app.callback()
+def fork(
+    ctx: typer.Context,
+    netuid: Annotated[
+        int | None, typer.Option(help="The mainnet subnet to capture (read-only) and fork.")
+    ] = None,
+    block: Annotated[
+        int | None, typer.Option(help="One of its epoch blocks (default: its latest).")
+    ] = None,
+    commit_reveal: CommitReveal = "mainnet",
+    block_time: Annotated[
+        float | None, typer.Option(help="Seconds per block on Lite (default: 0.25 s).")
+    ] = None,
+) -> None:
+    """Capture a mainnet subnet at its latest epoch and start Lite from it (needs internet once)."""
+    if ctx.invoked_subcommand is not None:
+        return
+    if netuid is None:
+        typer.echo(ctx.get_help())
+        raise typer.Exit(2)
+    _require_sdk()
+    import asyncio
+    import gzip
+    import json
+
+    from localnet_lite import capture
+
+    console = Console()
+    console.print(f"capturing mainnet subnet {netuid} (read-only, public endpoints) ...")
+
+    async def go() -> dict:
+        async with capture.connect_mainnet() as c:
+            return await capture.capture_epoch(c, netuid, block, pause=0.05)
+
+    try:
+        fx = asyncio.run(go())
+    except ValueError as e:
+        console.print(f"[red]lnl fork:[/] {e}")
+        raise typer.Exit(1) from None
+    except Exception as e:  # the network or the endpoint
+        console.print(f"[red]lnl fork: couldn't read mainnet:[/] {type(e).__name__}: {e}")
+        raise typer.Exit(1) from None
+    path = _fork_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(gzip.compress(json.dumps(fx, separators=(",", ":")).encode(), 9, mtime=0))
+    _start_fork(path, commit_reveal, block_time)
+
+
+@fork_app.command("load")
+def fork_load(
+    file: Annotated[str, typer.Argument(help="A fork file (lnl fork save, or a fixture).")],
+    commit_reveal: CommitReveal = "mainnet",
+    block_time: Annotated[
+        float | None, typer.Option(help="Seconds per block on Lite (default: 0.25 s).")
+    ] = None,
+) -> None:
+    """Start Lite from a saved fork, offline."""
+    import gzip
+    import json
+    import shutil
+    from pathlib import Path
+
+    src = Path(file)
+    try:
+        fx = json.loads(gzip.decompress(src.read_bytes()))
+        assert fx.get("format") == 1 and "netuid" in fx
+    except (OSError, ValueError, AssertionError):
+        Console().print(
+            f"[red]lnl fork load:[/] {file} is not a fork file (lnl fork save makes one)"
+        )
+        raise typer.Exit(2) from None
+    dest = _fork_file()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if src.resolve() != dest.resolve():
+        shutil.copyfile(src, dest)
+    _start_fork(dest, commit_reveal, block_time)
+
+
+@fork_app.command("save")
+def fork_save(file: Annotated[str, typer.Argument(help="Where to write the fork file.")]) -> None:
+    """Save the fork the Lite chain was started from, as a file to share or load later."""
+    import shutil
+
+    src = _fork_file()
+    if not src.exists():
+        Console().print(
+            "[red]lnl fork save:[/] no fork here yet; make one with lnl fork --netuid N"
+        )
+        raise typer.Exit(1)
+    shutil.copyfile(src, file)
+    Console().print(f"Saved the fork to {file} ({src.stat().st_size // 1024} KB). Load it with: "
+                    f"lnl fork load {file}")  # fmt: skip

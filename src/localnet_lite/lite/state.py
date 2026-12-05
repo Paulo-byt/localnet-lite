@@ -232,6 +232,9 @@ class Neuron:
     validator_trust: int = 0  # u16
     validator_permit: bool = False
     active: bool = True  # recomputed at each epoch (activity_cutoff)
+    # lnl fork: the I64F64 stake a mainnet stand-in holds beyond its alpha (inherited TAO x
+    # TaoWeight and fractions); 0 on Lite's own neurons, which have no root stake
+    stake_extra_bits: int = 0
 
 
 @dataclass
@@ -308,6 +311,7 @@ class Chain:
         self.dropped_commits = 0  # weight commits that expired unrevealed (reveal_commits.rs)
         # neurons replaced by a registration into a full subnet (`lnl warp` reports them)
         self.deregistered: deque[dict] = deque(maxlen=RECENT_RESULTS)
+        self.fork_info: dict | None = None  # lnl fork: what was loaded (lite/fork.py)
         self.mev_key = encapsulation_key()
         self.genesis = _hash("lnl-genesis", defaults.spec_version)
         self.free[DEV_COLDKEYS["alice"]] = defaults.alice_free_rao
@@ -677,7 +681,13 @@ class Chain:
         }
         if (msg := self.drand_problem()) is not None:
             out["drand"] = msg
+        if self.fork_info is not None:
+            f = self.fork_info
+            out["fork"] = f"fork of mainnet subnet {f['netuid']} at block {f['block']}"
         return out
+
+    def op_fork_info(self) -> dict | None:
+        return self.fork_info
 
     def drand_problem(self) -> str | None:
         """Commit-reveal needs the drand beacon over the internet (B6, D18). Offline, Lite
@@ -1324,6 +1334,11 @@ class Chain:
             last_update=[n.last_update for n in ns],
             block_at_registration=[n.registered_at for n in ns],
             stake_rao=[n.alpha_stake for n in ns],
+            stake_bits=(
+                [(n.alpha_stake << 64) + n.stake_extra_bits for n in ns]
+                if any(n.stake_extra_bits for n in ns)
+                else None
+            ),
             stake_threshold=int(self.globals.get("StakeThreshold") or 0),
             owner_uid=sn.owner_uid,
             validator_permit=[n.validator_permit for n in ns],
@@ -1338,6 +1353,7 @@ class Chain:
             dividend_budget=validator,
             yuma3=bool(p.get("Yuma3On", True)),
             commit_blocks=self._commit_blocks(sn),
+            liquid_alpha=self._liquid_alpha(sn),
         )
         out = yuma.epoch(inp)
         sn.epoch_log.append((self.head, inp, [n.hotkey for n in ns], LITE_EPOCH))
@@ -1431,9 +1447,26 @@ class Chain:
         return [b for b, *_ in self._subnet(int(netuid)).epoch_log]
 
     @staticmethod
+    def _liquid_alpha(sn: Subnet) -> yuma.LiquidAlpha | None:
+        """LiquidAlphaOn (read on Yuma3 subnets only); off on the localnet, on for some
+        mainnet subnets a fork brings in."""
+        p = sn.params
+        if not (p.get("LiquidAlphaOn") and p.get("Yuma3On", True)):
+            return None
+        low, high = [*(p.get("AlphaValues") or ()), 0, 0][:2]
+        return yuma.LiquidAlpha(
+            alpha_low=int(low),
+            alpha_high=int(high),
+            steepness=int(p.get("AlphaSigmoidSteepness") or 0),
+            mode=str(p.get("LiquidAlphaConsensusMode") or "Auto"),
+            previous_consensus=[n.consensus for n in sn.neurons],
+        )
+
+    @staticmethod
     def activity_cutoff(sn: Subnet) -> int:
         """utils/misc.rs get_activity_cutoff_blocks: factor x tempo / 1000, at least 1."""
-        return max(1, ACTIVITY_CUTOFF_FACTOR_MILLI * int(sn.params["Tempo"]) // 1000)
+        factor = int(sn.params.get("ActivityCutoffFactorMilli") or ACTIVITY_CUTOFF_FACTOR_MILLI)
+        return max(1, factor * int(sn.params["Tempo"]) // 1000)
 
     # -- storage reads --------------------------------------------------------------------
     PARAM_ITEMS = frozenset(

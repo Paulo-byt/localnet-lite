@@ -41,6 +41,12 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+      # Phase 8C, C4: every stored mainnet epoch replayed offline (pytest checks each one on
+      # every OS; this writes the table to the job summary)
+      - name: Mainnet epochs replayed through Lite's Yuma
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: uv run python tools/mainnet_replay.py >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
       # One command per step: on Windows (pwsh) only the last line's exit code counts.
       - run: uv run lnl --version
       - run: uv run lnl doctor
@@ -88,6 +94,15 @@ jobs:
       - name: lnl scenario run, every scenario (Lite)
         shell: bash
         run: for f in scenarios/*.yaml; do uv run lnl scenario run "$f" --block-time 0.05 || exit 1; done
+      # Phase 8C, C5: fork a stored mainnet subnet offline, run the reference miner and
+      # validator on it, warp, and lnl why on both
+      - name: Fork a mainnet subnet, run the reference subnet on it, lnl why
+        if: matrix.python == '3.13'
+        shell: bash
+        run: |
+          set -o pipefail
+          uv run python tools/fork_check.py --json fork.json | tee fork.txt
+          { echo "## lnl fork on ${{ matrix.os }}"; echo '```'; cat fork.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: RAM of lnl-state + miner + validator (captured 0.25 s blocks)
         run: |
           uv run python -m examples.reference_subnet.run_lite --rounds 2 --block-time 0.25 --json ram.json
@@ -140,6 +155,12 @@ jobs:
       - name: lnl scenario run, every scenario (Lite)
         shell: bash
         run: for f in scenarios/*.yaml; do uv run lnl scenario run "$f" --block-time 0.05 || exit 1; done
+      - name: Fork a mainnet subnet, run the reference subnet on it, lnl why
+        shell: bash
+        run: |
+          set -o pipefail
+          uv run python tools/fork_check.py --json fork.json | tee fork.txt
+          { echo "## lnl fork on windows-latest"; echo '```'; cat fork.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: RAM of lnl-state + miner + validator (captured 0.25 s blocks)
         run: |
           uv run python -m examples.reference_subnet.run_lite --rounds 2 --block-time 0.25 --json ram.json

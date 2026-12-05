@@ -203,11 +203,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--port", type=int, default=0)
     ap.add_argument("--block-time", type=float, default=None, help="default: captured localnet")
     ap.add_argument("--state-dir", type=Path, default=None)
+    ap.add_argument("--fork", type=Path, default=None, help="a capture to start from (lnl fork)")
+    ap.add_argument("--fork-commit-reveal", choices=["mainnet", "on", "off"], default="mainnet")
     args = ap.parse_args(argv)
     defaults = load_defaults()
     block_time = args.block_time if args.block_time is not None else defaults.block_time
+    chain = Chain(defaults)
+    if args.fork is not None:
+        import gzip
+
+        from . import fork
+
+        cr = {"mainnet": None, "on": True, "off": False}[args.fork_commit_reveal]
+        fork.load(chain, json.loads(gzip.decompress(args.fork.read_bytes())), commit_reveal=cr)
     with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(serve(args.port, block_time, args.state_dir, Chain(defaults)))
+        asyncio.run(serve(args.port, block_time, args.state_dir, chain))
     return 0
 
 

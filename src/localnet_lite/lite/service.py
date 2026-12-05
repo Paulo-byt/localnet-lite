@@ -72,12 +72,19 @@ def alive(run: Running) -> bool:
 
 
 def up(
-    state_dir: Path, block_time: float | None = None, timeout: float = 15.0
+    state_dir: Path,
+    block_time: float | None = None,
+    timeout: float = 15.0,
+    fork: Path | None = None,
+    fork_commit_reveal: str = "mainnet",
 ) -> tuple[Running, float]:
-    """Start lnl-state detached; returns (service, seconds until it answered)."""
+    """Start lnl-state detached; returns (service, seconds until it answered). With `fork`,
+    the chain starts from that capture (lnl fork); a chain already running is stopped first."""
     existing = read_state(state_dir)
     if existing is not None and alive(existing):
-        return existing, 0.0
+        if fork is None:
+            return existing, 0.0
+        down(state_dir)
     state_dir.mkdir(parents=True, exist_ok=True)
     (state_dir / "state.json").unlink(missing_ok=True)
     cmd = [
@@ -91,6 +98,8 @@ def up(
     ]
     if block_time is not None:
         cmd += ["--block-time", str(block_time)]
+    if fork is not None:
+        cmd += ["--fork", str(Path(fork).resolve()), "--fork-commit-reveal", fork_commit_reveal]
     log = open(state_dir / "lnl-state.log", "ab")  # noqa: SIM115 (handed to the child)
     kwargs: dict = {
         "stdout": log,

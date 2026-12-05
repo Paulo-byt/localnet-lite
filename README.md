@@ -78,6 +78,32 @@ uv run lnl up
 Your code connects with one line, `client = localnet_lite.connect()`. `LNL_MODE` picks Lite,
 Real, or (unset) the normal SDK client.
 
+### Fork a real subnet, warp ahead, ask why
+
+```text
+lnl fork --netuid 64        # mainnet subnet 64 on your laptop (read-only capture, then offline)
+lnl warp 5000               # every block runs: epochs, emission, immunity; 2 s on the laptop
+lnl why 21 --netuid 64      # why uid 21 got its incentive, dividends and emission
+```
+
+- **[`lnl fork`](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/FORK.md)** starts Lite from one mainnet subnet as it stood at its
+  latest epoch: every neuron as a stand-in with its stake, weights and bonds. Your own miner
+  or validator registers and runs against it. Everything approximated is listed.
+- **[`lnl warp`](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WARP.md)** fast-forwards Lite, and connected miners and validators
+  keep working through it.
+- **[`lnl why`](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WHY.md)** explains in plain words:
+  - which validators weighted a neuron, and with how much stake;
+  - what consensus clipped;
+  - what was dropped, and why;
+  - which bonds paid its dividends.
+
+  It works on Lite and on a fork, and with `--real` it replays an epoch read off a real chain.
+
+It rests on one measured fact: **every mainnet subnet's latest epoch, 133 of 133, replays
+through Lite's Yuma exactly**. That's 364,432 of 364,432 stored values: consensus, incentive,
+dividends, bonds, trust, permits and emission, in all four consensus variants mainnet runs
+([mainnet_yuma.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md)).
+
 **Network:** once installed, Lite needs no network, unless a subnet turns commit-reveal
 weights (or timelocked commitments) on. Then, as the real chain does, it fetches drand
 beacon pulses to reveal them. Offline, `lnl status` says the beacon can't be reached and how
@@ -92,6 +118,9 @@ reveal epoch is dropped. Commit-reveal is off by default on Lite.
 | `lnl scenario run <file>` | Runs a scenario ([scenarios/](https://github.com/Paulo-byt/localnet-lite/tree/main/scenarios)) on a private Lite chain |
 | `lnl parity <file>` | Runs it on Lite and Real, and reports matches and differences |
 | `lnl new subnet <name>` | Scaffolds a ready-to-run subnet project from the reference subnet |
+| `lnl fork --netuid N` / `lnl fork load FILE` / `lnl fork save FILE` | A mainnet subnet on Lite ([FORK.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/FORK.md)) |
+| `lnl warp <blocks>` | Fast-forwards Lite; every block runs ([WARP.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WARP.md)) |
+| `lnl why <uid>` | Why a neuron got its incentive, dividends and emission ([WHY.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WHY.md)) |
 
 ## Proof
 
@@ -100,6 +129,10 @@ Each claim links to the run or file that shows it.
 | Claim | Evidence |
 |---|---|
 | Lite and the official localnet agree on every field parity compares, in every scenario: steps, Yuma's consensus, incentive, dividends, emission and bonds, every stake to the rao, and every pool, three subnets emitting at once included. Each scenario runs on its own fresh official localnet, 0 expected differences ([staking_gap.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/staking_gap.md), [run 47331475059](https://github.com/Paulo-byt/localnet-lite/actions/runs/47331475059)) | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt) |
+| Every mainnet subnet's latest epoch replays through Lite's Yuma exactly: 133 of 133 subnets, 364,432 of 364,432 stored values (consensus, incentive, dividends, bonds, trust, permits, emission), in all four consensus variants mainnet runs (classic Yuma, Yuma3, Yuma3 with liquid alpha, Null), mainnet runtime spec 498 | [mainnet_yuma.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md), [capture run 47485678579](https://github.com/Paulo-byt/localnet-lite/actions/runs/47485678579); every push replays all 133 offline ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)) |
+| `lnl fork` runs a stored mainnet subnet offline; the reference miner and validator register on it, set weights, and `lnl why` explains the result, on Linux, macOS and Windows | [CI: tools/fork_check.py](https://github.com/Paulo-byt/localnet-lite/blob/main/tools/fork_check.py), every push |
+| `lnl why --real` reads an epoch off the official localnet, replays it through Lite's Yuma, and matches what the chain stored | [CI: Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml), probes job, every push |
+| `lnl warp`: a warp leaves exactly the state the same blocks made one by one would; a client is answered within 1 s throughout a long warp | [tests/test_warp.py](https://github.com/Paulo-byt/localnet-lite/blob/main/tests/test_warp.py) |
 | Real mode works end to end on a live codespace: node ready in about 80 s warm and 130 s cold; the `gh` forwarder uses about 40 MB on the laptop | [live run, 1 Dec](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/real_mode_live_2026-12-01.md), [first run, 30 Nov](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/real_mode_live_2026-11-30.md) |
 | Neuron registration through a remote link was fixed after a root-cause investigation: 0 of 20 landed before; 15 of 15 since, all on the first attempt, in the permanent CI test through a 300 ms-RTT proxy (30 Nov to 2 Dec) | [investigation](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/registration_investigation.md), [every CI run](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/remote_link_ci_history.md) |
 | Chain + miner + validator together use about 170 MB of RAM; the chain process alone (the RSS `lnl status` shows) peaks at about 30–46 MB | [DECISIONS.md D9](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md), re-measured on 2 Dec after Yuma and staking were added |

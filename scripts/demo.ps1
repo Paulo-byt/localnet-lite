@@ -4,8 +4,14 @@
 
 .DESCRIPTION
   Lite (default): reset -> lnl doctor -> lnl up -> reference subnet (owner, miner,
-  validator: registered, weights set) -> lnl top for about 15 s -> parity summary from the
-  latest CI evidence -> lnl down.
+  validator: registered, weights set) -> lnl warp two epochs ahead -> lnl why (the miner,
+  then the validator) -> lnl top for about 15 s -> parity summary from the latest CI
+  evidence -> lnl down.
+
+  -Fork: a mainnet subnet on the laptop, offline: lnl fork load (a stored capture of mainnet
+  subnet 64) -> lnl why on mainnet's own epoch (its top miner) -> lnl warp one tempo ahead
+  -> lnl why on a mainnet validator, in Lite's epoch -> the mainnet accuracy result -> lnl
+  down. No network needed.
 
   -Real: the same flow on the official localnet in a GitHub Codespace. lnl up --real, the
   Real-mode setup, the reference subnet, a live lnl parity run in place of lnl top (which
@@ -20,15 +26,17 @@
 .EXAMPLE
   .\scripts\demo.ps1
   .\scripts\demo.ps1 -Real
+  .\scripts\demo.ps1 -Fork
 #>
-param([switch]$Real, [switch]$NoPause, [int]$WaitAfterUp = 0)
+param([switch]$Real, [switch]$Fork, [switch]$NoPause, [int]$WaitAfterUp = 0)
 
 $ErrorActionPreference = "Stop"
 $env:PYTHONIOENCODING = "utf-8"
 $env:PYTHONUNBUFFERED = "1"  # the miner's log must show "serving" as it happens
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:LNL_HOME = ".lnl-demo"
-$mode = if ($Real) { "real" } else { "lite" }
+$mode = if ($Real) { "real" } elseif ($Fork) { "fork" } else { "lite" }
+$forkFile = "tests/fixtures/mainnet/sn64.json.gz"  # a stored capture: no network needed
 $step = 0
 $title = ""
 $miner = $null
@@ -106,6 +114,35 @@ try {
     Lnl doctor
     Pause-Step
 
+    if ($Fork) {
+        Banner "lnl fork: mainnet subnet 64 on this laptop, offline"
+        Lnl fork load $forkFile --commit-reveal off
+        # the capture's top miner and its best-staked validator, read from the file
+        $picks = & uv run python -c "import gzip,json,sys; fx=json.loads(gzip.decompress(open(sys.argv[1],'rb').read())); inc=fx['mechs'][0]['outputs']['incentive']; st=fx['neurons']['alpha_stake']; pm=fx['outputs']['validator_permit']; print(max(range(len(inc)), key=inc.__getitem__), max((u for u in range(len(st)) if pm[u]), key=st.__getitem__))" $forkFile
+        $miner_uid, $validator_uid = $picks -split " "
+        Pause-Step
+
+        Banner "lnl why: mainnet's own epoch, explained"
+        Lnl why $miner_uid --netuid 64
+        Pause-Step
+
+        Banner "lnl warp: one tempo ahead (360 blocks), every block run"
+        Lnl warp 361
+        Pause-Step
+
+        Banner "lnl why: a mainnet validator, in Lite's epoch on the forked state"
+        Lnl why $validator_uid --netuid 64
+        Pause-Step
+
+        Banner "Mainnet accuracy: every subnet's epoch replayed (stored captures)"
+        & uv run python tools/mainnet_replay.py | Select-Object -First 3 |
+            ForEach-Object { Write-Host ("  " + ($_ -replace '\*\*', '')) -ForegroundColor White }
+        Write-Host "  Every subnet: docs/evidence/mainnet_yuma.md"
+        Pause-Step
+        Banner "lnl down: stop everything"
+        return
+    }
+
     if ($Real) {
         Banner "lnl up --real: the official localnet in a GitHub Codespace"
         Lnl up --real
@@ -140,6 +177,18 @@ try {
     Write-Host "  Validator queries the miner, scores it and sets weights:" -ForegroundColor Yellow
     Py -m examples.reference_subnet.validator --rounds 1
     Pause-Step
+
+    if (-not $Real) {
+        Banner "lnl warp: two epochs ahead, every block run"
+        Lnl warp 25
+        Pause-Step
+
+        Banner "lnl why: why the miner and the validator got what they got"
+        Lnl why 1
+        Write-Host ""
+        Lnl why 0
+        Pause-Step
+    }
 
     if ($Real) {
         Banner "lnl parity: the same scenario on Lite and on this codespace"

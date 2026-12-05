@@ -1,5 +1,35 @@
 [
   {
+    "number": "133 / 133",
+    "shows": "Mainnet subnets whose latest epoch replays through Lite's Yuma exactly: 364,432 of 364,432 stored values (consensus, incentive, dividends, bonds, trust, permits, emission), in classic Yuma, Yuma3, Yuma3 with liquid alpha and Null. Captured read-only on 5 Dec 2026, runtime spec 498; replayed offline on every push.",
+    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md",
+    "more": [
+      {
+        "text": "capture run",
+        "link": "https://github.com/Paulo-byt/localnet-lite/actions/runs/47485678579"
+      }
+    ]
+  },
+  {
+    "number": "fork, warp, why",
+    "shows": "On every push, on Linux, macOS and Windows: a stored mainnet subnet is forked offline, the reference miner and validator register on it and set weights, the chain is warped a tempo ahead, and lnl why explains both. On the official localnet, lnl why --real replays an epoch and matches what the chain stored.",
+    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/tools/fork_check.py",
+    "more": [
+      {
+        "text": "FORK.md",
+        "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/FORK.md"
+      },
+      {
+        "text": "WHY.md",
+        "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WHY.md"
+      },
+      {
+        "text": "WARP.md",
+        "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WARP.md"
+      }
+    ]
+  },
+  {
     "number": "PARITY, 41 / 0",
     "shows": "lnl parity on a live GitHub Codespace running the official localnet: 41 fields match and 0 differ, including Yuma consensus, incentive, dividends, emission and bonds.",
     "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt"
@@ -9,7 +39,10 @@
     "shows": "Per-epoch emission Lite computes for the owner and the miner in basic.yaml, equal to the official localnet's to the rao (live codespace report; also checked on every push). Yuma consensus and the coinbase are ported from the runtime's source",
     "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt#L45",
     "more": [
-      {"text": "D12", "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d12-yuma-consensus-and-the-coinbase-ported-from-the-runtime-2026-12-01"}
+      {
+        "text": "D12",
+        "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d12-yuma-consensus-and-the-coinbase-ported-from-the-runtime-2026-12-01"
+      }
     ]
   },
   {
@@ -17,7 +50,10 @@
     "shows": "Miner registrations that landed through a 300 ms round-trip link in the permanent CI test, every completed run from the fix (30 Nov) to 2 Dec, all on the first attempt. Before the fix, 0 of 20 landed through the codespace link",
     "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/remote_link_ci_history.md",
     "more": [
-      {"text": "root cause", "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/registration_investigation.md"}
+      {
+        "text": "root cause",
+        "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/registration_investigation.md"
+      }
     ]
   },
   {
@@ -45,8 +81,14 @@
     "shows": "Published on PyPI with full provenance: built and uploaded by this repository's publish workflow through trusted publishing (no API token), with a signed attestation for the wheel and the sdist. The published version installs and runs on Windows, macOS and Linux.",
     "link": "https://pypi.org/project/localnet-lite/",
     "more": [
-      {"text": "publish run", "link": "https://github.com/Paulo-byt/localnet-lite/actions/runs/47423288981"},
-      {"text": "install check", "link": "https://github.com/Paulo-byt/localnet-lite/actions/runs/47425723913"}
+      {
+        "text": "publish run",
+        "link": "https://github.com/Paulo-byt/localnet-lite/actions/runs/47423288981"
+      },
+      {
+        "text": "install check",
+        "link": "https://github.com/Paulo-byt/localnet-lite/actions/runs/47425723913"
+      }
     ]
   }
 ]

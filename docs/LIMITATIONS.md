@@ -9,7 +9,7 @@ Every known limitation of Localnet Lite, in one place. Each entry is one of:
 - **NOT YET**: fixable in our code, not done yet; the reason and the workaround are given.
 
 _Inventory: 30 Nov 2026 (Phase 6, A0); reviewed entry by entry in the readiness phase and again
-at the end of Phase 8 and Phase 8B, 4 Dec 2026. Sources: the code (`Unsupported`, `_unsupported`), the parity "expected differences"
+at the end of Phase 8 and Phase 8B, 4 Dec 2026, and Phase 8C (fork, warp, why), 5 Dec 2026. Sources: the code (`Unsupported`, `_unsupported`), the parity "expected differences"
 rules, DECISIONS.md, and REAL_MODE.md's Known issues._
 
 ## Fixed
@@ -39,6 +39,7 @@ rules, DECISIONS.md, and REAL_MODE.md's Known issues._
 | L22 | Real subnets' code was shown running on Lite only for Desearch's validator. | **FIXED** (Phase 8 C). Desearch's miner and Numinous's validator also run on Lite, unedited, in CI, with no refused call. | [real_subnet_compat.md](evidence/real_subnet_compat.md) |
 | L23 | With several subnets emitting at once, the emission gate was floating point; stake read back differed by up to 11 rao; parity compared pool and stake only on CI's first scenario (was B12). | **FIXED** (Phase 8B). The gate's I32F32 `ln`/`exp` are ported from substrate-fixed; the dividend take split (H8) is ported; every CI scenario runs on its own fresh localnet. All six scenarios, `multi_subnet` (three subnets) included, reach PARITY with 0 expected differences: every field compared, stake and all pools exact. | [staking_gap.md](evidence/staking_gap.md), run 47331475059 |
 | L24 | `estimate_weight` knew 3 calls. | **FIXED** (Phase 8B). It knows the official localnet's declared weight for all 17 calls the reference subnet, `lnl new subnet` projects and the compat subnets submit (`defaults/weights.json`, recaptured and checked in CI). Others: B8. | [tools/capture_weights.py](../tools/capture_weights.py) |
+| L25 | Lite's Yuma covered only the branches localnet subnets reach: no commit-reveal mask, liquid alpha, Null consensus, or the stake mainnet's epochs use (inherited alpha plus TAO x TaoWeight). | **FIXED** (Phase 8C). Each is ported, including the runtime's forward-only walk over unsorted rows. Every mainnet subnet's latest epoch, 133 of 133, replays exactly: 364,432 of 364,432 stored values, in all four variants mainnet runs. Lite's own subnets now apply the commit-reveal mask too. | [mainnet_yuma.md](evidence/mainnet_yuma.md), [D24](DECISIONS.md) |
 
 Former **B4** ("Lite doesn't limit registrations per interval") was not a difference: in this
 runtime a burned registration has no per-block or per-interval limit (only PoW registration
@@ -68,6 +69,10 @@ checks `MaxRegistrationsPerBlock`); demand is priced through the burn (L15).
 | B10 | The Real-mode chain starts from block 0 every time the codespace starts. | The official localnet image is a fresh dev chain each time it starts. | [live run](evidence/real_mode_live_2026-11-30.md) |
 | B11 | Real mode needs `gh` with the `codespace` scope and uses your Codespaces quota. The same image on any Docker host is the alternative. | It's a hosted service. | [REAL_MODE.md](REAL_MODE.md) |
 | B13 | With `lnl parity --no-align`, or against a Real chain that has already run other subnets, `active`, stake and the pool can differ from Lite. | Without alignment a run takes a different number of blocks on each chain (B5). On a used chain, earlier subnets share each block's TAO, which Lite's private chain can't reproduce. Parity names the cause. CI runs every scenario aligned on its own fresh localnet, where everything is compared exactly (L23). | [D21](DECISIONS.md) |
+
+| B14 | `lnl fork` approximates what Lite can't hold: mainnet neurons are stand-ins that can't sign; stake is frozen per neuron (child keys and root TAO x TaoWeight folded in); delegators are merged into each hotkey's position; emission uses the localnet's split with no root dividends; the TAO share is Lite's; pending commits aren't copied; axons are cleared; uncaptured hyperparameters keep localnet defaults; only mechanism 0 of a multi-mechanism subnet is forked. `lnl fork` prints each one. | Mainnet's keys aren't (and mustn't be) available, and Lite has no root network, child keys or other mainnet subnets. The captured epoch itself replays exactly (L25). | [FORK.md](FORK.md) |
+| B15 | `lnl warp` moves blocks, not wall-clock time: a commit-reveal commit whose drand round isn't out yet can't be revealed during a warp, and is dropped at the end of its reveal epoch. The summary counts them. Real mode can't warp. | The drand beacon runs on real time; a real node makes blocks at its own pace. | [WARP.md](WARP.md) |
+| B16 | `lnl why` explains the last 4 epochs per subnet on Lite, and mechanism 0 of a subnet with several. | Keeping more epochs would grow memory on long runs; Lite runs one mechanism per subnet. `--real` replays any epoch a node still has state for. | [WHY.md](WHY.md) |
 
 ## Not yet
 

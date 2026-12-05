@@ -672,3 +672,93 @@ only. A test forbids `--extra-index-url` in both.
 - The commit-reveal probe allows 10 SetWeights attempts against the pool flake (U5), up
   from 5, and its report's `set_weights` line logs the retries used; the CI parity summary
   shows them as `[pool retries: N]`.
+## Phase 8C, Part A (5 Dec): `lnl why`
+
+- `lnl why <uid> [--netuid N] [--block B] [--detail] [--json] [--real]` explains one neuron's
+  incentive, dividends and emission in one epoch (`why.py`, docs/WHY.md). It covers:
+  - who weighted it, with how much active stake, and each one's share of the ranks;
+  - what consensus cut;
+  - what was dropped and why (no permit, outdated, commit-reveal);
+  - the bonds that paid its dividends;
+  - its share of the epoch's emission;
+  - for a zero, the first cause in the epoch's order.
+- **Sources:** Lite keeps each subnet's last 4 epochs' exact inputs and reruns them with a
+  trace. `--real` reads the epoch off the chain (B-1, plus B's reveals) and replays it.
+  CI's probes job checks on every push that the replay matches what the official localnet
+  stored (`lnl why on Real, replayed` in the parity summary: incentive, dividends, consensus
+  and emission, all equal).
+- **Tests** (`tests/test_why.py`), hand-checked:
+  - zero incentive;
+  - a weight clipped by consensus;
+  - a validator that lost its permit, whose weights are then dropped;
+  - commit-reveal masking;
+  - several subnets at once;
+  - the CLI.
+
+## Phase 8C, Part B (5 Dec): `lnl warp`
+
+- **What it does:** `lnl warp N` produces N blocks through the full block step (`warp.py`,
+  docs/WARP.md). It works in chunks of about 0.1 s each, so connected clients keep being
+  answered, and prints a summary: epochs, alpha emitted, immunity ends, deregistrations and
+  dropped commits. `--real` is refused, with the reason.
+- **Speed:** 5,000 blocks take 0.2 s in-process on Lite's default subnet, and 2.1 s through
+  the CLI on a forked 256-neuron subnet.
+- **Tests** (`tests/test_warp.py`):
+  - immunity ends after 5,000 blocks, and then a registration deregisters the lowest-emission
+    neuron;
+  - bonds converge over 200 epochs;
+  - a warp equals the same blocks made one by one, field for field;
+  - another client is answered within 1 s throughout a warp sized to the machine, and its
+    transactions land inside it.
+- **CI fix:** fast Linux and macOS runners first finished the 20,000-block warp before three
+  probes; the test now sizes the warp to the machine (`63fb0d7`).
+
+## Phase 8C, Part C (5 Dec): `lnl fork` and mainnet accuracy
+
+- **Runtime:** mainnet runs spec 498, Lite's port is from 497. 498 changes only the version
+  (D24), so one port serves both.
+- **C1 (capture):** `capture.py` reads one subnet's epoch read-only: its inputs at B-1 (with
+  weights and commits at B when commit-reveal is on) and its outputs at B.
+- **C2 and C3 (fork):** `lnl fork --netuid N`, `lnl fork load FILE` and `lnl fork save FILE`
+  (`lite/fork.py`, docs/FORK.md).
+  - The chain starts at mainnet's block. Every neuron is a stand-in that can't sign, and
+    axons are cleared.
+  - `lnl why` answers at once from the captured epoch.
+  - A registration replaces the lowest-emission stand-in whose immunity has ended.
+  - Every approximation is printed (LIMITATIONS B14).
+- **C4 (mainnet accuracy):** run 47485678579 captured 133 of 133 mainnet subnets (all but
+  root) in 35 minutes, on the public endpoints, read-only.
+  - The replay matches 364,432 of 364,432 stored values: per mechanism, incentive, consensus,
+    bonds and each miner's paid units; per subnet, consensus, dividends, trust, active,
+    permits, stake weight and emission.
+  - It covers every variant mainnet runs: classic Yuma 86, Yuma3 34, Null 8, Yuma3 with
+    liquid alpha 5. 96 subnets have commit-reveal on, and 10 run two mechanisms.
+  - The tolerance is none. The one recovered input is the budget, recovered from the chain's
+    own outputs.
+  - Getting there took three fixes: TaoWeight is a share of u64::MAX; liquid alpha's
+    forward-only walk over unsorted rows (two subnets differed before it); and the
+    two-mechanism fold, whose budget sits at ΣE / Σw².
+  - The fixtures are 3.1 MB and replay on every push on every OS
+    (`tests/test_mainnet_yuma.py`). The evidence is docs/evidence/mainnet_yuma.md.
+- **C5 (CI):** `tools/fork_check.py` runs on every push on Linux, macOS and Windows:
+  1. fork a stored fixture offline;
+  2. register the reference miner and validator, and stake the validator;
+  3. warp one tempo, so the validator gets its permit;
+  4. run them until the validator sets weights;
+  5. warp again and ask `lnl why` about both.
+
+  The result is mainnet's own: consensus clips a newcomer validator's weight, and why says
+  so. Locally it took 20 s, with nothing left running.
+
+## Phase 8C, Part D (5 Dec): demo, docs, landing page
+
+- **Demo:** `scripts/demo.ps1` adds `lnl warp` and `lnl why` to the Lite flow. `-Fork` loads
+  the stored subnet 64 capture offline, asks why about its top miner (mainnet's own epoch),
+  warps a tempo, asks why about a mainnet validator (Lite's epoch), and shows the accuracy
+  result. Both flows ran clean on the laptop.
+- **Docs:** WHY.md, WARP.md and FORK.md, each with real output and its limits.
+- **README and landing page:** the "fork a real subnet, warp ahead, ask why" story and the
+  133-of-133 result, with evidence rows linked.
+- **TROUBLESHOOTING:** every new message, checked by test.
+- **LIMITATIONS:** L25 (fixed); B14 to B16 (by design: fork approximations, warp and drand
+  time, why's 4 epochs).

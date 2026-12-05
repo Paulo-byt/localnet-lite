@@ -56,7 +56,7 @@ def test_long_commands_wrap_instead_of_scrolling(tmp_path) -> None:
     blocks = re.findall(r'<pre class="code wrap">(.*?)</pre>', page, re.S)
     (block,) = [b for b in blocks if "gh attestation verify `" in b]
     assert max(len(line) for line in block.splitlines()) <= 72
-    assert len(blocks) == 3  # and the two install blocks, whose URLs can't break
+    assert len(blocks) == 4  # and the two install blocks (URLs that can't break) and fork/warp/why
     assert "pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }" in page
 
 

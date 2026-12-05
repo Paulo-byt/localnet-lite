@@ -77,6 +77,22 @@
     <figcaption><!--CAPTION--> <button type="button" id="replay" hidden>Replay</button></figcaption>
   </figure>
 
+  <h2>Fork a real subnet, warp ahead, ask why</h2>
+  <pre class="code wrap">lnl fork --netuid 64        # mainnet subnet 64 on your laptop (read-only capture, then offline)
+lnl warp 5000               # every block runs: epochs, emission, immunity
+lnl why 21 --netuid 64      # why uid 21 got its incentive, dividends and emission</pre>
+  <p><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/FORK.md"><code>lnl fork</code></a> starts Lite from one mainnet subnet as
+    it stood at its latest epoch, every neuron a stand-in with its stake, weights and bonds;
+    your own miner or validator registers and runs against it, and everything approximated
+    is listed. <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WARP.md"><code>lnl warp</code></a> fast-forwards Lite while
+    connected miners and validators keep working.
+    <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WHY.md"><code>lnl why</code></a> says, in plain words, which validators
+    weighted a neuron and with how much stake, what consensus clipped, what was dropped and
+    why, and which bonds paid its dividends.</p>
+  <p>It rests on a measured fact: <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md">every mainnet
+    subnet's latest epoch, 133 of 133, replays through Lite's Yuma exactly</a>: 364,432 of
+    364,432 stored values, in all four consensus variants mainnet runs.</p>
+
   <h2>Install</h2>
   <p>You need <a href="https://docs.astral.sh/uv/">uv</a> (it installs Python 3.13 for you).
     Install it as a package, in a new folder. macOS and Linux:</p>

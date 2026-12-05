@@ -191,6 +191,12 @@ def test_index_install_runs_the_publishing_commands() -> None:
     ):
         assert cmd in text and cmd in workflow, cmd
     assert "--only-binary bittensor-core $LINKS" in workflow
+    # Phase 8C: a stale index copy is waited out (about 25 minutes), not re-run by hand
+    tries = int(re.search(r"TRIES=(\d+); WAIT=(\d+)", workflow).group(1))
+    wait = int(re.search(r"TRIES=(\d+); WAIT=(\d+)", workflow).group(2))
+    assert tries * wait >= 20 * 60
+    assert workflow.count("until_installed pip install") == 2
+    assert workflow.count("--no-cache-dir") == 2
     assert f"FIND_LINKS: {FIND_LINKS}" in workflow
     assert "actions/checkout" not in workflow
     for os_ in ("ubuntu-latest", "windows-latest", "macos-latest"):

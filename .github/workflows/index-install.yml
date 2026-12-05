@@ -37,7 +37,7 @@ jobs:
           - { os: macos-latest, python: "3.12" }
     name: install (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 50  # the index wait below can take up to ~25 minutes
     defaults:
       run:
         shell: bash
@@ -58,23 +58,31 @@ jobs:
           else
             source "$RUNNER_TEMP/lnl-test/bin/activate"; LINKS=""
           fi
+          # A new upload can take a long time to reach every copy of an index: twice in Dec
+          # 2026 a runner's copy listed only the previous version for all of 10 tries over 5
+          # minutes, while other runners found the new one (runs 47475984918, 47480860855).
+          # So each install is tried up to TRIES times, WAIT s apart (about 25 minutes), with
+          # pip's cache off so every try asks the index again.
+          TRIES=50; WAIT=30; tries_used=0
+          until_installed() {
+            for i in $(seq 1 "$TRIES"); do
+              tries_used=$i
+              "$@" && return 0
+              [ "$i" = "$TRIES" ] && { echo "::error::$VERSION not installable after $TRIES tries"; return 1; }
+              echo "try $i of $TRIES: not installable yet (a stale index copy?); next in ${WAIT} s"
+              sleep "$WAIT"
+            done
+          }
           start=$(date +%s)
           if [ "$INDEX" = testpypi ]; then
-            # 1) the package alone, from TestPyPI only (retried: a new upload can take a
-            #    minute to reach the index)
-            for i in 1 2 3 4 5 6 7 8 9 10; do
-              pip install --no-deps --index-url https://test.pypi.org/simple/ "localnet-lite==$VERSION" && break
-              [ "$i" = 10 ] && exit 1; sleep 30
-            done
+            # 1) the package alone, from TestPyPI only
+            until_installed pip install --no-deps --index-url https://test.pypi.org/simple/ "localnet-lite==$VERSION" --no-cache-dir
             # 2) its dependencies, from PyPI only
             pip install "localnet-lite[sdk]==$VERSION" --only-binary bittensor-core $LINKS
           else
-            for i in 1 2 3 4 5 6 7 8 9 10; do
-              pip install "localnet-lite[sdk]==$VERSION" --only-binary bittensor-core $LINKS && break
-              [ "$i" = 10 ] && exit 1; sleep 30
-            done
+            until_installed pip install "localnet-lite[sdk]==$VERSION" --only-binary bittensor-core $LINKS --no-cache-dir
           fi
-          echo "install on $RUNNER_OS: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "install on $RUNNER_OS: $(( $(date +%s) - start )) s, found on try $tries_used" | tee -a "$GITHUB_STEP_SUMMARY"
           python -c "import sys, importlib.metadata as m; print('Python', sys.version.split()[0], '| localnet-lite', m.version('localnet-lite'), '| bittensor', m.version('bittensor'), '| bittensor-core', m.version('bittensor-core'))" | tee -a "$GITHUB_STEP_SUMMARY"
           python -c "import sys; assert sys.version.startswith('$PYV.'), sys.version"
           test "$(python -c "import importlib.metadata as m; print(m.version('localnet-lite'))")" = "$VERSION"

@@ -12,9 +12,14 @@ attestation for each file) and installs from PyPI alone on all three OSes (run 4
 
 **Status (5 Dec):** 0.1.1 is on TestPyPI (<https://test.pypi.org/project/localnet-lite/0.1.1/>,
 publish run 47475895813) and installed as step 3 says on Linux and macOS with Python 3.11,
-3.12 and 3.13, and on Windows with 3.13 (run 47475984918). It is not on PyPI yet. If a
-TestPyPI install job can't find a version that was just published, the index on that runner
-is stale (its error lists only older versions): re-run the job; don't bump the version.
+3.12 and 3.13, and on Windows with 3.13 (run 47475984918). **0.1.1 is on PyPI** (publish run
+47480555265, an attestation for each file) and installs from PyPI alone on all 7
+Python/OS jobs (run 47480860855).
+
+A runner's copy of an index can list only the previous version for minutes after an upload
+(it happened on both runs above, and each needed a re-run). **Install from the index** now
+waits it out itself: up to 50 tries, 30 s apart, with pip's cache off. A version that isn't
+installable after that is a real failure; don't bump the version for a stale index.
 
 ## 0. bittensor-core is pinned (D22)
 

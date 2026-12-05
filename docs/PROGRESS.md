@@ -651,3 +651,24 @@ only. A test forbids `--extra-index-url` in both.
   stale index copy; the other six found 0.1.1). It passed on re-run, with no code change, so
   **0.1.1 is the version for PyPI**. The real PyPI publish is left to the owner.
 - `lnl-real` is Shutdown; nothing is running.
+
+## 0.1.1 on PyPI (5 Dec)
+
+- `LICENSE` names Paul Adesola (`bd51688`); no file in the package or docs names anyone else
+  as author or copyright holder. All five workflows green on `bd51688`; Real mode's probes job
+  needed one re-run: the commit-reveal probe's weight commit was rejected 5 times by the
+  official localnet's pool (U5).
+- The owner published 0.1.1 to PyPI (publish run 47480555265, from `bd51688`; an attestation
+  for the wheel and the sdist). **Install from the index** with index `pypi` and 0.1.1 passed
+  on all 7 Python/OS jobs (run 47480860855). The two 3.12 jobs needed one re-run: their copy
+  of PyPI's index listed only 0.1.0 for all ten tries over 5 minutes, while the other five
+  jobs, started at the same moment, found 0.1.1. No code change.
+
+## Phase 8C, Part 0 (5 Dec): housekeeping
+
+- **Install from the index** waits out a stale index copy itself: up to 50 tries, 30 s apart
+  (about 25 minutes), with pip's cache off, for PyPI and TestPyPI alike; the job summary says
+  on which try the version was found.
+- The commit-reveal probe allows 10 SetWeights attempts against the pool flake (U5), up
+  from 5, and its report's `set_weights` line logs the retries used; the CI parity summary
+  shows them as `[pool retries: N]`.

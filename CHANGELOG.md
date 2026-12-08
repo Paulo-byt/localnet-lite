@@ -16,9 +16,13 @@ Fork a real subnet, warp ahead, ask why.
   plain words: on Lite, on a fork, or on a Real-mode chain with `--real`
   ([WHY.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WHY.md)).
 - **Mainnet accuracy:** every mainnet subnet's latest epoch, 133 of 133, replays through
-  Lite's Yuma exactly. That's 364,432 of 364,432 stored values, in all four consensus
-  variants mainnet runs
-  ([evidence](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md)).
+  Lite's Yuma exactly: 364,432 of 364,432 stored values, in all four consensus variants
+  mainnet runs. The epoch's emission budget isn't stored on chain, so it's recovered from
+  the chain's own outputs. 285,908 of the values (incentive, consensus, bonds, dividends,
+  trust, permits, activity, stake weight) are independent of it. 35,596 miner payouts take
+  their total from the chain's event. The 42,928 that use it (emission, and two-mechanism
+  subnets' folded values) are a consistency check
+  ([evidence](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md#is-it-circular)).
   Lite's Yuma now ports the commit-reveal mask, liquid alpha, Null consensus and mainnet's
   exact stake vector.
 

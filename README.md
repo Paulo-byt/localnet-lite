@@ -100,9 +100,14 @@ lnl why 21 --netuid 64      # why uid 21 got its incentive, dividends and emissi
   It works on Lite and on a fork, and with `--real` it replays an epoch read off a real chain.
 
 It rests on one measured fact: **every mainnet subnet's latest epoch, 133 of 133, replays
-through Lite's Yuma exactly**. That's 364,432 of 364,432 stored values: consensus, incentive,
-dividends, bonds, trust, permits and emission, in all four consensus variants mainnet runs
-([mainnet_yuma.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md)).
+through Lite's Yuma exactly**: 364,432 of 364,432 stored values, in all four consensus
+variants mainnet runs. One input isn't stored on chain, the epoch's emission budget, so it's
+recovered from the chain's own outputs. 285,908 of the values don't depend on it at all:
+incentive, consensus, bonds, dividends, trust, permits, activity and stake weight. A test shows
+they're unchanged whatever the budget. 35,596 (each miner's paid units) take their total from
+the chain's event, so only their split is checked. 42,928 (emission, and the subnet-level
+values of the 10 two-mechanism subnets) use the recovered budget, so they show consistency
+([how, and why it isn't circular](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md#is-it-circular)).
 
 **Network:** once installed, Lite needs no network, unless a subnet turns commit-reveal
 weights (or timelocked commitments) on. Then, as the real chain does, it fetches drand
@@ -129,7 +134,7 @@ Each claim links to the run or file that shows it.
 | Claim | Evidence |
 |---|---|
 | Lite and the official localnet agree on every field parity compares, in every scenario: steps, Yuma's consensus, incentive, dividends, emission and bonds, every stake to the rao, and every pool, three subnets emitting at once included. Each scenario runs on its own fresh official localnet, 0 expected differences ([staking_gap.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/staking_gap.md), [run 47331475059](https://github.com/Paulo-byt/localnet-lite/actions/runs/47331475059)) | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt) |
-| Every mainnet subnet's latest epoch replays through Lite's Yuma exactly: 133 of 133 subnets, 364,432 of 364,432 stored values (consensus, incentive, dividends, bonds, trust, permits, emission), in all four consensus variants mainnet runs (classic Yuma, Yuma3, Yuma3 with liquid alpha, Null), mainnet runtime spec 498 | [mainnet_yuma.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md), [capture run 47485678579](https://github.com/Paulo-byt/localnet-lite/actions/runs/47485678579); every push replays all 133 offline ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)) |
+| Every mainnet subnet's latest epoch replays through Lite's Yuma exactly: 133 of 133 subnets, 364,432 of 364,432 stored values, in all four consensus variants mainnet runs (classic Yuma, Yuma3, Yuma3 with liquid alpha, Null), mainnet runtime spec 498. The epoch's emission budget isn't stored on chain and is recovered from the chain's own outputs. 285,908 values are independent of it: incentive, consensus, bonds, dividends, trust, permits, activity and stake weight. 35,596 miner payouts take their total from the chain's event. 42,928 (emission, and two-mechanism subnets' folded values) use it: a consistency check | [mainnet_yuma.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md), [capture run 47485678579](https://github.com/Paulo-byt/localnet-lite/actions/runs/47485678579); every push replays all 133 offline ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)) |
 | `lnl fork` runs a stored mainnet subnet offline; the reference miner and validator register on it, set weights, and `lnl why` explains the result, on Linux, macOS and Windows | [CI: tools/fork_check.py](https://github.com/Paulo-byt/localnet-lite/blob/main/tools/fork_check.py), every push |
 | `lnl why --real` reads an epoch off the official localnet, replays it through Lite's Yuma, and matches what the chain stored | [CI: Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml), probes job, every push |
 | `lnl warp`: a warp leaves exactly the state the same blocks made one by one would; a client is answered within 1 s throughout a long warp | [tests/test_warp.py](https://github.com/Paulo-byt/localnet-lite/blob/main/tests/test_warp.py) |

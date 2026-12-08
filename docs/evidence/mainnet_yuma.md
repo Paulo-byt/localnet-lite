@@ -5,6 +5,16 @@ values are equal, with no tolerance.** All four consensus variants mainnet runs 
 classic Yuma (86 subnets), Yuma3 (34), Null (8) and Yuma3 with liquid alpha (5). So are
 commit-reveal subnets (96) and subnets running two mechanisms (10). 33,152 neurons in all.
 
+**One input isn't stored on chain: the epoch's emission budget.** It's recovered from the
+chain's own outputs. So the 364,432 values fall into three groups
+([below](#is-it-circular)):
+
+| Group | Values | Fields | Depends on the recovered budget? |
+|---|---|---|---|
+| Independent | **285,908** | incentive, consensus, bonds, dividends, validator trust, validator permits, activity, stake weight | No. They are computed without it, and a test shows they don't change when the budget does. |
+| Event total | **35,596** | each miner's paid units | Their total comes from the chain's event, so only their split across uids is checked. |
+| Recovered budget | **42,928** | emission (33,152); on the 10 two-mechanism subnets, the subnet-level consensus, dividends, trust and stake weight (9,776) | Yes. These are a consistency check, not independent evidence. |
+
 - **Capture:** [Mainnet capture run 47485678579](https://github.com/Paulo-byt/localnet-lite/actions/runs/47485678579),
   5 Dec 2026, 05:49 to 06:24 UTC. Each subnet is read at its latest epoch, between blocks
   9,651,329 and 9,653,969. The capture was read-only, on the public endpoints (finney, and
@@ -41,7 +51,7 @@ Stake is the metagraph runtime API's inherited alpha and TAO per uid, combined a
 a u64 share of u64::MAX. A neuron registered by an extrinsic in block B itself isn't
 compared, because its outputs at B are a fresh neuron's; no fixture in this capture has one.
 
-### The one recovered input: the budget
+### Is it circular?
 
 The coinbase drains an epoch's budget from pending storage in the same block, so nothing
 stores it afterwards. It is recovered from the chain's own outputs:
@@ -51,6 +61,15 @@ stores it afterwards. It is recovered from the chain's own outputs:
 - **Two mechanisms:** each mechanism's emission is weighted again by its share of the budget,
   so the search is centred on (sum of stored emissions) / Σ(share²).
 - **Null subnets:** each mechanism's validator budget is found the same way.
+
+**What that means for each group of compared values** (`dependence` in `tools/mainnet_replay.py`; the table
+printed by `tools/mainnet_replay.py` counts each group):
+
+| Group | What it proves | Values |
+|---|---|---|
+| **Independent of the budget**: incentive and consensus (per mechanism), bonds, and on single-mechanism subnets consensus, dividends and validator trust; plus validator permits, activity and stake weight | Lite's Yuma computes them from the captured inputs alone. The budget only scales emission. `test_the_independent_values_do_not_depend_on_the_budget` runs the same epochs with a budget of 1 rao and of a million alpha, on fixtures from every variant: every one of these values comes out identical. Their exact match is direct evidence. | 285,908 |
+| **Total taken from the chain's event**: each miner's paid units | Their sum *is* the miners' budget, so it can't disagree. What's checked is how that total splits across uids, which comes from Lite's incentive at full I32F32 precision, not the u16 that's stored. | 35,596 |
+| **Uses the recovered budget**: emission, and on the 10 two-mechanism subnets the subnet-level consensus, dividends, validator trust and stake weight (folded by each mechanism's share of the budget) | The budget was chosen to fit the stored emissions, so these show consistency, not independent agreement: one integer reproduces every uid's stored value at once (up to 1,000 values for one unknown), and it equals the subnet's tempo times its per-block alpha (examples below). | 42,928 |
 
 In every fixture one budget reproduces all stored emissions. Each recovered budget is the
 subnet's tempo times the alpha its participants receive per block. Examples:
@@ -75,6 +94,17 @@ subnet's tempo times the alpha its participants receive per block. Examples:
 
 ## Every subnet
 
+**133 of 133 mainnet epochs replay exactly** (364,432 of 364,432 stored values equal; runtime spec 498)
+
+Variants: Null 8, Yuma (classic bonds) 86, Yuma3 34, Yuma3 + liquid alpha 5
+
+The budget (not stored after an epoch) is recovered from the chain's own outputs; what each value depends on:
+
+- independent of the budget: 285,908 of 285,908 equal
+- uses the recovered budget: 42,928 of 42,928 equal
+- total taken from the chain's event: 35,596 of 35,596 equal
+
+| netuid | epoch block | variant | uids | commit-reveal | result |
 |---|---|---|---|---|---|
 | 1 | 9653709 | Yuma (classic bonds) | 256 | on | exact |
 | 2 | 9653505 | Yuma3 + liquid alpha | 256 | on | exact |

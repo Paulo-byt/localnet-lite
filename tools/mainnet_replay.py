@@ -51,6 +51,39 @@ def rows_from_dir(folder: Path) -> list[dict]:
     return rows
 
 
+# What each compared value depends on (docs/evidence/mainnet_yuma.md, "Is it circular?").
+INDEPENDENT = "independent of the budget"
+EVENT_TOTAL = "total taken from the chain's event"
+BUDGET = "uses the recovered budget"
+
+
+def dependence(field: str, mechanisms: int) -> str:
+    """Whether a compared field's Lite value is computed without the epoch's budget (most of
+    them: the budget only scales emission), takes its total from the chain (each miner's paid
+    units: their sum is the miners' budget, so only the split across uids is checked), or
+    uses the budget recovered from the stored emissions (emission itself, and on subnets with
+    several mechanisms the subnet-level folds, whose mechanism weights are budget shares)."""
+    base = field.split(" ", 2)[2] if field.startswith("mech ") else field
+    if base == "emission":
+        return BUDGET
+    if base == "miner emission (event)":
+        return EVENT_TOTAL
+    if mechanisms > 1 and base in ("consensus", "dividends", "validator trust", "stake weight"):
+        return BUDGET
+    return INDEPENDENT
+
+
+def by_dependence(rows: list[dict]) -> dict[str, list[int]]:
+    """[equal, compared] for each class of `dependence`, over every fixture."""
+    out: dict[str, list[int]] = {}
+    for r in rows:
+        for k, (e, c) in r["fields"].items():
+            acc = out.setdefault(dependence(k, r.get("mechanisms", 1)), [0, 0])
+            acc[0] += e
+            acc[1] += c
+    return out
+
+
 def table(rows: list[dict], failed: list[dict] | None = None) -> str:
     exact = sum(1 for r in rows if r["exact"])
     values = sum(c for r in rows for _, c in r["fields"].values())
@@ -62,6 +95,14 @@ def table(rows: list[dict], failed: list[dict] | None = None) -> str:
         f"({equal:,} of {values:,} stored values equal; runtime spec {', '.join(map(str, specs))})",
         "",
         "Variants: " + ", ".join(f"{v} {n}" for v, n in sorted(variants.items())),
+        "",
+        "The budget (not stored after an epoch) is recovered from the chain's own outputs; "
+        "what each value depends on:",
+        "",
+    ]
+    for kind, (e, c) in sorted(by_dependence(rows).items(), key=lambda kv: -kv[1][1]):
+        out.append(f"- {kind}: {e:,} of {c:,} equal")
+    out += [
         "",
         "| netuid | epoch block | variant | uids | commit-reveal | result |",
         "|---|---|---|---|---|---|",

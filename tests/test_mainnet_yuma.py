@@ -6,12 +6,19 @@ from __future__ import annotations
 
 import collections
 import gzip
+import importlib.util
 import json
 from pathlib import Path
 
 import pytest
 
 from localnet_lite import replay
+
+_spec = importlib.util.spec_from_file_location(
+    "mainnet_replay", Path(__file__).resolve().parents[1] / "tools" / "mainnet_replay.py"
+)
+tool = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(tool)
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "mainnet"
 PATHS = sorted(FIXTURES.glob("sn*.json.gz"), key=lambda p: int(p.name[2:].split(".")[0]))
@@ -60,3 +67,44 @@ def test_a_changed_value_is_caught() -> None:
     fx["outputs"]["dividends"][u] += 1
     rep = replay.compare(fx)
     assert not rep.exact and rep.fields["dividends"].equal == rep.fields["dividends"].compared - 1
+
+
+def _sample() -> list[Path]:
+    """Every variant, a two-mechanism subnet, and every tenth fixture."""
+    chosen, seen = [], set()
+    for i, p in enumerate(PATHS):
+        fx = load(p)
+        key = (replay.variant(fx), fx["params"]["mechanisms"] > 1)
+        if key not in seen or i % 10 == 0:
+            seen.add(key)
+            chosen.append(p)
+    return chosen
+
+
+@pytest.mark.parametrize("path", _sample(), ids=lambda p: p.name.split(".")[0])
+def test_the_independent_values_do_not_depend_on_the_budget(path: Path) -> None:
+    """The budget is recovered from the chain's stored emissions, so a reviewer may ask if
+    the comparison is circular. Most of it can't be: run the same epoch with a budget of 1
+    rao and of a million alpha, and every value classed independent comes out the same; only
+    emission changes."""
+    from localnet_lite.lite import yuma
+
+    fx = load(path)
+    for m in range(fx["params"]["mechanisms"]):
+        a = yuma.epoch(replay.epoch_input(fx, m, rao=1, mining=1, dividend=0))
+        b = yuma.epoch(
+            replay.epoch_input(fx, m, rao=10**15, mining=4 * 10**14, dividend=6 * 10**14)
+        )
+        for name in ("incentive", "consensus", "dividends", "validator_trust", "active",
+                     "new_validator_permit", "stake_weight", "bonds"):  # fmt: skip
+            assert getattr(a, name) == getattr(b, name), name
+        assert a.combined_emission != b.combined_emission or not any(b.combined_emission)
+
+
+def test_what_each_value_depends_on() -> None:
+    assert tool.dependence("incentive", 1) == tool.INDEPENDENT
+    assert tool.dependence("mech 1 bonds", 2) == tool.INDEPENDENT
+    assert tool.dependence("dividends", 1) == tool.INDEPENDENT
+    assert tool.dependence("dividends", 2) == tool.BUDGET  # folded by budget shares
+    assert tool.dependence("emission", 1) == tool.BUDGET
+    assert tool.dependence("miner emission (event)", 1) == tool.EVENT_TOTAL

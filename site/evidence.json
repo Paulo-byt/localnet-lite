@@ -1,12 +1,16 @@
 [
   {
     "number": "133 / 133",
-    "shows": "Mainnet subnets whose latest epoch replays through Lite's Yuma exactly: 364,432 of 364,432 stored values (consensus, incentive, dividends, bonds, trust, permits, emission), in classic Yuma, Yuma3, Yuma3 with liquid alpha and Null. Captured read-only on 5 Dec 2026, runtime spec 498; replayed offline on every push.",
+    "shows": "Mainnet subnets whose latest epoch replays through Lite's Yuma exactly: 364,432 of 364,432 stored values, in classic Yuma, Yuma3, Yuma3 with liquid alpha and Null. The epoch's emission budget isn't stored on chain and is recovered from the chain's own outputs: 285,908 of the values (incentive, consensus, bonds, dividends, trust, permits, activity, stake weight) are independent of it, 35,596 miner payouts take their total from the chain's event, and 42,928 (emission, and two-mechanism subnets' folded values) use it, a consistency check. Captured read-only on 5 Dec 2026, runtime spec 498; replayed offline on every push.",
     "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md",
     "more": [
       {
         "text": "capture run",
         "link": "https://github.com/Paulo-byt/localnet-lite/actions/runs/47485678579"
+      },
+      {
+        "text": "is it circular?",
+        "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md#is-it-circular"
       }
     ]
   },

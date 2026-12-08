@@ -116,7 +116,9 @@ try {
 
     if ($Fork) {
         Banner "lnl fork: mainnet subnet 64 on this laptop, offline"
-        Lnl fork load $forkFile --commit-reveal off
+        # 1 s blocks: the fork's own clock adds a block a second while the recording pauses,
+        # so the stand-ins stay inside the activity cutoff for over an hour (fork_margin.py)
+        Lnl fork load $forkFile --commit-reveal off --block-time 1
         # the capture's top miner and its best-staked validator, read from the file
         $picks = & uv run python -c "import gzip,json,sys; fx=json.loads(gzip.decompress(open(sys.argv[1],'rb').read())); inc=fx['mechs'][0]['outputs']['incentive']; st=fx['neurons']['alpha_stake']; pm=fx['outputs']['validator_permit']; print(max(range(len(inc)), key=inc.__getitem__), max((u for u in range(len(st)) if pm[u]), key=st.__getitem__))" $forkFile
         $miner_uid, $validator_uid = $picks -split " "
@@ -127,7 +129,11 @@ try {
         Pause-Step
 
         Banner "lnl warp: one tempo ahead (360 blocks), every block run"
-        Lnl warp 361
+        # stay inside the activity cutoff: stand-ins can't set weights, so a long warp would
+        # turn them inactive (scripts/fork_margin.py reads the margin off the running chain)
+        $margin = & uv run python scripts/fork_margin.py $forkFile 361 | ConvertFrom-Json
+        Write-Host ("  " + $margin.line) -ForegroundColor DarkGray
+        if ([int]$margin.warp -gt 0) { Lnl warp $margin.warp } else { Write-Host "  (no warp: the stand-ins are too close to the cutoff)" }
         Pause-Step
 
         Banner "lnl why: a mainnet validator, in Lite's epoch on the forked state"
@@ -135,7 +141,7 @@ try {
         Pause-Step
 
         Banner "Mainnet accuracy: every subnet's epoch replayed (stored captures)"
-        & uv run python tools/mainnet_replay.py | Select-Object -First 3 |
+        & uv run python tools/mainnet_replay.py | Where-Object { $_ -and -not $_.StartsWith('|') } |
             ForEach-Object { Write-Host ("  " + ($_ -replace '\*\*', '')) -ForegroundColor White }
         Write-Host "  Every subnet: docs/evidence/mainnet_yuma.md"
         Pause-Step

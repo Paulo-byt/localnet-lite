@@ -799,3 +799,28 @@ only. A test forbids `--extra-index-url` in both.
   parity, Fresh user, Landing page, Soak). The first push of `lnl fork` (`6d98cf0`) went red
   on two tests. One was too fast for Linux and macOS runners; in the other, the console width
   split a message across lines. Both were fixed in `63fb0d7`.
+
+## Before publishing 0.2.0 (8 Dec): two checks
+
+- **The 133-of-133 claim is now stated so it can't be read as circular.** The epoch's
+  emission budget isn't stored on chain; it's recovered from the chain's own outputs.
+  README, the landing page, the CHANGELOG, LIMITATIONS L25 and evidence/mainnet_yuma.md
+  ("Is it circular?") now split the 364,432 equal values by their dependence on it:
+  - **independent of the budget: 285,908** (incentive, consensus, bonds, dividends, trust,
+    permits, activity, stake weight);
+  - **total taken from the chain's event: 35,596** (each miner's paid units, whose split is
+    what's checked);
+  - **uses the recovered budget: 42,928** (emission, and on the 10 two-mechanism subnets the
+    folded subnet-level values): a consistency check.
+
+  `tools/mainnet_replay.py` classifies each field (`dependence`) and prints the counts.
+  `test_the_independent_values_do_not_depend_on_the_budget` runs epochs from every variant
+  with a budget of 1 rao and of a million alpha; the independent values are identical.
+- **`demo.ps1 -Fork` keeps the stand-ins active.** Subnet 64's activity cutoff is 5,000
+  blocks, and its earliest-updated active stand-in validator crosses it 4,758 blocks after
+  the captured epoch. The demo's 361-block warp was inside that. But at 0.25 s blocks the
+  clock would add the rest in about 18 minutes of recording, so the fork now runs at 1 s
+  blocks, giving over an hour. `scripts/fork_margin.py` reads the margin off the running
+  chain, shortens the warp if needed, and prints one line on why a longer warp would turn
+  the stand-ins inactive. Tests in `tests/test_fork_margin.py` check that every active
+  stand-in validator is still active after the demo's warp.

@@ -91,7 +91,12 @@ lnl why 21 --netuid 64      # why uid 21 got its incentive, dividends and emissi
     why, and which bonds paid its dividends.</p>
   <p>It rests on a measured fact: <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md">every mainnet
     subnet's latest epoch, 133 of 133, replays through Lite's Yuma exactly</a>: 364,432 of
-    364,432 stored values, in all four consensus variants mainnet runs.</p>
+    364,432 stored values, in all four consensus variants mainnet runs. The epoch's emission
+    budget isn't stored on chain, so it's recovered from the chain's own outputs. 285,908 of
+    the values (incentive, consensus, bonds, dividends, trust, permits, activity, stake weight)
+    don't depend on it. The 35,596 miner payouts take their total from the chain's event.
+    The 42,928 that use it (emission, and two-mechanism subnets' folded values) are a
+    consistency check (<a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md#is-it-circular">why it isn't circular</a>).</p>
 
   <h2>Install</h2>
   <p>You need <a href="https://docs.astral.sh/uv/">uv</a> (it installs Python 3.13 for you).

@@ -109,6 +109,46 @@ the chain's event, so only their split is checked. 42,928 (emission, and the sub
 values of the 10 two-mechanism subnets) use the recovered budget, so they show consistency
 ([how, and why it isn't circular](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md#is-it-circular)).
 
+### Fits your workflow
+
+- **pip:** `pip install "localnet-lite[sdk]"`, then the `lnl` command and
+  `localnet_lite.connect()` in your code.
+- **pytest:** the fixtures `lite_chain`, `lite_client` and `dev_wallet` put a Lite chain
+  inside the test process, with no `lnl up`. Blocks come on demand, so two epochs take
+  milliseconds ([PYTEST.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/PYTEST.md); the full example there runs as a test):
+
+  ```python
+  def test_my_miner_earns(lite_chain, lite_client, dev_wallet):
+      ...  # a subnet, a miner, the validator's weights
+      lite_chain.warp(20)  # two epochs
+      assert lite_client.subnets.metagraph(net).neurons[1].incentive == 1.0
+      print(lite_chain.why(1, net))  # why it earned what it did
+  ```
+
+  In-process mode gives the same result as `lnl up`'s chain on every scenario, on Linux,
+  Windows and macOS, and ran the 6 scenarios 2.5 times faster on the laptop
+  ([measured](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/PYTEST.md#how-it-compares-with-lnl-up)).
+- **GitHub Actions:** your tests and scenarios on Lite, a per-neuron incentive report in the
+  job summary, and the incentive changes against your base branch on every pull request
+  ([ACTION.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/ACTION.md)):
+
+  ```yaml
+  - uses: Paulo-byt/localnet-lite@v0.3.0
+    with:
+      test-command: python -m pytest
+      scenarios: scenarios/*.yaml
+  ```
+
+### What mainnet's epochs say
+
+`lnl why`'s engine, run on every neuron of the 133 stored mainnet epochs: **81.3% of mainnet
+miners earned no incentive in their subnet's latest epoch; for 80.3% of them, no validator
+weighted them at all** (34,159 miners, 5 Dec 2026). Five findings, what the data can't show,
+and the command that reproduces them offline:
+[mainnet_insights.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md).
+
+![Mainnet miners by outcome](https://raw.githubusercontent.com/Paulo-byt/localnet-lite/main/docs/evidence/mainnet_insights.svg)
+
 **Network:** once installed, Lite needs no network, unless a subnet turns commit-reveal
 weights (or timelocked commitments) on. Then, as the real chain does, it fetches drand
 beacon pulses to reveal them. Offline, `lnl status` says the beacon can't be reached and how
@@ -126,6 +166,7 @@ reveal epoch is dropped. Commit-reveal is off by default on Lite.
 | `lnl fork --netuid N` / `lnl fork load FILE` / `lnl fork save FILE` | A mainnet subnet on Lite ([FORK.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/FORK.md)) |
 | `lnl warp <blocks>` | Fast-forwards Lite; every block runs ([WARP.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WARP.md)) |
 | `lnl why <uid>` | Why a neuron got its incentive, dividends and emission ([WHY.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WHY.md)) |
+| `lnl scenario report <files>` | Each neuron's incentive, dividends and emission per scenario, with `lnl why` for every zero, and a diff against a base report (the GitHub Action's report) |
 
 ## Proof
 
@@ -135,6 +176,9 @@ Each claim links to the run or file that shows it.
 |---|---|
 | Lite and the official localnet agree on every field parity compares, in every scenario: steps, Yuma's consensus, incentive, dividends, emission and bonds, every stake to the rao, and every pool, three subnets emitting at once included. Each scenario runs on its own fresh official localnet, 0 expected differences ([staking_gap.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/staking_gap.md), [run 47331475059](https://github.com/Paulo-byt/localnet-lite/actions/runs/47331475059)) | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt) |
 | Every mainnet subnet's latest epoch replays through Lite's Yuma exactly: 133 of 133 subnets, 364,432 of 364,432 stored values, in all four consensus variants mainnet runs (classic Yuma, Yuma3, Yuma3 with liquid alpha, Null), mainnet runtime spec 498. The epoch's emission budget isn't stored on chain and is recovered from the chain's own outputs. 285,908 values are independent of it: incentive, consensus, bonds, dividends, trust, permits, activity and stake weight. 35,596 miner payouts take their total from the chain's event. 42,928 (emission, and two-mechanism subnets' folded values) use it: a consistency check | [mainnet_yuma.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md), [capture run 47485678579](https://github.com/Paulo-byt/localnet-lite/actions/runs/47485678579); every push replays all 133 offline ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)) |
+| `lnl why` on every neuron of the 133 stored mainnet epochs: 81.3% of 34,159 miners earned no incentive in their subnet's latest epoch, and for 80.3% of those no validator gave them any weight. Only values independent of the emission budget are used, and each epoch's replayed incentive is checked against mainnet's first | [mainnet_insights.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md), [per-subnet data](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.json); regenerated offline on every push ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)) |
+| In-process mode (`connect(in_process=True)`, the pytest fixtures) gives exactly the same result as `lnl up`'s chain on every shipped scenario, on Linux, Windows and macOS | [tests/test_inprocess.py](https://github.com/Paulo-byt/localnet-lite/blob/main/tests/test_inprocess.py), every push ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml): sdk jobs) |
+| The GitHub Action runs a scaffolded subnet's tests and every scenario on Linux, Windows and macOS, with a per-neuron report | [Action workflow](https://github.com/Paulo-byt/localnet-lite/actions/workflows/action-test.yml), [ACTION.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/ACTION.md) |
 | `lnl fork` runs a stored mainnet subnet offline; the reference miner and validator register on it, set weights, and `lnl why` explains the result, on Linux, macOS and Windows | [CI: tools/fork_check.py](https://github.com/Paulo-byt/localnet-lite/blob/main/tools/fork_check.py), every push |
 | `lnl why --real` reads an epoch off the official localnet, replays it through Lite's Yuma, and matches what the chain stored | [CI: Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml), probes job, every push |
 | `lnl warp`: a warp leaves exactly the state the same blocks made one by one would; a client is answered within 1 s throughout a long warp | [tests/test_warp.py](https://github.com/Paulo-byt/localnet-lite/blob/main/tests/test_warp.py) |

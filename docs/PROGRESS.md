@@ -880,3 +880,52 @@ only. A test forbids `--extra-index-url` in both.
 - **`lnl new subnet`** writes `tests/test_on_chain.py`: the owner, the miner and the
   validator on a `lite_chain`, and the miner earning after two epochs. CI runs it.
 - docs/PYTEST.md (its first example runs as a test), and a QUICKSTART section.
+
+## Phase 8D, Part C (9 Dec): the GitHub Action
+
+- **`action.yml`** (composite; `uses: Paulo-byt/localnet-lite@vX.Y.Z`):
+  - installs `localnet-lite[sdk]` from PyPI into its own venv; on Windows, bittensor-core
+    comes from this repository's wheel releases;
+  - starts Lite (or a fork), runs the `test-command` with `LNL_MODE=lite`, and stops Lite;
+  - reports every scenario, uploads the JSON report, and fails on a failed test or scenario.
+  - Inputs: python-version, version, test-command, scenarios, fork, working-directory,
+    compare, report-name, package. Every action it uses is pinned by SHA (tested).
+- **`lnl scenario report`** (`report.py`) is the report: each scenario on a fresh in-process
+  chain with blocks on demand. It gives a table per scenario with each neuron's incentive,
+  dividends and emission, and `lnl why` for every neuron with zero incentive, from the same
+  epoch. With `--base` it adds the incentive changes. Tests: `tests/test_report.py`.
+- **On pull requests**, the action downloads the base branch's report from the latest
+  successful push run of the same workflow, and the job summary shows the diff.
+- **`.github/workflows/action-test.yml`** uses the action as a project would, on Linux,
+  Windows and macOS: a subnet from `lnl new subnet` with its pytest tests, and every scenario.
+- **Version tag:** `publish-pypi.yml` tags `vX.Y.Z` only after X.Y.Z is on the real PyPI,
+  so the tag never names a version PyPI doesn't have.
+- docs/ACTION.md.
+
+## Phase 8D, Part D (9 Dec): mainnet insights
+
+- `scripts/mainnet_insights.py` runs `lnl why`'s engine on every neuron of every subnet and
+  mechanism in the 133 stored epochs: 143 epochs and 34,159 miners. A miner is a uid
+  without a validator permit. Each epoch's replayed incentive is checked equal to mainnet's
+  before it is used. Only values independent of the budget are used.
+- **Headline:** 81.3% of mainnet miners earned no incentive in their subnet's latest epoch.
+  For 80.3% of them, no validator weighted them at all.
+- **Findings** (blocks 9,651,329 to 9,653,969, captured 5 Dec 2026):
+  - one uid took at least half of the incentive in 94 of 143 epochs;
+  - the owner's own hotkey took at least half in 43;
+  - 64.2% of the miners that earned had a weight clipped by consensus;
+  - the epoch's rules (Null consensus, dropped weights, u16 rounding) account for the other
+    zeros.
+- Outputs: `docs/evidence/mainnet_insights.md` (aggregate only, with what the data can't
+  show), `.json` (per subnet) and `.svg`. CI regenerates them offline on every push and
+  fails if the committed files differ (`--check`). `lnl why`'s explain takes a precomputed
+  epoch run, so 34,159 explanations take about 2 minutes.
+
+## Phase 8D, Part E (9 Dec): README and landing page
+
+- README: **Fits your workflow** (pip, the pytest fixtures, the Action, each with a short
+  snippet and a link), **What mainnet's epochs say** (the headline and the chart), three new
+  Proof rows (insights, in-process equals server, the Action) and `lnl scenario report` in
+  the command table. Fork, warp and why stay first.
+- Landing page: the same two sections. The chart is inlined from the SVG, so nothing is
+  fetched from elsewhere. Two new evidence rows, each linked.

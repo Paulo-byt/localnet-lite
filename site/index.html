@@ -27,6 +27,7 @@
   .links a { display: inline-block; padding: .45rem .9rem; border: 1px solid var(--line);
              border-radius: .4rem; text-decoration: none; background: var(--panel); }
   figure { margin: 1.75rem 0 0; }
+  .chart svg { max-width: 100%; height: auto; }
   .term { background: var(--term-bg); color: var(--term-fg); border-radius: .5rem;
           padding: 1rem 1.1rem; overflow-x: auto; min-height: 18rem; max-height: 32rem;
           font: 13px/1.45 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
@@ -97,6 +98,32 @@ lnl why 21 --netuid 64      # why uid 21 got its incentive, dividends and emissi
     don't depend on it. The 35,596 miner payouts take their total from the chain's event.
     The 42,928 that use it (emission, and two-mechanism subnets' folded values) are a
     consistency check (<a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md#is-it-circular">why it isn't circular</a>).</p>
+
+  <h2>What mainnet's epochs say</h2>
+  <p><strong>81.3% of mainnet miners earned no incentive in their subnet's latest epoch; for
+    80.3% of them, no validator weighted them at all.</strong> That is <code>lnl why</code>'s
+    engine run on every neuron of the 133 stored epochs: 34,159 miners, captured read-only on
+    5 Dec 2026. <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md">Five findings, what the data
+    can't show, and the command that reproduces them offline</a>.</p>
+  <figure class="chart"><!--INSIGHTS_CHART--></figure>
+
+  <h2>Fits your workflow</h2>
+  <p><strong>pytest.</strong> Fixtures put a Lite chain inside the test process: no
+    <code>lnl up</code>, and blocks come on demand, so two epochs take milliseconds.
+    <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/tests/test_inprocess.py">Same result as <code>lnl up</code>'s chain on every
+    scenario</a>, on Linux, Windows and macOS (<a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/PYTEST.md">PYTEST.md</a>).</p>
+  <pre class="code">def test_my_miner_earns(lite_chain, lite_client, dev_wallet):
+    ...                              # a subnet, a miner, weights
+    lite_chain.warp(20)              # two epochs
+    assert lite_client.subnets.metagraph(net).neurons[1].incentive == 1.0
+    print(lite_chain.why(1, net))    # why it earned what it did</pre>
+  <p><strong>GitHub Actions.</strong> Your tests and scenarios on Lite, each neuron's
+    incentive in the job summary, and the incentive changes against your base branch on every
+    pull request (<a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/ACTION.md">ACTION.md</a>).</p>
+  <pre class="code">- uses: Paulo-byt/localnet-lite@v0.3.0
+  with:
+    test-command: python -m pytest
+    scenarios: scenarios/*.yaml</pre>
 
   <h2>Install</h2>
   <p>You need <a href="https://docs.astral.sh/uv/">uv</a> (it installs Python 3.13 for you).

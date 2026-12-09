@@ -16,7 +16,8 @@ import re
 import sys
 from pathlib import Path
 
-SITE = Path(__file__).resolve().parents[1] / "site"
+ROOT = Path(__file__).resolve().parents[1]
+SITE = ROOT / "site"
 
 
 def transcript_text(t: dict) -> str:
@@ -90,6 +91,10 @@ def build(out: Path) -> Path:
         "<!--DATA-->": data,
         "<!--EVIDENCE-->": evidence_rows(ev),
         "<!--CAPTION-->": caption(t),
+        # the mainnet insights chart, inlined: nothing on the page is fetched from elsewhere
+        "<!--INSIGHTS_CHART-->": (ROOT / "docs" / "evidence" / "mainnet_insights.svg")
+        .read_text(encoding="utf-8")
+        .strip(),
     }
     for key, value in fills.items():
         page = page.replace(key, value)

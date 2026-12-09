@@ -15,6 +15,32 @@
     ]
   },
   {
+    "number": "81.3%",
+    "shows": "Of 34,159 mainnet miners (133 subnets, each one's latest epoch, 5 Dec 2026), the share that earned no incentive; for 80.3% of them no validator gave them any weight. lnl why's engine on every neuron, from values independent of the emission budget, each epoch's incentive checked against mainnet's first; regenerated offline on every push.",
+    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md",
+    "more": [
+      {
+        "text": "per-subnet data",
+        "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.json"
+      }
+    ]
+  },
+  {
+    "number": "in-process = server",
+    "shows": "Every shipped scenario gives exactly the same result with the chain inside the test process (the pytest fixtures) as on lnl up's chain, on Linux, Windows and macOS; 2.5x faster over the 6 scenarios on the laptop.",
+    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/tests/test_inprocess.py",
+    "more": [
+      {
+        "text": "PYTEST.md",
+        "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/PYTEST.md"
+      },
+      {
+        "text": "the GitHub Action",
+        "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/ACTION.md"
+      }
+    ]
+  },
+  {
     "number": "fork, warp, why",
     "shows": "On every push, on Linux, macOS and Windows: a stored mainnet subnet is forked offline, the reference miner and validator register on it and set weights, the chain is warped a tempo ahead, and lnl why explains both. On the official localnet, lnl why --real replays an epoch and matches what the chain stored.",
     "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/tools/fork_check.py",

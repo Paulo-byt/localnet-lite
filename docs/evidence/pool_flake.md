@@ -35,3 +35,47 @@ later block. So the cause is something that changes between submission and inclu
 fresh nonce and recomputes the commit, so no two submissions are identical. MEV Shield is
 already ruled out: the SDK shields only account registration by default,
 `bittensor/shielding.py`.)
+
+## How often, before the fix
+
+- **In CI's history:** of about 48 recent "Real mode and parity" runs whose probe output
+  is still available, 6 hit the flake at least once:
+  - 3 recovered after one retry (`60c74a5`, `b14c30a`, `50f50e7`);
+  - 1 failed on its only try, before the probe retried (`43a9711`);
+  - 2 used every retry and turned the workflow red (`bd51688`: 5 tries; `1570d24`: 10).
+- **On purpose:** the diagnosis ([`tools/pool_flake_diag.py`](../../tools/pool_flake_diag.py),
+  workflow "Pool flake diagnosis", run 48231001243) made 300 commits, 150 on each of two
+  fresh official localnets. **132 of 300 failed (44%)**: 122 `Invalid` (the pool message)
+  and 10 `InvalidRevealRound` at submission. It commits far more often than the probe, so the
+  rate per commit is what matters, not the rate per run.
+
+## What the diagnosis showed
+
+| Check | Failures (132) | Successes (168) |
+|---|---|---|
+| H1: the nonce moved by other than 1 | 0 | 0 |
+| H2: more than 100 blocks to the result | 0 | 0 |
+| H3: the reveal round was below the stored round at the result | **132** | 63 |
+| H3: a new drand round was stored before the result | 122 | 101 |
+| H4: in the container's first 120 s | 7 | 51 |
+
+- **H1, H2 and H4 are ruled out:** no nonce races, no expired eras, and failures are not
+  concentrated at start-up (5% of failures against 30% of successes).
+- **H3 is the cause.** Every failure had a reveal round below `Drand.LastStoredRound` by the
+  time the result came. The SDK's reveal round minus the stored round, at submission, over
+  all 300 commits: −1 in 10, 0 in 207, +1 in 83. So on the localnet's 0.25 s blocks the
+  commit usually names the round stored *right now*. If the next pulse (every 3 s) is
+  stored before the commit is included, the pool re-validates it and drops it.
+  - Successes that ended below the stored round were included before the pulse landed;
+    the check applies only while the extrinsic is in the pool.
+  - The 10 `InvalidRevealRound` failures were already one round behind at submission.
+
+## The fix, in our code
+
+[`drand_timing.after_drand_pulse`](../../src/localnet_lite/drand_timing.py) waits until
+`Drand.LastStoredRound` moves, then the commit is submitted. That leaves almost a whole drand
+period (3 s, about 12 blocks) before the next pulse, and inclusion takes 1 to 2 blocks. It
+polls on time, gives up after two periods (then the commit is submitted anyway) and never
+touches the SDK. Real mode's scenario runner calls it before every weight commit on a
+subnet with commit-reveal on, and so does the commit-reveal probe. The probe's retries stay
+as a fallback.

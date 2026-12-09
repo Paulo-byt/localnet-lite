@@ -23,6 +23,7 @@ from dataclasses import asdict, dataclass, field
 import bittensor as bt
 
 from .dev_keys import dev_wallet
+from .drand_timing import after_drand_pulse
 from .real_setup import open_admin_window
 from .registration import burned_register
 from .scenario import (
@@ -414,6 +415,12 @@ class Runner:
             if wait:
                 await self._wait(wait)
                 res.waited_blocks = wait
+        if self.backend == "real" and await self.client.query(
+            S.CommitRevealWeightsEnabled, [self.netuid]
+        ):
+            # a timelocked commit: submit just after a drand pulse, so the next pulse can't
+            # overtake it in the pool (docs/evidence/pool_flake.md)
+            await after_drand_pulse(self.client)
         try:
             r = await self.client.execute(
                 bt.SetWeights(netuid=self.netuid, uids=uids, weights=list(step.weights.values())),

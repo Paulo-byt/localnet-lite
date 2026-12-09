@@ -896,3 +896,20 @@ every stored emission. First laptop check (two subnets, a few dozen reads): subn
 (classic Yuma; commit-reveal off and on) match exactly on every stored output. The full
 capture runs in GitHub Actions (`mainnet-capture.yml`); results in
 `docs/evidence/mainnet_yuma.md`.
+
+## D25. Real mode commits weights just after a drand pulse (2026-12-09)
+
+**Finding** ([pool_flake.md](evidence/pool_flake.md)): the official localnet's "pool marked
+the extrinsic invalid" on weight commits is hypothesis H3. On 0.25 s blocks the SDK's reveal
+round is usually the round stored right now, and a pulse stored before inclusion makes the
+pool drop the commit (132 of 132 failures in 300 diagnostic commits; nonce, era and
+start-up ruled out).
+
+**Decision.** Our code, not the SDK, picks the moment: `drand_timing.after_drand_pulse`
+waits until `Drand.LastStoredRound` moves (at most two 3 s periods), then the commit is
+submitted, with almost a whole period before the next pulse. The scenario runner does it
+before every weight commit in Real mode on a subnet with commit-reveal on, and so does the
+commit-reveal probe. The probe keeps its retries as a fallback. The SDK is not patched.
+
+**Cost.** Up to 3 s more per weight commit in Real mode. Lite never waits: it has no pool.
+

@@ -117,4 +117,4 @@ def test_a_bad_base_report_is_refused(sdk, tmp_path) -> None:
     base = tmp_path / "base.json"
     base.write_text('{"version": 99}', encoding="utf-8")
     r = runner.invoke(app, ["scenario", "report", str(SC / "basic.yaml"), "--base", str(base)])
-    assert r.exit_code == 2 and "not a localnet-lite report" in r.output
+    assert r.exit_code == 2 and "not a localnet-lite report" in " ".join(r.output.split())

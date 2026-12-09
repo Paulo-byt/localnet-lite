@@ -29,5 +29,6 @@ if [ "$RUNNER_OS" = Windows ]; then
 fi
 echo "installing $req"
 uv pip install --quiet "${args[@]}" "$req"
-lnl --version
-python -c "import bittensor, importlib.metadata as m; print('bittensor', m.version('bittensor'))"
+# GITHUB_PATH takes effect from the next step: check with the venv's own binaries here
+"$bin/lnl" --version
+"$bin/python" -c "import bittensor, importlib.metadata as m; print('bittensor', m.version('bittensor'))"

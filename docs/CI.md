@@ -1,7 +1,8 @@
 # CI: what runs when, and how failures are counted
 
-Every push to `main` runs five workflows: **CI**, **Real mode and parity**, **Fresh user**,
-**Landing page** and **Soak (Lite, Windows)**. Three manual ones run on demand: **Mainnet
+Every push to `main` runs six workflows: **CI**, **Real mode and parity**, **Fresh user**,
+**Action** (the GitHub Action used as a project would, on 3 OSes), **Landing page** and
+**Soak (Lite, Windows)**. Three manual ones run on demand: **Mainnet
 capture**, **Install from the index** and **Pool flake diagnosis**. The README badges show
 CI, Real mode and parity, and Fresh user.
 
@@ -30,14 +31,15 @@ A job cancelled for want of a runner has a clear record: no runner (`runner_id` 
 `runner_name`) and no steps. A job that ran and failed always has steps.
 `scripts/ci_capacity.py` uses that record:
 
-- **The gate job.** Each of CI and Fresh user ends with a `gate` job. It fails the run if
+- **The gate job.** Each of CI, Fresh user and Action ends with a `gate` job. It fails the run if
   any job really failed, on any OS. A job that never got a runner is a warning in the
   summary, not a failure. The macOS jobs are marked `continue-on-error`, so it is the gate,
   not GitHub's raw job status, that decides the run's result. A real macOS failure still
   fails the run.
-- **One automatic re-run.** The **Re-run jobs that got no runner** workflow watches the five
-  push workflows. When a run's first attempt has a job that never got a runner, it re-runs
-  that run's failed jobs, once. A job that ran and failed is never re-run by it.
+- **One automatic re-run.** The **Re-run jobs that got no runner** workflow watches the
+  push workflows (the Action's included). When a run's first attempt has a job that never
+  got a runner, and no job really failed, it re-runs those jobs, once. If any job ran and
+  failed, nothing is re-run: a real failure stays red.
 
 So the badges show real failures only. If GitHub has no macOS runner even on the re-run,
 the run is still green and its summary says which jobs never ran. That macOS coverage then

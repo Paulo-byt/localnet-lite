@@ -11,8 +11,8 @@ has steps. So:
 - `gate` lists this run attempt's jobs and fails if any job really failed; jobs that never
   got a runner are reported as warnings, not failures (the badges then show real failures
   only);
-- `rerun` re-runs a completed run's failed jobs once (only on its first attempt) when any
-  job never got a runner.
+- `rerun` re-runs, once (only on a run's first attempt), the jobs that never got a runner,
+  and only when no job really failed: a real failure is never retried.
 
 Uses the `gh` CLI with GITHUB_TOKEN (preinstalled on GitHub-hosted runners).
 """
@@ -70,6 +70,18 @@ def gate(found: list[dict], me: str) -> tuple[int, list[str]]:
     return (1 if failed else 0), [f"**CI gate: {verdict}**", *lines]
 
 
+def rerun_decision(found: list[dict]) -> tuple[str, list[str]]:
+    """Which jobs to re-run: the ones that never got a runner, and only when no job really
+    failed (a real failure is never retried: it must stay red)."""
+    missing = [j["name"] for j in found if classify(j) == NO_RUNNER]
+    failed = [j["name"] for j in found if classify(j) == FAILED]
+    if not missing:
+        return "no job lacked a runner; nothing to re-run", []
+    if failed:
+        return "a job really failed (" + ", ".join(failed) + "); not re-running anything", []
+    return "re-running (no runner): " + ", ".join(missing), missing
+
+
 def main(argv: list[str]) -> int:
     repo = os.environ["GITHUB_REPOSITORY"]
     if argv[:1] == ["gate"]:
@@ -93,12 +105,11 @@ def main(argv: list[str]) -> int:
         if int(run.get("run_attempt") or 1) > 1:
             print("already re-run once; not again")
             return 0
-        missing = [j["name"] for j in jobs(repo, argv[1]) if classify(j) == NO_RUNNER]
-        if not missing:
-            print("no job lacked a runner; nothing to re-run")
-            return 0
-        print("re-running (no runner): " + ", ".join(missing))
-        subprocess.run(["gh", "run", "rerun", argv[1], "--failed", "-R", repo], check=True)
+        decision, names = rerun_decision(jobs(repo, argv[1]))
+        print(decision)
+        if names:
+            # with no real failure, the run's failed/cancelled jobs are exactly these
+            subprocess.run(["gh", "run", "rerun", argv[1], "--failed", "-R", repo], check=True)
         return 0
     print(__doc__.split("\n\n")[1], file=sys.stderr)
     return 2

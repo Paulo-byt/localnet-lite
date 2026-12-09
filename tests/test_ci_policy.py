@@ -56,3 +56,14 @@ def test_gate_fails_on_real_failures_only() -> None:
     assert any("no runner" in line for line in lines)
     status, lines = cap.gate([ok, NO_RUNNER, RAN_AND_FAILED, gate_job], "gate")
     assert status == 1 and "FAILED: test (macos-latest, 3.13)" in "\n".join(lines)
+
+
+def test_rerun_only_jobs_that_never_ran_and_never_a_real_failure() -> None:
+    ok = {"name": "test (ubuntu-latest, 3.13)", "status": "completed", "conclusion": "success"}
+    gate_ok = {**ok, "name": "gate"}
+    words, names = cap.rerun_decision([ok, NO_RUNNER, gate_ok])
+    assert names == [NO_RUNNER["name"]] and "re-running" in words
+    # a real failure stays red: nothing is re-run, not even the job that got no runner
+    words, names = cap.rerun_decision([ok, NO_RUNNER, RAN_AND_FAILED])
+    assert names == [] and "really failed" in words and RAN_AND_FAILED["name"] in words
+    assert cap.rerun_decision([ok, gate_ok]) == ("no job lacked a runner; nothing to re-run", [])

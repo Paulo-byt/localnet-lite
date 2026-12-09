@@ -12,7 +12,8 @@ permissions:
 
 jobs:
   rerun:
-    if: github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.conclusion != 'success'
+    # also on green runs: a macOS job with continue-on-error that got no runner leaves them green
+    if: github.event.workflow_run.run_attempt == 1
     runs-on: ubuntu-latest
     permissions:
       contents: read

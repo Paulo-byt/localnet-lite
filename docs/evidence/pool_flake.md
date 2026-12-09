@@ -126,3 +126,15 @@ parity` then notes "Real needed N attempts (retried after: ...)": a **recovered 
 reported and not hidden. Any other error is a real failure and isn't retried
 (`tests/test_runner_commit_retry.py`). The commit-reveal probe retries the same two
 rejections.
+
+Diagnosis run 48398511615 (guard 2 to 6, the lag logged): **14 of 300 failed (4.7%)**, none
+`Invalid`. The lag theory was wrong: where `commit_moment` found a moment, the commit was
+built at the very block it checked (235 of 235), and every one of those landed. All 14
+failures came from the 65 commits where it found no moment in 4 pulses and submitted anyway.
+On that runner a drand period (3 s) was about a whole tempo of blocks, so each pulse landed
+at the same place in the epoch, and waiting for more pulses couldn't move it.
+
+**Step 5, let the epoch run:** at a bad place right after a pulse, wait for the epoch to run
+(`LastEpochBlock` moves), and submit then if the pulse was under 2 s ago. That leaves a
+second before the next pulse, and inclusion takes 1 or 2 blocks. Otherwise, wait for the next
+pulse (at most 3).

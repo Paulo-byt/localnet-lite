@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-from localnet_lite.drand_timing import after_drand_pulse, commit_moment
+from localnet_lite.drand_timing import PAST_PULSE_S, after_drand_pulse, commit_moment
 
 
 class FakeChain:
@@ -75,7 +75,7 @@ def moment(chain: FakeEpochs) -> bool:
 
 
 def test_commit_moment_is_just_after_a_pulse_and_not_just_before_an_epoch() -> None:
-    from localnet_lite.drand_timing import TOO_CLOSE_TO_EPOCH
+    from localnet_lite.drand_timing import PAST_PULSE_S, TOO_CLOSE_TO_EPOCH
 
     seen = set()
     for start in [i * 0.05 for i in range(200)]:  # many starting times, every epoch place
@@ -84,18 +84,39 @@ def test_commit_moment_is_just_after_a_pulse_and_not_just_before_an_epoch() -> N
         head = int(c.t / 0.25)
         left = 10 - head % 10
         assert not TOO_CLOSE_TO_EPOCH[0] <= left <= TOO_CLOSE_TO_EPOCH[1]
-        assert c.t % 3 < 0.1 + 1e-9  # within one poll of the pulse
+        assert c.t % 3 < PAST_PULSE_S  # a recent pulse: the next one is over a second away
         seen.add(left)
     assert len(seen) >= 2  # it does not always pick the same place
 
 
 def test_commit_moment_gives_up_after_its_tries() -> None:
-    class AlwaysTooClose(FakeEpochs):
-        async def query(self, item, params=None) -> int:
-            if item == "last_epoch":
-                return int(self.t / 0.25) - 8  # always 2 blocks before the epoch
-            return await super().query(item, params)
+    class Stalled(FakeEpochs):
+        async def block(self) -> int:
+            return 6  # no new blocks: 4 before an epoch that never runs
 
-    c = AlwaysTooClose(0.0)
+        async def query(self, item, params=None) -> int:
+            return {"round": int(self.t // 3), "last_epoch": 0, "tempo": 10}[item]
+
+    c = Stalled(0.0)
     found = asyncio.run(commit_moment(c, 2, ITEMS, tries=2, sleep=c.sleep, clock=c.clock))
-    assert found is None and 6.0 <= c.t < 6.2  # two pulses waited for, then submit anyway
+    assert found is None and 8.0 <= c.t < 8.4  # two pulses (and 2 s after each), then go
+
+
+class LockedPhase(FakeEpochs):
+    """A drand period exactly one tempo long (12 blocks of 0.25 s): every pulse lands 3
+    blocks before an epoch, as on the runner in run 48398511615."""
+
+    async def query(self, item, params=None) -> int:
+        head = int(self.t / 0.25)
+        return {
+            "round": int(self.t // 3),
+            "tempo": 12,
+            "last_epoch": head - (head - 3) % 12,  # epochs at blocks 3, 15, 27, ...
+        }[item]
+
+
+def test_a_locked_phase_goes_just_after_the_epoch() -> None:
+    c = LockedPhase(0.5)
+    head = asyncio.run(commit_moment(c, 2, ITEMS, sleep=c.sleep, clock=c.clock))
+    assert head is not None and head % 12 == 3  # the epoch's first block
+    assert c.t % 3 < PAST_PULSE_S  # and the pulse is recent: a second to spare

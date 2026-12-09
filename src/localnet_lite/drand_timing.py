@@ -48,24 +48,28 @@ async def after_drand_pulse(
 # behind the round just stored, so the runtime rejects the commit at once (InvalidRevealRound).
 # Pool flake diagnosis (docs/evidence/pool_flake.md): every such rejection was built 2 or 3
 # blocks before the epoch (65 of 65 in run 48378002723), and every commit built elsewhere just
-# after a pulse landed. The SDK's own reads come between this check and the build and take
-# 2 or more blocks on 0.25 s blocks (24 rejections in run 48390729443 still landed there with
-# a 2-to-4 guard). So the guard is 2 to 6 blocks: room for up to 4 blocks of that lag. One
-# block before the epoch is safe: a late build lands in the next epoch.
+# after a pulse landed (235 of 235 in run 48398511615). The guard keeps a margin around it.
 TOO_CLOSE_TO_EPOCH = (2, 6)
+# After the epoch boundary, a commit still goes in if the pulse was at most this long ago:
+# that leaves a second before the next pulse, and inclusion takes 1 or 2 blocks (0.5 s).
+PAST_PULSE_S = 2.0
 
 
 async def commit_moment(
     client: Any,
     netuid: int,
     items: dict[str, Any] | None = None,
-    tries: int = 4,
-    **wait: Any,
+    tries: int = 3,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    clock: Callable[[], float] = time.monotonic,
 ) -> int | None:
     """Wait for the moment to submit a timelocked weight commit on the official localnet:
-    just after a drand pulse, and not 2 to 6 blocks before the subnet's next epoch (then
-    wait for the next pulse; each moves the place in the epoch on). Returns the head it
-    chose, or None after `tries` pulses: then submit anyway (it never blocks for long)."""
+    just after a drand pulse, and not 2 to 6 blocks before the subnet's next epoch. In that
+    stretch, wait for the epoch to begin, and go then if the pulse was under PAST_PULSE_S
+    ago; else wait for the next pulse. (Waiting for the next pulse alone isn't enough: when a
+    drand period is about a tempo long, every pulse lands at the same place in the epoch,
+    run 48398511615.) Returns the head it chose, or None after `tries` pulses: then submit
+    anyway (it never blocks for long)."""
     if items is None:
         import bittensor as bt  # lazy: Real mode only
 
@@ -77,11 +81,20 @@ async def commit_moment(
         }
     lo, hi = TOO_CLOSE_TO_EPOCH
     for _ in range(tries):
-        await after_drand_pulse(client, items["round"], **wait)
+        await after_drand_pulse(client, items["round"], sleep=sleep, clock=clock)
+        pulse_at = clock()
         head = int(await client.block())
         last = int(await client.query(items["last_epoch"], [netuid]) or 0)
         tempo = int(await client.query(items["tempo"], [netuid]) or 0)
         left = tempo - (head - last)
         if not (tempo and lo <= left <= hi):
             return head
+        # too close to the epoch: let it run (LastEpochBlock moves), then go if the pulse
+        # is still recent
+        began = False
+        while not began and clock() - pulse_at < PAST_PULSE_S:
+            await sleep(POLL_S)
+            began = int(await client.query(items["last_epoch"], [netuid]) or 0) != last
+        if began and clock() - pulse_at < PAST_PULSE_S:
+            return int(await client.block())
     return None

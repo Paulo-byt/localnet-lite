@@ -70,7 +70,7 @@ def test_a_report_explains_every_zero(sdk) -> None:
     ]
     mm = r["scenarios"][0]["neurons"]
     shares = [mm[m]["incentive"] for m in ("m1", "m2", "m3", "m4")]
-    assert shares == pytest.approx([0.4, 0.3, 0.2, 0.1], abs=1e-4)  # u16 fractions
+    assert shares == pytest.approx([0.5, 0.3, 0.15, 0.05], abs=1e-4)  # u16 fractions
     assert sum(x["emission_rao"] for x in mm.values()) > 0
     for s in r["scenarios"]:
         for role, x in s["neurons"].items():

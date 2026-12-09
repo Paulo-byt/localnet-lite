@@ -22,5 +22,5 @@ steps:
   - {action: serve_axon, as: m2, port: 8092}
   - {action: serve_axon, as: m3, port: 8093}
   - {action: serve_axon, as: m4, port: 8094}
-  - {action: set_weights, as: owner, weights: {m1: 4.0, m2: 3.0, m3: 2.0, m4: 1.0}}
+  - {action: set_weights, as: owner, weights: {m1: 5.0, m2: 3.0, m3: 1.5, m4: 0.5}}
   - {action: wait_epochs, epochs: 2}

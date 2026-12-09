@@ -711,7 +711,8 @@ only. A test forbids `--extra-index-url` in both.
   - another client is answered within 1 s throughout a warp sized to the machine, and its
     transactions land inside it.
 - **CI fix:** fast Linux and macOS runners first finished the 20,000-block warp before three
-  probes; the test now sizes the warp to the machine (`63fb0d7`).
+  probes; the test now sizes the warp to the machine (`76eb218`; corrected 9 Dec, this
+  line first said `63fb0d7`, the docs commit pushed with it).
 
 ## Phase 8C, Part C (5 Dec): `lnl fork` and mainnet accuracy
 
@@ -798,7 +799,8 @@ only. A test forbids `--extra-index-url` in both.
 - **CI:** all five workflows green on every commit pushed in this phase (CI, Real mode and
   parity, Fresh user, Landing page, Soak). The first push of `lnl fork` (`6d98cf0`) went red
   on two tests. One was too fast for Linux and macOS runners; in the other, the console width
-  split a message across lines. Both were fixed in `63fb0d7`.
+  split a message across lines. Both were fixed in `76eb218` (corrected 9 Dec: this line
+  first said `63fb0d7`, the docs commit pushed together with the fix).
 
 ## Before publishing 0.2.0 (8 Dec): two checks
 
@@ -824,3 +826,11 @@ only. A test forbids `--extra-index-url` in both.
   chain, shortens the warp if needed, and prints one line on why a longer warp would turn
   the stand-ins inactive. Tests in `tests/test_fork_margin.py` check that every active
   stand-in validator is still active after the demo's warp.
+
+## 0.2.0 on PyPI (9 Dec)
+
+- The owner published 0.2.0 to PyPI (publish run 48226111203, built from `1570d24`), with a
+  provenance attestation for the wheel and the sdist from `publish-pypi.yml`; author Paul
+  Adesola, no email, Requires-Python `>=3.11, <3.14`.
+- **Install from the index** with index `pypi` and 0.2.0 (run 48226444663): all 7 Python/OS
+  jobs passed first time, every one finding 0.2.0 on its first try, with no re-runs.

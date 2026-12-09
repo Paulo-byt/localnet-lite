@@ -1,0 +1,51 @@
+# Diagnose the official localnet's pool flake (docs/evidence/pool_flake.md, Phase 8D 0.1):
+# many weight commits on fresh official localnets, each logged (tools/pool_flake_diag.py).
+# Manual only.
+name: Pool flake diagnosis
+
+on:
+  workflow_dispatch:
+    inputs:
+      commits:
+        description: "Commits per container"
+        default: "150"
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    strategy:
+      fail-fast: false
+      matrix:
+        container: [1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      COMMITS: ${{ inputs.commits }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: A fresh official localnet at the capture's digest
+        run: |
+          echo "CONTAINER_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+          scripts/ci_start_localnet.sh True
+      - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - name: Commits, each logged
+        run: |
+          [[ "$COMMITS" =~ ^[0-9]+$ ]] || { echo "::error::commits must be a number"; exit 1; }
+          LNL_MODE=real LNL_REAL_ENDPOINT=ws://127.0.0.1:9944 uv run python -m localnet_lite.real_setup
+          uv run python tools/pool_flake_diag.py ws://127.0.0.1:9944 --commits "$COMMITS" --out "diag-${{ matrix.container }}.jsonl"
+      - name: Summary
+        if: always()
+        run: uv run python tools/pool_flake_report.py diag-*.jsonl >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pool-flake-${{ matrix.container }}
+          path: diag-*.jsonl
+      - name: Stop the localnet
+        if: always()
+        run: docker rm -f local_chain || true

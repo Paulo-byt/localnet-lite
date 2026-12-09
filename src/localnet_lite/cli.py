@@ -11,6 +11,21 @@ from rich.table import Table
 from localnet_lite import __version__
 
 
+def _flag_type(self, ctx):
+    """Typer's Rich help shows `<bool>` beside every flag; a flag takes no value, so show
+    no type for it (value options keep theirs, e.g. `--netuid <int>`)."""
+    return None if self.is_flag else _value_type(self, ctx)
+
+
+try:  # typer.core is Typer's own module; if it changes shape, the help just keeps <bool>
+    from typer.core import TyperOption
+
+    _value_type = TyperOption.display_type_rich
+    TyperOption.display_type_rich = _flag_type
+except (ImportError, AttributeError):  # pragma: no cover
+    pass
+
+
 class _Lnl(typer.Typer):
     """`lnl` as installed: an unexpected failure prints one plain line and the path of the
     log holding the traceback (errors.report), never a raw traceback."""

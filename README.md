@@ -1,8 +1,8 @@
 # Localnet Lite
 
-[![CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml/badge.svg)](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)
-[![Parity with the official localnet](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml/badge.svg)](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml)
-[![Docs run as written](https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml/badge.svg)](https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml)
+[![CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml/badge.svg?event=push)](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)
+[![Parity with the official localnet](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml/badge.svg?event=push)](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml)
+[![Docs run as written](https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml/badge.svg?event=push)](https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Paulo-byt/localnet-lite)
 
 Test a Bittensor subnet on an ordinary laptop, including 8 GB Windows machines (developed and
@@ -184,7 +184,7 @@ Each claim links to the run or file that shows it.
 | `lnl warp`: a warp leaves exactly the state the same blocks made one by one would; a client is answered within 1 s throughout a long warp | [tests/test_warp.py](https://github.com/Paulo-byt/localnet-lite/blob/main/tests/test_warp.py) |
 | Real mode works end to end on a live codespace: node ready in about 80 s warm and 130 s cold; the `gh` forwarder uses about 40 MB on the laptop | [live run, 1 Dec](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/real_mode_live_2026-12-01.md), [first run, 30 Nov](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/real_mode_live_2026-11-30.md) |
 | Neuron registration through a remote link was fixed after a root-cause investigation: 0 of 20 landed before; 15 of 15 since, all on the first attempt, in the permanent CI test through a 300 ms-RTT proxy (30 Nov to 2 Dec) | [investigation](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/registration_investigation.md), [every CI run](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/remote_link_ci_history.md) |
-| Chain + miner + validator together use about 170 MB of RAM; the chain process alone (the RSS `lnl status` shows) peaks at about 30–46 MB | [DECISIONS.md D9](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md), re-measured on 5 Dec after Phase 8C (fork, warp, why): 170.9 to 171.3 MB, unchanged |
+| Chain + miner + validator together use about 170 MB of RAM; the chain process alone (the RSS `lnl status` shows) peaks at about 30–46 MB | [DECISIONS.md D9](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md), re-measured on 9 Dec after Phase 8D (7 runs on the laptop): 170.1 to 170.8 MB, unchanged; no process left behind in any run |
 | Every scenario, and a freshly scaffolded subnet's, runs end to end on Lite on Windows with the real SDK (7 of 7) | [CI: sdk-windows, 4 Dec](https://github.com/Paulo-byt/localnet-lite/actions/runs/47337527199/job/145056600790) |
 | The miner and validator run natively on Windows (for development) | [CI: sdk-windows](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml) |
 | A Windows build of `bittensor-core`, built in CI from the official sdist, with checksums and a provenance attestation | [release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5), [windows-wheel.yml](https://github.com/Paulo-byt/localnet-lite/blob/main/.github/workflows/windows-wheel.yml) |

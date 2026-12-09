@@ -33,8 +33,15 @@ def test_push_is_small_on_macos_and_full_is_whole() -> None:
 
     push = plan.plan(["test"], "push", "")
     assert push["set"] == "push"
-    mac = [i for i in json.loads(push["test"])["include"] if i["os"] == "macos-latest"]
-    assert mac == [{"os": "macos-latest", "python": "3.13"}]
+    assert all(i["os"] != "macos-latest" for i in json.loads(push["test"])["include"])
+    # macOS runs on every push too, in its own workflow (set=macos)
+    mac = plan.plan(["test", "fresh-user-docs"], "push", "", "macos")
+    assert json.loads(mac["test"])["include"] == [{"os": "macos-latest", "python": "3.13"}]
+    assert json.loads(mac["fresh-user-docs"])["include"] == [{"os": "macos-latest"}]
+    import pytest
+
+    with pytest.raises(SystemExit, match="unknown matrix set"):
+        plan.plan(["test"], "push", "", "weekly")
     for event, full in (("schedule", ""), ("workflow_dispatch", "true"), ("workflow_call", "true")):
         assert plan.plan(["test"], event, full)["set"] == "full"
     assert plan.plan(["test"], "pull_request", "")["set"] == "push"

@@ -18,17 +18,23 @@ on:
       full:
         type: boolean
         default: true
+      set:
+        description: "A matrix set by name (the macOS workflow passes macos)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  # the set keeps the macOS workflow's call apart from CI's own run on the same push
+  group: ci-${{ inputs.set }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Which matrix this run uses (.github/ci_matrix.json, docs/CI.md): on a push, macOS runs
-  # its essential jobs on Python 3.13 only; the full matrix runs nightly and before releases.
+  # Which matrix this run uses (.github/ci_matrix.json, docs/CI.md): on a push, Linux and
+  # Windows here and macOS's essential jobs in the macOS workflow (which calls this one with
+  # set=macos); the full matrix, macOS included, nightly and before releases.
   plan:
     runs-on: ubuntu-latest
     outputs:
@@ -39,6 +45,7 @@ jobs:
       - id: p
         env:
           FULL: ${{ inputs.full }}
+          SET: ${{ inputs.set }}
         run: python3 scripts/ci_plan.py test sdk-extra
 
   # Python: 3.13 everywhere, plus 3.11 and 3.12 on Linux and macOS (D23: Windows is 3.13 only).
@@ -153,6 +160,7 @@ jobs:
   # bittensor-core wheel (verified), binaries only. Then the whole suite, Lite end to end
   # and trace parity included, and a RAM measurement of lnl-state + miner + validator.
   sdk-windows:
+    if: inputs.set != 'macos'  # the macOS workflow runs only macOS jobs
     runs-on: windows-latest
     permissions:
       contents: read
@@ -219,6 +227,7 @@ jobs:
 
   # Spike 2 (docs/SPIKE.md): what the v11 SDK can do without a chain, and its memory cost.
   sdk-mock-probe:
+    if: inputs.set != 'macos'  # the macOS workflow runs only macOS jobs
     runs-on: ubuntu-latest
     env:
       # Upstream's in-memory Substrate fake (Apache-2.0), fetched at the commit whose SDK
@@ -264,6 +273,7 @@ jobs:
 
   # Readiness A3: real subnets' own code on Lite (docs/evidence/real_subnet_compat.md).
   subnet-compat:
+    if: inputs.set != 'macos'  # the macOS workflow runs only macOS jobs
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

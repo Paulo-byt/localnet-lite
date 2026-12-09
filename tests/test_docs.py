@@ -218,7 +218,8 @@ def _matrix_pythons(workflow: str, job: str, which: str = "full") -> set[tuple[s
 
     if (workflow, job) in PLANNED:
         m = json.loads((ROOT / ".github" / "ci_matrix.json").read_text(encoding="utf-8"))
-        return {(i["os"], i["python"]) for i in m[PLANNED[(workflow, job)]][which]}
+        sets = ("push", "macos") if which == "push" else (which,)  # every push runs both
+        return {(i["os"], i["python"]) for s in sets for i in m[PLANNED[(workflow, job)]][s]}
     m = yaml.safe_load((ROOT / ".github" / "workflows" / workflow).read_text(encoding="utf-8"))
     matrix = m["jobs"][job]["strategy"]["matrix"]
     pairs = set(itertools.product(matrix["os"], matrix["python"]))
@@ -228,8 +229,8 @@ def _matrix_pythons(workflow: str, job: str, which: str = "full") -> set[tuple[s
 
 @pytest.mark.parametrize("key", sorted(PLANNED))
 def test_every_push_still_covers_each_os_and_linux_each_python(key) -> None:
-    """The push set keeps macOS (on 3.13) and every Python on Linux; only macOS's other
-    Pythons wait for the nightly full set (docs/CI.md)."""
+    """Every push runs macOS (on 3.13, in the macOS workflow) and every Python on Linux;
+    only macOS's other Pythons wait for the nightly full set (docs/CI.md)."""
     pairs = _matrix_pythons(*key, which="push")
     assert ("macos-latest", "3.13") in pairs
     assert {("ubuntu-latest", py) for py in ("3.11", "3.12", "3.13")} <= pairs

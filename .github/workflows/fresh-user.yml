@@ -23,12 +23,16 @@ on:
       full:
         type: boolean
         default: true
+      set:
+        description: "A matrix set by name (the macOS workflow passes macos)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: fresh-user-${{ github.event_name }}-${{ github.ref }}
+  group: fresh-user-${{ inputs.set }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -36,18 +40,20 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       install: ${{ steps.p.outputs.fresh-user-install }}
+      docs: ${{ steps.p.outputs.fresh-user-docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: p
         env:
           FULL: ${{ inputs.full }}
-        run: python3 scripts/ci_plan.py fresh-user-install
+          SET: ${{ inputs.set }}
+        run: python3 scripts/ci_plan.py fresh-user-install fresh-user-docs
 
   docs:
+    needs: plan
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+      matrix: ${{ fromJSON(needs.plan.outputs.docs) }}
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.os == 'macos-latest' }}  # see the gate job (docs/CI.md)
     timeout-minutes: 30

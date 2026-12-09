@@ -1,65 +1,251 @@
 {
-  "_doc": "CI matrices (docs/CI.md). 'push': every push and pull request; macOS runs only its essential jobs on Python 3.13, because GitHub-hosted macOS runners are scarce. 'full': nightly, on manual dispatch with full=true, and before every PyPI publish; the whole matrix, every Python on Linux and macOS (D23).",
+  "_doc": "CI matrices (docs/CI.md). 'push': every push and pull request, Linux and Windows. 'macos': the macOS workflow's essential set on every push (Python 3.13), apart so that a macOS job GitHub never runs (no runner) can't turn CI's or Fresh user's push runs red. 'full': nightly, on manual dispatch with full=true, and before every PyPI publish; the whole matrix, every Python on Linux and macOS (D23).",
   "test": {
     "push": [
-      {"os": "ubuntu-latest", "python": "3.11"},
-      {"os": "ubuntu-latest", "python": "3.12"},
-      {"os": "ubuntu-latest", "python": "3.13"},
-      {"os": "windows-latest", "python": "3.13"},
-      {"os": "macos-latest", "python": "3.13"}
+      {
+        "os": "ubuntu-latest",
+        "python": "3.11"
+      },
+      {
+        "os": "ubuntu-latest",
+        "python": "3.12"
+      },
+      {
+        "os": "ubuntu-latest",
+        "python": "3.13"
+      },
+      {
+        "os": "windows-latest",
+        "python": "3.13"
+      }
+    ],
+    "macos": [
+      {
+        "os": "macos-latest",
+        "python": "3.13"
+      }
     ],
     "full": [
-      {"os": "ubuntu-latest", "python": "3.11"},
-      {"os": "ubuntu-latest", "python": "3.12"},
-      {"os": "ubuntu-latest", "python": "3.13"},
-      {"os": "windows-latest", "python": "3.13"},
-      {"os": "macos-latest", "python": "3.11"},
-      {"os": "macos-latest", "python": "3.12"},
-      {"os": "macos-latest", "python": "3.13"}
+      {
+        "os": "ubuntu-latest",
+        "python": "3.11"
+      },
+      {
+        "os": "ubuntu-latest",
+        "python": "3.12"
+      },
+      {
+        "os": "ubuntu-latest",
+        "python": "3.13"
+      },
+      {
+        "os": "windows-latest",
+        "python": "3.13"
+      },
+      {
+        "os": "macos-latest",
+        "python": "3.11"
+      },
+      {
+        "os": "macos-latest",
+        "python": "3.12"
+      },
+      {
+        "os": "macos-latest",
+        "python": "3.13"
+      }
     ]
   },
   "sdk-extra": {
     "push": [
-      {"os": "ubuntu-latest", "python": "3.11"},
-      {"os": "ubuntu-latest", "python": "3.12"},
-      {"os": "ubuntu-latest", "python": "3.13"},
-      {"os": "macos-latest", "python": "3.13"}
+      {
+        "os": "ubuntu-latest",
+        "python": "3.11"
+      },
+      {
+        "os": "ubuntu-latest",
+        "python": "3.12"
+      },
+      {
+        "os": "ubuntu-latest",
+        "python": "3.13"
+      }
+    ],
+    "macos": [
+      {
+        "os": "macos-latest",
+        "python": "3.13"
+      }
     ],
     "full": [
-      {"os": "ubuntu-latest", "python": "3.11"},
-      {"os": "ubuntu-latest", "python": "3.12"},
-      {"os": "ubuntu-latest", "python": "3.13"},
-      {"os": "macos-latest", "python": "3.11"},
-      {"os": "macos-latest", "python": "3.12"},
-      {"os": "macos-latest", "python": "3.13"}
+      {
+        "os": "ubuntu-latest",
+        "python": "3.11"
+      },
+      {
+        "os": "ubuntu-latest",
+        "python": "3.12"
+      },
+      {
+        "os": "ubuntu-latest",
+        "python": "3.13"
+      },
+      {
+        "os": "macos-latest",
+        "python": "3.11"
+      },
+      {
+        "os": "macos-latest",
+        "python": "3.12"
+      },
+      {
+        "os": "macos-latest",
+        "python": "3.13"
+      }
     ]
   },
   "fresh-user-install": {
     "push": [
-      {"os": "ubuntu-latest", "installer": "pip", "python": "3.13"},
-      {"os": "ubuntu-latest", "installer": "uv", "python": "3.13"},
-      {"os": "ubuntu-latest", "installer": "pip-git", "python": "3.13"},
-      {"os": "ubuntu-latest", "installer": "pip", "python": "3.11"},
-      {"os": "ubuntu-latest", "installer": "pip", "python": "3.12"},
-      {"os": "windows-latest", "installer": "pip", "python": "3.13"},
-      {"os": "windows-latest", "installer": "uv", "python": "3.13"},
-      {"os": "windows-latest", "installer": "pip-git", "python": "3.13"},
-      {"os": "macos-latest", "installer": "pip", "python": "3.13"}
+      {
+        "os": "ubuntu-latest",
+        "installer": "pip",
+        "python": "3.13"
+      },
+      {
+        "os": "ubuntu-latest",
+        "installer": "uv",
+        "python": "3.13"
+      },
+      {
+        "os": "ubuntu-latest",
+        "installer": "pip-git",
+        "python": "3.13"
+      },
+      {
+        "os": "ubuntu-latest",
+        "installer": "pip",
+        "python": "3.11"
+      },
+      {
+        "os": "ubuntu-latest",
+        "installer": "pip",
+        "python": "3.12"
+      },
+      {
+        "os": "windows-latest",
+        "installer": "pip",
+        "python": "3.13"
+      },
+      {
+        "os": "windows-latest",
+        "installer": "uv",
+        "python": "3.13"
+      },
+      {
+        "os": "windows-latest",
+        "installer": "pip-git",
+        "python": "3.13"
+      }
+    ],
+    "macos": [
+      {
+        "os": "macos-latest",
+        "installer": "pip",
+        "python": "3.13"
+      }
     ],
     "full": [
-      {"os": "ubuntu-latest", "installer": "pip", "python": "3.13"},
-      {"os": "ubuntu-latest", "installer": "uv", "python": "3.13"},
-      {"os": "ubuntu-latest", "installer": "pip-git", "python": "3.13"},
-      {"os": "ubuntu-latest", "installer": "pip", "python": "3.11"},
-      {"os": "ubuntu-latest", "installer": "pip", "python": "3.12"},
-      {"os": "windows-latest", "installer": "pip", "python": "3.13"},
-      {"os": "windows-latest", "installer": "uv", "python": "3.13"},
-      {"os": "windows-latest", "installer": "pip-git", "python": "3.13"},
-      {"os": "macos-latest", "installer": "pip", "python": "3.13"},
-      {"os": "macos-latest", "installer": "uv", "python": "3.13"},
-      {"os": "macos-latest", "installer": "pip-git", "python": "3.13"},
-      {"os": "macos-latest", "installer": "pip", "python": "3.11"},
-      {"os": "macos-latest", "installer": "pip", "python": "3.12"}
+      {
+        "os": "ubuntu-latest",
+        "installer": "pip",
+        "python": "3.13"
+      },
+      {
+        "os": "ubuntu-latest",
+        "installer": "uv",
+        "python": "3.13"
+      },
+      {
+        "os": "ubuntu-latest",
+        "installer": "pip-git",
+        "python": "3.13"
+      },
+      {
+        "os": "ubuntu-latest",
+        "installer": "pip",
+        "python": "3.11"
+      },
+      {
+        "os": "ubuntu-latest",
+        "installer": "pip",
+        "python": "3.12"
+      },
+      {
+        "os": "windows-latest",
+        "installer": "pip",
+        "python": "3.13"
+      },
+      {
+        "os": "windows-latest",
+        "installer": "uv",
+        "python": "3.13"
+      },
+      {
+        "os": "windows-latest",
+        "installer": "pip-git",
+        "python": "3.13"
+      },
+      {
+        "os": "macos-latest",
+        "installer": "pip",
+        "python": "3.13"
+      },
+      {
+        "os": "macos-latest",
+        "installer": "uv",
+        "python": "3.13"
+      },
+      {
+        "os": "macos-latest",
+        "installer": "pip-git",
+        "python": "3.13"
+      },
+      {
+        "os": "macos-latest",
+        "installer": "pip",
+        "python": "3.11"
+      },
+      {
+        "os": "macos-latest",
+        "installer": "pip",
+        "python": "3.12"
+      }
+    ]
+  },
+  "fresh-user-docs": {
+    "push": [
+      {
+        "os": "ubuntu-latest"
+      },
+      {
+        "os": "windows-latest"
+      }
+    ],
+    "macos": [
+      {
+        "os": "macos-latest"
+      }
+    ],
+    "full": [
+      {
+        "os": "ubuntu-latest"
+      },
+      {
+        "os": "windows-latest"
+      },
+      {
+        "os": "macos-latest"
+      }
     ]
   }
 }

@@ -1,9 +1,11 @@
-"""Pick CI's matrices for this run (docs/CI.md): `push` or `full` from .github/ci_matrix.json.
+"""Pick CI's matrices for this run (docs/CI.md): `push`, `macos` or `full` from
+.github/ci_matrix.json.
 
     python scripts/ci_plan.py JOB [JOB ...]      # writes JOB=<json> lines to $GITHUB_OUTPUT
 
-Full on a schedule (nightly), on a manual or reusable-workflow run asked for full=true (the
-PyPI publish does), and nowhere else. Stdlib only: it runs before anything is installed.
+SET (the reusable workflows' `set` input) picks one by name: the macOS workflow asks for
+`macos`. Otherwise full on a schedule (nightly) or when full=true is asked for (the PyPI
+publish does), and push everywhere else. Stdlib only: it runs before anything is installed.
 """
 
 from __future__ import annotations
@@ -20,16 +22,26 @@ def full(event: str, requested: str) -> bool:
     return event == "schedule" or requested.lower() == "true"
 
 
-def plan(jobs: list[str], event: str, requested: str) -> dict[str, str]:
+SETS = ("push", "macos", "full")
+
+
+def plan(jobs: list[str], event: str, requested: str, named: str = "") -> dict[str, str]:
     m = json.loads(MATRIX.read_text(encoding="utf-8"))
-    which = "full" if full(event, requested) else "push"
+    if named and named not in SETS:
+        raise SystemExit(f"unknown matrix set {named!r}: use one of {', '.join(SETS)}")
+    which = named or ("full" if full(event, requested) else "push")
     out = {job: json.dumps({"include": m[job][which]}, separators=(",", ":")) for job in jobs}
     out["set"] = which
     return out
 
 
 def main(argv: list[str]) -> int:
-    out = plan(argv, os.environ.get("GITHUB_EVENT_NAME", ""), os.environ.get("FULL", ""))
+    out = plan(
+        argv,
+        os.environ.get("GITHUB_EVENT_NAME", ""),
+        os.environ.get("FULL", ""),
+        os.environ.get("SET", ""),
+    )
     lines = "".join(f"{k}={v}\n" for k, v in out.items())
     target = os.environ.get("GITHUB_OUTPUT")
     if target:

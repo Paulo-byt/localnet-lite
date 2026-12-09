@@ -1,0 +1,40 @@
+# macOS on every push (docs/CI.md): CI's and Fresh user's essential macOS jobs (the `macos`
+# set in .github/ci_matrix.json, Python 3.13), run by calling those workflows. Apart from
+# them because GitHub-hosted macOS runners are scarce: a macOS job GitHub never runs (no
+# runner) fails the run it is in, and here it can't turn CI's or Fresh user's push runs red.
+# A real macOS failure turns this run red; the nightly full matrix covers every Python.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    with:
+      full: false
+      set: macos
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+
+  fresh-user:
+    if: github.event_name != 'pull_request'  # as Fresh user itself: pushes to main
+    uses: ./.github/workflows/fresh-user.yml
+    with:
+      full: false
+      set: macos
+    permissions:
+      contents: read
+      actions: read

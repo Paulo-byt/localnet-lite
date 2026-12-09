@@ -105,3 +105,24 @@ them. At every other place in the epoch, 278 of 278 landed.
 **Step 3, one block of margin:** the guard covers 2 to 4 blocks before the epoch, one block
 wider than where the rejections land. With tempo 10, each pulse moves the place in the
 epoch by 2 blocks, so 3 pulses always reach a good one.
+
+Diagnosis run 48390729443 (guard 2 to 4): **24 of 300 failed (8.0%)**, none `Invalid`, all
+`InvalidRevealRound` built 2 or 3 blocks before the epoch, so the margin wasn't enough. The
+same day, a parity run's commit-reveal scenario met the same rejection on Real (run
+48390702547). The SDK's reads between the check and the build take 2 blocks or more on
+0.25 s blocks.
+
+**Step 4, the lag measured and the guard widened to 2 to 6 blocks,** with 4 pulses to find
+a good moment (each pulse moves the place in the epoch by 2 blocks). The diagnostic now logs
+where the check decided (`moment_head`), so the lag is measured, not assumed.
+
+## Recovery when it still happens
+
+Both rejections happen before the commit is included: `InvalidRevealRound` is refused at
+submission, and `Invalid` is dropped from the pool. So nothing landed, and a retry can't
+make a second commit. Real mode's scenario runner retries such a commit up to 3 times, each
+time at a fresh moment, and records each rejection in the step's `retry_errors`. `lnl
+parity` then notes "Real needed N attempts (retried after: ...)": a **recovered flake**,
+reported and not hidden. Any other error is a real failure and isn't retried
+(`tests/test_runner_commit_retry.py`). The commit-reveal probe retries the same two
+rejections.

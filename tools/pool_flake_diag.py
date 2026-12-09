@@ -62,8 +62,9 @@ async def main(endpoint: str, commits: int, out: str, after_pulse: bool = False)
         sub = c._substrate  # the SDK's own connection, for its commit builder
         with open(out, "w", encoding="utf-8") as f:
             for i in range(commits):
+                chosen = None
                 if after_pulse:  # the fix under test, as Real mode runs it
-                    await commit_moment(c, netuid)
+                    chosen = await commit_moment(c, netuid)
                 head = await c.block()
                 last_epoch = int(await c.query(S.LastEpochBlock, [netuid]) or 0)
                 round_before = int(await c.query(D.LastStoredRound) or 0)
@@ -78,6 +79,7 @@ async def main(endpoint: str, commits: int, out: str, after_pulse: bool = False)
                     "i": i,
                     "since_container_s": round(t0 - started, 1),
                     "head": head,
+                    "moment_head": chosen,  # where commit_moment decided (lag = head - this)
                     "epoch_pos": head - last_epoch,
                     "tempo": tempo,
                     "nonce_before": nonce_before,

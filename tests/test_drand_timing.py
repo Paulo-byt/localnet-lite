@@ -80,13 +80,13 @@ def test_commit_moment_is_just_after_a_pulse_and_not_just_before_an_epoch() -> N
     seen = set()
     for start in [i * 0.05 for i in range(200)]:  # many starting times, every epoch place
         c = FakeEpochs(start)
-        assert moment(c)
+        assert moment(c) == int(c.t / 0.25)
         head = int(c.t / 0.25)
         left = 10 - head % 10
         assert not TOO_CLOSE_TO_EPOCH[0] <= left <= TOO_CLOSE_TO_EPOCH[1]
         assert c.t % 3 < 0.1 + 1e-9  # within one poll of the pulse
         seen.add(left)
-    assert len(seen) >= 3  # it does not always pick the same place
+    assert len(seen) >= 2  # it does not always pick the same place
 
 
 def test_commit_moment_gives_up_after_its_tries() -> None:
@@ -98,4 +98,4 @@ def test_commit_moment_gives_up_after_its_tries() -> None:
 
     c = AlwaysTooClose(0.0)
     found = asyncio.run(commit_moment(c, 2, ITEMS, tries=2, sleep=c.sleep, clock=c.clock))
-    assert found is False and 6.0 <= c.t < 6.2  # two pulses waited for, then submit anyway
+    assert found is None and 6.0 <= c.t < 6.2  # two pulses waited for, then submit anyway

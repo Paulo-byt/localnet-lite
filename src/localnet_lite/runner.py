@@ -56,6 +56,13 @@ TRANSIENT_SHIELD_ERRORS = (
     # remedy for it is to re-sign and retry, which each attempt does (root cause open, D10)
     "BadProof",
 )
+# A Real-mode weight commit (commit-reveal on) rejected before inclusion, so nothing landed
+# and a retry can't double it (docs/evidence/pool_flake.md): retried at the next good moment.
+WEIGHT_COMMIT_ATTEMPTS = 3
+COMMIT_REJECTED_BEFORE_INCLUSION = (
+    "InvalidRevealRound",  # the SDK's reveal round fell behind the stored one at submission
+    "The pool marked the extrinsic invalid after submission",  # a pulse overtook it (U5)
+)
 NEURON_FIELDS = ("uid", "hotkey", "axon", "validator_permit", "active")
 # Yuma outputs as the SDK reports them (u16 / 65535); rank and trust are empty on the
 # runtime (the SDK shows 0), consensus/incentive/dividends are computed each epoch.
@@ -415,24 +422,33 @@ class Runner:
             if wait:
                 await self._wait(wait)
                 res.waited_blocks = wait
-        if self.backend == "real" and await self.client.query(
-            S.CommitRevealWeightsEnabled, [self.netuid]
-        ):
-            # a timelocked commit: submit just after a drand pulse, so the next pulse can't
-            # overtake it in the pool, and not just before an epoch (pool_flake.md, D25)
-            await commit_moment(self.client, self.netuid)
-        try:
-            r = await self.client.execute(
-                bt.SetWeights(netuid=self.netuid, uids=uids, weights=list(step.weights.values())),
-                w,
-            )
-        except bt.ChainError as e:
-            res.success, res.error, res.message = False, e.name or str(e), str(e)
-            return
-        res.success, res.error, res.message = r.success, _error_of(r), r.message or ""
-        res.block = _inclusion_block(r)
-        if r.success:
-            self.weights_block = res.block
+        timelocked = self.backend == "real" and bool(
+            await self.client.query(S.CommitRevealWeightsEnabled, [self.netuid])
+        )
+        intent = bt.SetWeights(netuid=self.netuid, uids=uids, weights=list(step.weights.values()))
+        for attempt in range(1, WEIGHT_COMMIT_ATTEMPTS + 1):
+            res.attempts = attempt
+            if timelocked:
+                # a timelocked commit: submit just after a drand pulse, so the next pulse
+                # can't overtake it in the pool, and not just before an epoch (D25)
+                await commit_moment(self.client, self.netuid)
+            r = None
+            try:
+                r = await self.client.execute(intent, w)
+                res.success, res.error, res.message = r.success, _error_of(r), r.message or ""
+            except bt.ChainError as e:
+                res.success, res.error, res.message = False, e.name or str(e), str(e)
+            text = f"{res.error or ''} {res.message}"
+            rejected = any(m in text for m in COMMIT_REJECTED_BEFORE_INCLUSION)
+            if res.success or not timelocked or not rejected or attempt == WEIGHT_COMMIT_ATTEMPTS:
+                break
+            # rejected before it was included, so nothing landed: a recovered flake if the
+            # next try lands (parity notes it), never a second commit
+            res.retry_errors.append(f"{res.error}: {res.message}"[:300])
+        if r is not None:
+            res.block = _inclusion_block(r)
+            if r.success:
+                self.weights_block = res.block
 
     # -- what the chain shows afterwards ----------------------------------------------------
     async def observe(self) -> dict:

@@ -46,25 +46,26 @@ async def after_drand_pulse(
 
 # Blocks before the next epoch where, just after a pulse, the SDK's reveal round is one round
 # behind the round just stored, so the runtime rejects the commit at once (InvalidRevealRound).
-# Pool flake diagnosis run 48378002723: 65 of 65 such rejections landed 2 or 3 blocks before
-# the epoch; at every other place, 235 of 235 commits made just after a pulse landed. Run
-# 48385489579 (guarding 2 to 3): 22 still landed there, checked a block earlier, since the
-# SDK's own reads come between this check and the submission. So the guard is one block
-# wider than the danger.
-TOO_CLOSE_TO_EPOCH = (2, 4)
+# Pool flake diagnosis (docs/evidence/pool_flake.md): every such rejection was built 2 or 3
+# blocks before the epoch (65 of 65 in run 48378002723), and every commit built elsewhere just
+# after a pulse landed. The SDK's own reads come between this check and the build and take
+# 2 or more blocks on 0.25 s blocks (24 rejections in run 48390729443 still landed there with
+# a 2-to-4 guard). So the guard is 2 to 6 blocks: room for up to 4 blocks of that lag. One
+# block before the epoch is safe: a late build lands in the next epoch.
+TOO_CLOSE_TO_EPOCH = (2, 6)
 
 
 async def commit_moment(
     client: Any,
     netuid: int,
     items: dict[str, Any] | None = None,
-    tries: int = 3,
+    tries: int = 4,
     **wait: Any,
-) -> bool:
+) -> int | None:
     """Wait for the moment to submit a timelocked weight commit on the official localnet:
-    just after a drand pulse, and not 2 to 4 blocks before the subnet's next epoch (then
-    wait for the next pulse). True when found within `tries` pulses; False means submit
-    anyway (it never blocks for long)."""
+    just after a drand pulse, and not 2 to 6 blocks before the subnet's next epoch (then
+    wait for the next pulse; each moves the place in the epoch on). Returns the head it
+    chose, or None after `tries` pulses: then submit anyway (it never blocks for long)."""
     if items is None:
         import bittensor as bt  # lazy: Real mode only
 
@@ -82,5 +83,5 @@ async def commit_moment(
         tempo = int(await client.query(items["tempo"], [netuid]) or 0)
         left = tempo - (head - last)
         if not (tempo and lo <= left <= hi):
-            return True
-    return False
+            return head
+    return None

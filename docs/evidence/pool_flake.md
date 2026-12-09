@@ -96,3 +96,12 @@ pulse landed. Before the fix, failures were spread over every place in the epoch
 
 **Step 2, not just before an epoch:** if the head is 2 or 3 blocks before the next epoch
 right after a pulse, wait for the next pulse instead (at most 3 pulses, then submit anyway).
+
+Diagnosis run 48385489579 (steps 1 and 2): **22 of 300 failed (7.3%)**, none of them
+`Invalid`. All 22 were `InvalidRevealRound` and landed 2 or 3 blocks before the epoch: the
+check ran a block earlier than the commit landed, because the SDK's own reads come between
+them. At every other place in the epoch, 278 of 278 landed.
+
+**Step 3, one block of margin:** the guard covers 2 to 4 blocks before the epoch, one block
+wider than where the rejections land. With tempo 10, each pulse moves the place in the
+epoch by 2 blocks, so 3 pulses always reach a good one.

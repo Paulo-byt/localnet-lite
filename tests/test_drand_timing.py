@@ -86,7 +86,7 @@ def test_commit_moment_is_just_after_a_pulse_and_not_just_before_an_epoch() -> N
         assert not TOO_CLOSE_TO_EPOCH[0] <= left <= TOO_CLOSE_TO_EPOCH[1]
         assert c.t % 3 < 0.1 + 1e-9  # within one poll of the pulse
         seen.add(left)
-    assert len(seen) > 3  # it doesn't always pick the same place
+    assert len(seen) >= 3  # it does not always pick the same place
 
 
 def test_commit_moment_gives_up_after_its_tries() -> None:

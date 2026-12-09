@@ -46,9 +46,12 @@ async def after_drand_pulse(
 
 # Blocks before the next epoch where, just after a pulse, the SDK's reveal round is one round
 # behind the round just stored, so the runtime rejects the commit at once (InvalidRevealRound).
-# Pool flake diagnosis run 48378002723: 65 of 65 such rejections were 2 or 3 blocks before the
-# epoch; at every other place in the epoch, 235 of 235 commits made just after a pulse landed.
-TOO_CLOSE_TO_EPOCH = (2, 3)
+# Pool flake diagnosis run 48378002723: 65 of 65 such rejections landed 2 or 3 blocks before
+# the epoch; at every other place, 235 of 235 commits made just after a pulse landed. Run
+# 48385489579 (guarding 2 to 3): 22 still landed there, checked a block earlier, since the
+# SDK's own reads come between this check and the submission. So the guard is one block
+# wider than the danger.
+TOO_CLOSE_TO_EPOCH = (2, 4)
 
 
 async def commit_moment(
@@ -59,7 +62,7 @@ async def commit_moment(
     **wait: Any,
 ) -> bool:
     """Wait for the moment to submit a timelocked weight commit on the official localnet:
-    just after a drand pulse, and not 2 or 3 blocks before the subnet's next epoch (then
+    just after a drand pulse, and not 2 to 4 blocks before the subnet's next epoch (then
     wait for the next pulse). True when found within `tries` pulses; False means submit
     anyway (it never blocks for long)."""
     if items is None:

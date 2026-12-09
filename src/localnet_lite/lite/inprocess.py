@@ -201,6 +201,11 @@ class InProcessSubstrate(LiteSubstrate):
     made its own chain (`connect(in_process=True)`), closing it closes the chain too."""
 
     def __init__(self, lite: LiteChain | None = None, **chain_options: Any) -> None:
+        from .._connect import _keep_sdk_cache_local
+
+        # as in Lite mode: the SDK's caches go to the state dir ($LNL_HOME, else ./.lnl),
+        # never ~/.bittensor (fresh-user.yml checks that nothing documented writes there)
+        _keep_sdk_cache_local()
         super().__init__("in-process", 0)
         self.lite = lite
         self._owns = lite is None

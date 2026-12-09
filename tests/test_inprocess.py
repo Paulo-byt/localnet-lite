@@ -154,3 +154,13 @@ def test_fork_in_process() -> None:
     with LiteChain(fork=sample, commit_reveal=False) as chain:
         assert chain.fork_info["replay_exact"]
         assert "the replay matches what mainnet stored" in str(chain.why(21, 64))
+
+
+def test_the_sdk_cache_stays_out_of_the_home_dir(tmp_path, monkeypatch) -> None:
+    monkeypatch.delenv("BTCLI_TOKEN_SYMBOLS_CACHE", raising=False)
+    monkeypatch.delenv("BITTENSOR_RUNTIME_CACHE_DIR", raising=False)
+    monkeypatch.setenv("LNL_HOME", str(tmp_path / "lnl"))
+    localnet_lite.connect(in_process=True)
+    import os
+
+    assert os.environ["BTCLI_TOKEN_SYMBOLS_CACHE"].startswith(str(tmp_path / "lnl"))

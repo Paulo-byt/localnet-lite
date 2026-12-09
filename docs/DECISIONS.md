@@ -849,6 +849,14 @@ Phase 8B, so fork, warp and why left the footprint unchanged, and doctor's 171.4
 stands. A forked 256-neuron mainnet subnet's chain process uses 29.8 MB after loading and
 30.1 MB at its peak after a 5,000-block warp.
 
+**Re-measured after Phase 8D (9 Dec):** seven laptop runs, the first of the session
+included, at 170.1 to 170.8 MB (lnl-state 44.7 to 45.0, miner 62.3 to 62.7, validator 62.9
+to 63.3), with no process left behind in any run. The first run, the one that measured
+188.0 MB in Phase 8B, measured 170.7 MB this time. So the outlier didn't recur in 7 runs and
+stays unexplained. Every multi-mechanism, in-process and Action change left the footprint
+unchanged. In-process mode (D26) peaks at about 65 MB in one process for a whole scenario,
+against about 112 MB for a scenario's client and its lnl-state.
+
 ---
 
 ## D23. Python 3.11 to 3.13 on Linux and macOS; Windows stays 3.13 (2026-12-04; amends D6)

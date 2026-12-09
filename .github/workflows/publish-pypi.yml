@@ -90,3 +90,20 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: ${{ inputs.index == 'pypi' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}
+
+  # The Action's version tag (action.yml, docs/ACTION.md): `uses: Paulo-byt/localnet-lite@vX.Y.Z`
+  # installs X.Y.Z from PyPI, so the tag is made only after that version is published there.
+  tag:
+    needs: publish
+    if: inputs.index == 'pypi'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the tag; nothing else
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tag the published commit vX.Y.Z
+        run: |
+          v="$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")"
+          git tag "v$v" "$GITHUB_SHA"
+          git push origin "v$v"
+          echo "Tagged $GITHUB_SHA as v$v: uses: $GITHUB_REPOSITORY@v$v" >> "$GITHUB_STEP_SUMMARY"

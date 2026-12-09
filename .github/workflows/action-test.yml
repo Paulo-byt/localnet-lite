@@ -1,0 +1,66 @@
+# The GitHub Action (action.yml, docs/ACTION.md) used as a project would use it, on Linux,
+# Windows and macOS: a subnet scaffolded with lnl new subnet and its pytest tests against a
+# Lite chain, and every shipped scenario reported per neuron. On a push to main it uploads
+# the reports that pull requests diff their incentives against; on a pull request the job
+# summary shows that diff. Installs localnet-lite from this checkout (`package: .[sdk]`):
+# the published action installs from PyPI.
+name: Action
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: action-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    permissions:
+      contents: read
+      actions: read  # the base branch's report, on pull requests
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: lnl
+        uses: ./
+        with:
+          package: .[sdk]
+          test-command: >-
+            python -m pip install --quiet pytest &&
+            lnl new subnet demo-subnet --dir "$RUNNER_TEMP" &&
+            cd "$RUNNER_TEMP/demo-subnet" &&
+            python -m pytest -q -p no:cacheprovider
+          scenarios: scenarios/*.yaml
+          report-name: localnet-lite-report-${{ matrix.os }}
+      - name: The report is where the action says
+        shell: bash
+        env:
+          REPORT: ${{ steps.lnl.outputs.report }}
+        run: python -c "import json,sys; r=json.load(open(sys.argv[1])); assert r['passed'] and len(r['scenarios']) >= 6, r" "$REPORT"
+
+  gate:
+    needs: [action]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Real failures fail the run; jobs with no runner don't
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE_JOB: gate
+        run: python3 scripts/ci_capacity.py gate

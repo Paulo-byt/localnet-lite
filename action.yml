@@ -1,0 +1,122 @@
+# Localnet Lite as a GitHub Action (docs/ACTION.md):
+#
+#   - uses: Paulo-byt/localnet-lite@v0.3.0
+#     with:
+#       test-command: python -m pytest
+#       scenarios: scenarios/*.yaml
+#
+# Installs localnet-lite[sdk] from PyPI (Windows: our attested bittensor-core wheel), starts
+# a Lite chain, runs your tests against it and your scenarios in-process, writes a per-neuron
+# report to the job summary (incentive, dividends, emission; `lnl why` for every neuron that
+# earned no incentive), uploads it as an artifact, and on pull requests diffs incentives
+# against the base branch's report. Fails when a test or a scenario fails.
+name: Localnet Lite
+description: Test a Bittensor subnet on a simulated chain, with a per-neuron incentive report and a diff on pull requests.
+author: Paul Adesola
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  python-version:
+    description: Python for localnet-lite (3.11 to 3.13; Windows 3.13).
+    default: "3.13"
+  version:
+    description: localnet-lite version from PyPI. Default, the version in this action's tag (v0.3.0 installs 0.3.0), else the latest.
+    default: ""
+  package:
+    description: Advanced, instead of PyPI, a pip requirement for localnet-lite[sdk] (a path or a URL).
+    default: ""
+  test-command:
+    description: Your tests, run with a Lite chain up and LNL_MODE=lite (e.g. python -m pytest). Empty, no tests.
+    default: ""
+  scenarios:
+    description: Scenario files to run and report on, separated by spaces or new lines; globs allowed. Empty, no report.
+    default: ""
+  fork:
+    description: A fork file (lnl fork save) to start the chain from, for the tests and each scenario.
+    default: ""
+  working-directory:
+    description: Where the tests run and paths are resolved.
+    default: "."
+  compare:
+    description: On pull requests, diff incentives against the base branch's report (needs actions read permission).
+    default: "true"
+  report-name:
+    description: The artifact's name (unique per job in a matrix).
+    default: localnet-lite-report-${{ runner.os }}
+  github-token:
+    description: Reads the base branch's report artifact.
+    default: ${{ github.token }}
+
+outputs:
+  report:
+    description: Path of the JSON report (empty when no scenarios ran).
+    value: ${{ steps.report.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+    - name: Install localnet-lite
+      shell: bash
+      env:
+        PYV: ${{ inputs.python-version }}
+        VERSION: ${{ inputs.version }}
+        PACKAGE: ${{ inputs.package }}
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: bash "$GITHUB_ACTION_PATH/action/install.sh"
+    - name: Start Lite
+      if: inputs.test-command != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        FORK: ${{ inputs.fork }}
+      run: |
+        export LNL_HOME="$RUNNER_TEMP/lnl-home"
+        echo "LNL_HOME=$LNL_HOME" >> "$GITHUB_ENV"
+        if [ -n "$FORK" ]; then lnl fork load "$FORK" --commit-reveal off; else lnl up; fi
+        echo "LNL_MODE=lite" >> "$GITHUB_ENV"
+    - name: Your tests
+      if: inputs.test-command != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TEST_COMMAND: ${{ inputs.test-command }}
+      run: eval "$TEST_COMMAND"
+    - name: Stop Lite
+      if: always() && inputs.test-command != ''
+      shell: bash
+      run: lnl down || true
+    - name: Base branch's report
+      id: base
+      if: always() && inputs.scenarios != '' && inputs.compare == 'true' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        BASE: ${{ github.base_ref }}
+        NAME: ${{ inputs.report-name }}
+      run: bash "$GITHUB_ACTION_PATH/action/base_report.sh"
+    - name: Scenario report
+      id: report
+      if: always() && inputs.scenarios != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        SCENARIOS: ${{ inputs.scenarios }}
+        FORK: ${{ inputs.fork }}
+        BASE_REPORT: ${{ steps.base.outputs.path }}
+        BASE_LABEL: ${{ github.base_ref }}
+      run: bash "$GITHUB_ACTION_PATH/action/report.sh"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: always() && steps.report.outputs.report != ''
+      with:
+        name: ${{ inputs.report-name }}
+        path: ${{ steps.report.outputs.report }}
+        if-no-files-found: error
+    - name: Fail on a failed scenario
+      if: always() && steps.report.outputs.failed == 'true'
+      shell: bash
+      run: |
+        echo "::error::a scenario failed: see the job summary"
+        exit 1

@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-WORKFLOWS = sorted((Path(__file__).resolve().parents[1] / ".github" / "workflows").glob("*.yml"))
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 
 
 class StrictLoader(yaml.SafeLoader):
@@ -51,12 +52,38 @@ def load(path: Path) -> dict:
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
 def test_every_action_is_pinned_to_a_full_sha_with_its_version(path) -> None:
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if re.match(r"\s*(- )?uses: \./\.github/workflows/[\w-]+\.yml$", line):
-            continue  # this repository's own reusable workflow, pinned by the commit itself
+        if re.match(r"\s*(- )?uses: \./(\.github/workflows/[\w-]+\.yml)?$", line):
+            continue  # this repository's own workflow or action, pinned by the commit itself
         if re.match(r"\s*(- )?uses:", line):
             assert re.search(r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*$", line), (
                 f"{path.name}:{n}: {line.strip()}"
             )
+
+
+def test_the_action_pins_every_action_and_ships_its_scripts() -> None:
+    """action.yml (the GitHub Action, docs/ACTION.md): pinned like the workflows, and every
+    script it runs is in the repository and executable."""
+    action = ROOT / "action.yml"
+    text = action.read_text(encoding="utf-8")
+    uses = [line for line in text.splitlines() if re.match(r"\s*(- )?uses:", line)]
+    assert uses
+    for line in uses:
+        assert re.search(r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*$", line), line
+    doc = load(action)
+    assert doc["runs"]["using"] == "composite"
+    scripts = re.findall(r"\$GITHUB_ACTION_PATH/(action/[\w.]+\.sh)", text)
+    assert len(scripts) == 3
+    for s in scripts:
+        assert (ROOT / s).is_file(), s
+    # executable in git, so the Action can run them on Linux and macOS
+    import subprocess
+
+    modes = subprocess.run(
+        ["git", "ls-files", "-s", "action"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+    for s in scripts:
+        if s in modes:
+            assert "100755 " in next(m for m in modes.splitlines() if m.endswith(s)), s
 
 
 # Write scopes are allowed only on the jobs that need them.
@@ -66,6 +93,7 @@ WRITE_SCOPES = {
     ("windows-wheel.yml", "build"): {"id-token", "attestations"},
     ("windows-wheel.yml", "release"): {"contents"},
     ("rerun-no-runner.yml", "rerun"): {"actions"},
+    ("publish-pypi.yml", "tag"): {"contents"},
 }
 
 

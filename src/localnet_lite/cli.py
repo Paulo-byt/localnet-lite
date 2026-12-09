@@ -350,6 +350,60 @@ def scenario_run(
         raise typer.Exit(1)
 
 
+@scenario_app.command("report")
+def scenario_report(
+    files: Annotated[list[str], typer.Argument(help="Scenario YAML files.")],
+    json_out: Annotated[
+        str | None, typer.Option("--json", help="Write the report as JSON to this file.")
+    ] = None,
+    markdown: Annotated[
+        str | None,
+        typer.Option(help="Write the Markdown summary to this file (default: print it)."),
+    ] = None,
+    base: Annotated[
+        str | None,
+        typer.Option(help="A report to compare with (e.g. the base branch's): incentive diff."),
+    ] = None,
+    base_label: Annotated[
+        str, typer.Option(help="What to call the base in the summary.")
+    ] = "the base branch",
+    fork: Annotated[
+        str | None, typer.Option(help="Start each chain from this fork file (lnl fork).")
+    ] = None,
+) -> None:
+    """Run scenarios in-process and report each neuron's incentive, dividends and emission,
+    with lnl why for every neuron that earned no incentive (the GitHub Action's report)."""
+    import json
+    from pathlib import Path
+
+    for f in files:
+        _load_scenario(f)  # every file valid before any runs
+    _require_sdk()
+    from localnet_lite import report as report_mod
+
+    console = Console()
+    base_data = None
+    if base is not None:
+        try:
+            base_data = report_mod.load_report(Path(base))
+        except (OSError, ValueError) as e:
+            console.print(f"[red]lnl scenario report: the base report: {e}[/]")
+            raise typer.Exit(2) from None
+    result = report_mod.build([Path(f) for f in files], Path(fork) if fork else None)
+    text = report_mod.markdown(result, base_data, base_label)
+    if json_out:
+        Path(json_out).write_text(json.dumps(result, indent=1), encoding="utf-8")
+    if markdown:
+        Path(markdown).write_text(text + "\n", encoding="utf-8")
+    else:
+        print(text)
+    for s in result["scenarios"]:
+        verdict = "[green]passed[/]" if s["passed"] else f"[red]FAILED[/]: {s['failed_step']}"
+        console.print(f"scenario {s['name']} {verdict}")
+    if not result["passed"]:
+        raise typer.Exit(1)
+
+
 @app.command()
 def parity(
     file: Annotated[str, typer.Argument(help="A scenario YAML file.")],

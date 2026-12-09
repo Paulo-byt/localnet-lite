@@ -51,6 +51,8 @@ def load(path: Path) -> dict:
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
 def test_every_action_is_pinned_to_a_full_sha_with_its_version(path) -> None:
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if re.match(r"\s*(- )?uses: \./\.github/workflows/[\w-]+\.yml$", line):
+            continue  # this repository's own reusable workflow, pinned by the commit itself
         if re.match(r"\s*(- )?uses:", line):
             assert re.search(r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*$", line), (
                 f"{path.name}:{n}: {line.strip()}"
@@ -63,6 +65,7 @@ WRITE_SCOPES = {
     ("publish-pypi.yml", "publish"): {"id-token"},
     ("windows-wheel.yml", "build"): {"id-token", "attestations"},
     ("windows-wheel.yml", "release"): {"contents"},
+    ("rerun-no-runner.yml", "rerun"): {"actions"},
 }
 
 

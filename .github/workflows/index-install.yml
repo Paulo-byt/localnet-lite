@@ -98,3 +98,10 @@ jobs:
           lnl up && lnl status && lnl down
           if [ -e "$HOME/.bittensor" ]; then echo "::error::wrote to ~/.bittensor"; find "$HOME/.bittensor" -ls; exit 1; fi
           echo "lnl --version, doctor, new subnet, scenario run, up/status/down: OK" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: fork, warp and why from the installed package (the sample fork it ships)
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then source "$RUNNER_TEMP/lnl-test/Scripts/activate"; else source "$RUNNER_TEMP/lnl-test/bin/activate"; fi
+          mkdir -p "$RUNNER_TEMP/forkcheck" && cd "$RUNNER_TEMP/forkcheck"
+          # the check script at this workflow's commit (the package itself comes from the index)
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/scripts/installed_fork_check.sh" -o check.sh
+          bash check.sh | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"

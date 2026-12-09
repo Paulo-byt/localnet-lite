@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
+import re
+
 import typer
 from typer.testing import CliRunner
 
 from localnet_lite.cli import app
+
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+ENV = {"COLUMNS": "200", "NO_COLOR": "1", "TERM": "dumb"}
+
+
+def plain(text: str) -> str:
+    """The help as a reader sees it: colour codes (CI consoles get them) removed."""
+    return ANSI.sub("", text)
 
 
 def commands(group, prefix: tuple[str, ...] = ()) -> list[tuple[str, ...]]:
@@ -24,8 +34,8 @@ def test_no_bool_metavar_in_any_help() -> None:
     seen = commands(root)
     assert ("why",) in seen and ("fork", "load") in seen and len(seen) > 12
     for path in seen:
-        r = runner.invoke(app, [*path, "--help"], env={"COLUMNS": "200"})
+        r = runner.invoke(app, [*path, "--help"], env=ENV)
         assert r.exit_code == 0, (path, r.output)
-        assert "<bool>" not in r.output, path
-    why = runner.invoke(app, ["why", "--help"], env={"COLUMNS": "200"}).output
+        assert "<bool>" not in plain(r.output), path
+    why = plain(runner.invoke(app, ["why", "--help"], env=ENV).output)
     assert "<int>" in why and "--detail" in why  # value options keep their type

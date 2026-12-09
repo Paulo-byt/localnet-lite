@@ -203,3 +203,23 @@ def test_cli_fork_netuid_captures_then_starts(tmp_path, monkeypatch) -> None:
     r = CliRunner().invoke(app, ["fork", "--netuid", str(fx_["netuid"])])
     assert r.exit_code == 0, r.output
     assert load(started["p"])["epoch_block"] == fx_["epoch_block"]
+
+
+def test_the_sample_fork_ships_in_the_package(tmp_path, monkeypatch) -> None:
+    """Phase 8D 0.9: `lnl fork load --sample` needs nothing from a repository checkout."""
+    from importlib import resources
+
+    sample = resources.files("localnet_lite") / "defaults" / "forks" / "sample-sn64.json.gz"
+    assert sample.is_file() and len(sample.read_bytes()) < 64 * 1024
+    assert json.loads(gzip.decompress(sample.read_bytes()))["netuid"] == 64
+    monkeypatch.setenv("LNL_HOME", str(tmp_path / ".lnl"))
+    runner = CliRunner()
+    try:
+        r = runner.invoke(app, ["fork", "load", "--sample", "--commit-reveal", "off"],
+                          env={"COLUMNS": "200"})  # fmt: skip
+        assert r.exit_code == 0 and "Forked mainnet subnet 64" in r.output, r.output
+        assert "replays exactly" in r.output
+    finally:
+        runner.invoke(app, ["down"])
+    both = runner.invoke(app, ["fork", "load"], env={"COLUMNS": "200"})
+    assert both.exit_code == 2 and "give a fork file or --sample" in both.output

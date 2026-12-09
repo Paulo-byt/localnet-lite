@@ -27,6 +27,11 @@ import sys
 import time
 
 
+async def nonce(c, bt, address: str) -> int:
+    account = await c.query(bt.storage.System.Account, [address])
+    return int((account or {}).get("nonce") or 0)
+
+
 async def main(endpoint: str, commits: int, out: str) -> int:
     if not endpoint.startswith(("ws://127.0.0.1", "ws://localhost")):
         raise SystemExit("pool_flake_diag runs against a local chain only")
@@ -59,8 +64,7 @@ async def main(endpoint: str, commits: int, out: str) -> int:
                 head = await c.block()
                 last_epoch = int(await c.query(S.LastEpochBlock, [netuid]) or 0)
                 round_before = int(await c.query(D.LastStoredRound) or 0)
-                nonce_before = int(await c.query(bt.storage.System.Account, [hk.ss58_address])
-                                   ["nonce"])  # fmt: skip
+                nonce_before = await nonce(c, bt, hk.ss58_address)
                 built = await w._build_timelocked(
                     sub, hk.public_key, netuid, 0, [1], [65535], 0, version
                 )
@@ -74,9 +78,7 @@ async def main(endpoint: str, commits: int, out: str) -> int:
                     "epoch_pos": head - last_epoch,
                     "tempo": tempo,
                     "nonce_before": nonce_before,
-                    "nonce_after": int(
-                        (await c.query(bt.storage.System.Account, [hk.ss58_address]))["nonce"]
-                    ),
+                    "nonce_after": await nonce(c, bt, hk.ss58_address),
                     "reveal_round": built.extras.get("reveal_round"),
                     "round_at_submit": round_before,
                     "round_at_result": int(await c.query(D.LastStoredRound) or 0),

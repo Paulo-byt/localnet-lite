@@ -8,22 +8,48 @@ name: Fresh user
 on:
   push:
     branches: [main]
+  # the full install matrix (every installer and Python on macOS too): nightly, on demand,
+  # and before a release (docs/CI.md)
+  schedule:
+    - cron: "37 3 * * *"
   workflow_dispatch:
+    inputs:
+      full:
+        description: "Run the full install matrix"
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: fresh-user-${{ github.ref }}
+  group: fresh-user-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      install: ${{ steps.p.outputs.fresh-user-install }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: p
+        env:
+          FULL: ${{ inputs.full }}
+        run: python3 scripts/ci_plan.py fresh-user-install
+
   docs:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}  # see the gate job (docs/CI.md)
     timeout-minutes: 30
     defaults:
       run:
@@ -84,21 +110,14 @@ jobs:
           if-no-files-found: error
 
   install:
-    needs: wheel
+    needs: [plan, wheel]
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        installer: [pip, uv, pip-git]
-        python: ["3.13"]
-        # the other Pythons the package allows (D23: Linux and macOS 3.11 to 3.13)
-        include:
-          - { os: ubuntu-latest, installer: pip, python: "3.11" }
-          - { os: ubuntu-latest, installer: pip, python: "3.12" }
-          - { os: macos-latest, installer: pip, python: "3.11" }
-          - { os: macos-latest, installer: pip, python: "3.12" }
+      # every Python the package allows (D23), on macOS in the full set (.github/ci_matrix.json)
+      matrix: ${{ fromJSON(needs.plan.outputs.install) }}
     name: install (${{ matrix.os }}, ${{ matrix.installer }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     timeout-minutes: 30
     defaults:
       run:
@@ -142,3 +161,25 @@ jobs:
           lnl scenario run smoke/scenario.yaml --block-time 0.05
           lnl up && lnl status && lnl down
           if [ -e "$HOME/.bittensor" ]; then echo "::error::wrote to ~/.bittensor"; find "$HOME/.bittensor" -ls; exit 1; fi
+      - name: fork, warp and why from the installed wheel (the sample fork it ships)
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then source venv/Scripts/activate; else source venv/bin/activate; fi
+          mkdir -p forkcheck && cd forkcheck
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/scripts/installed_fork_check.sh" -o check.sh
+          bash check.sh | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  gate:
+    needs: [plan, docs, wheel, install]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Real failures fail the run; jobs with no runner don't
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE_JOB: gate
+        run: python3 scripts/ci_capacity.py gate
+

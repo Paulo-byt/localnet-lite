@@ -23,7 +23,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Before anything is built or uploaded: the full CI and install matrices, macOS included
+  # (on a push, macOS runs only its essential jobs; docs/CI.md).
+  full-ci:
+    uses: ./.github/workflows/ci.yml
+    with:
+      full: true
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+
+  full-fresh-user:
+    uses: ./.github/workflows/fresh-user.yml
+    with:
+      full: true
+    permissions:
+      contents: read
+      actions: read
+
   build:
+    needs: [full-ci, full-fresh-user]
     runs-on: ubuntu-latest
     permissions:
       contents: read

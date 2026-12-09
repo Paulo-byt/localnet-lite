@@ -4,29 +4,54 @@ on:
   push:
     branches: [main]
   pull_request:
+  # the full matrix (every Python on macOS too): nightly, on demand, and before a release
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Run the full matrix (every Python on macOS too)"
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Which matrix this run uses (.github/ci_matrix.json, docs/CI.md): on a push, macOS runs
+  # its essential jobs on Python 3.13 only; the full matrix runs nightly and before releases.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      test: ${{ steps.p.outputs.test }}
+      sdk-extra: ${{ steps.p.outputs.sdk-extra }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: p
+        env:
+          FULL: ${{ inputs.full }}
+        run: python3 scripts/ci_plan.py test sdk-extra
+
   # Python: 3.13 everywhere, plus 3.11 and 3.12 on Linux and macOS (D23: Windows is 3.13 only).
   test:
+    needs: plan
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.13"]
-        include:
-          - { os: ubuntu-latest, python: "3.11" }
-          - { os: ubuntu-latest, python: "3.12" }
-          - { os: macos-latest, python: "3.11" }
-          - { os: macos-latest, python: "3.12" }
+      matrix: ${{ fromJSON(needs.plan.outputs.test) }}
     name: test (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    # a macOS job GitHub never runs (no runner) must not turn the run red; the gate job
+    # below fails the run on any real failure, macOS included (scripts/ci_capacity.py)
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     env:
       UV_PYTHON: ${{ matrix.python }}
     steps:
@@ -65,13 +90,13 @@ jobs:
   # publishes them. Windows is excluded: bittensor-core ships no Windows wheel.
   # Every Python the package allows on these OSes (D23).
   sdk-extra:
+    needs: plan
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-        python: ["3.11", "3.12", "3.13"]
+      matrix: ${{ fromJSON(needs.plan.outputs.sdk-extra) }}
     name: sdk-extra (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     env:
       UV_PYTHON: ${{ matrix.python }}
     steps:
@@ -278,3 +303,21 @@ jobs:
             desearch-miner.*
             numinous.*
             template.txt
+
+  # The run's verdict: any real failure fails it; a job GitHub never ran (no runner) is a
+  # warning in the summary, not a failure (docs/CI.md).
+  gate:
+    needs: [plan, test, sdk-extra, sdk-windows, sdk-mock-probe, subnet-compat]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Real failures fail the run; jobs with no runner don't
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE_JOB: gate
+        run: python3 scripts/ci_capacity.py gate
+

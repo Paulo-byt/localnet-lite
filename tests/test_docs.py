@@ -203,17 +203,37 @@ def test_index_install_runs_the_publishing_commands() -> None:
         assert os_ in workflow
 
 
-def _matrix_pythons(workflow: str, job: str) -> set[tuple[str, str]]:
-    """The (os, python) pairs a job's matrix runs: the product, plus its include entries."""
+# jobs whose matrix comes from .github/ci_matrix.json (Phase 8D: macOS's full set nightly)
+PLANNED = {("ci.yml", "test"): "test", ("ci.yml", "sdk-extra"): "sdk-extra",
+           ("fresh-user.yml", "install"): "fresh-user-install"}  # fmt: skip
+
+
+def _matrix_pythons(workflow: str, job: str, which: str = "full") -> set[tuple[str, str]]:
+    """The (os, python) pairs a job's matrix runs: the product, plus its include entries;
+    for a planned job, the `full` (or `push`) set in .github/ci_matrix.json."""
     import itertools
+    import json
 
     import yaml
 
+    if (workflow, job) in PLANNED:
+        m = json.loads((ROOT / ".github" / "ci_matrix.json").read_text(encoding="utf-8"))
+        return {(i["os"], i["python"]) for i in m[PLANNED[(workflow, job)]][which]}
     m = yaml.safe_load((ROOT / ".github" / "workflows" / workflow).read_text(encoding="utf-8"))
     matrix = m["jobs"][job]["strategy"]["matrix"]
     pairs = set(itertools.product(matrix["os"], matrix["python"]))
     pairs |= {(i["os"], i["python"]) for i in matrix.get("include", [])}
     return pairs
+
+
+@pytest.mark.parametrize("key", sorted(PLANNED))
+def test_every_push_still_covers_each_os_and_linux_each_python(key) -> None:
+    """The push set keeps macOS (on 3.13) and every Python on Linux; only macOS's other
+    Pythons wait for the nightly full set (docs/CI.md)."""
+    pairs = _matrix_pythons(*key, which="push")
+    assert ("macos-latest", "3.13") in pairs
+    assert {("ubuntu-latest", py) for py in ("3.11", "3.12", "3.13")} <= pairs
+    assert {py for os_, py in pairs if os_ == "macos-latest"} == {"3.13"}
 
 
 @pytest.mark.parametrize(

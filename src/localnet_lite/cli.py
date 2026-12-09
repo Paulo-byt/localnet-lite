@@ -711,9 +711,28 @@ def fork(
     _start_fork(path, commit_reveal, block_time)
 
 
+SAMPLE_FORK = "sample-sn64.json.gz"  # localnet_lite/defaults/forks/ (docs/FORK.md)
+
+
+def _sample_fork():
+    from importlib import resources
+
+    return resources.files("localnet_lite") / "defaults" / "forks" / SAMPLE_FORK
+
+
 @fork_app.command("load")
 def fork_load(
-    file: Annotated[str, typer.Argument(help="A fork file (lnl fork save, or a fixture).")],
+    file: Annotated[
+        str | None, typer.Argument(help="A fork file (lnl fork save, or a fixture).")
+    ] = None,
+    sample: Annotated[
+        bool,
+        typer.Option(
+            "--sample",
+            help="The sample fork shipped with the package: mainnet subnet 64 as captured "
+            "on 5 Dec 2026 (no download).",
+        ),
+    ] = False,
     commit_reveal: CommitReveal = "mainnet",
     block_time: Annotated[
         float | None, typer.Option(help="Seconds per block on Lite (default: 0.25 s).")
@@ -725,7 +744,11 @@ def fork_load(
     import shutil
     from pathlib import Path
 
-    src = Path(file)
+    if sample == (file is not None):
+        Console().print("[red]lnl fork load:[/] give a fork file or --sample (one of them)")
+        raise typer.Exit(2)
+    src = Path(str(_sample_fork())) if sample else Path(file)
+    file = file or SAMPLE_FORK
     try:
         fx = json.loads(gzip.decompress(src.read_bytes()))
         assert fx.get("format") == 1 and "netuid" in fx

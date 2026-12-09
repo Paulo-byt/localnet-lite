@@ -1,0 +1,26 @@
+# Re-run, once, the jobs GitHub cancelled before they ran because it had no runner for them
+# (macOS capacity; docs/CI.md). A job that ran and failed is never re-run here.
+name: Re-run jobs that got no runner
+
+on:
+  workflow_run:
+    workflows: ["CI", "Fresh user", "Real mode and parity", "Soak (Lite, Windows)", "Landing page"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write  # to re-run the run's failed jobs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Re-run once if a job never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python3 scripts/ci_capacity.py rerun "$RUN_ID"

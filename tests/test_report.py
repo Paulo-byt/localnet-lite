@@ -49,7 +49,7 @@ def test_diff_lists_changed_new_and_gone_neurons() -> None:
     assert report.diff(base, base) == {}
     text = report.markdown(now, base, "main")
     assert "### Incentive changes against main" in text
-    assert "| s | m1 | 0.5000 | 0.7000 | +0.2000 |" in text
+    assert "| s | m1 | 0.5000 | 0.7000 | +0.2000 |" in text and text.isascii()
     assert "| s | new | - | 0.0000 | new |" in text and "| s | old | 0.1000 | - | gone |" in text
     assert "No neuron's incentive changed." in report.markdown(base, base)
     assert "Incentive changes" not in report.markdown(base)  # no base: no diff section
@@ -77,6 +77,8 @@ def test_a_report_explains_every_zero(sdk) -> None:
             assert ("why" in x) == (x["incentive"] == 0), role
     v = r["scenarios"][1]["neurons"]["validator"]
     assert "Why uid 2" in v["why"]
+    # printable on any console (Windows' cp1252 included): the whys and the diff are ASCII
+    assert report.markdown(r, fake("many_miners", m1=0.5)).isascii()
     # the same every run (blocks on demand)
     again = report.build([SC / "many_miners.yaml"])
     assert again["scenarios"][0]["neurons"] == r["scenarios"][0]["neurons"]

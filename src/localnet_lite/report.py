@@ -126,7 +126,7 @@ def markdown(report: dict, base: dict | None = None, base_label: str = "the base
         if not changes:
             lines += ["No neuron's incentive changed.", ""]
         else:
-            lines += ["| Scenario | Neuron | Base | This change | Δ |", "|---|---|---|---|---|"]
+            lines += ["| Scenario | Neuron | Base | This change | Change |", "|---|---|---|---|---|"]
             for name, roles in changes.items():
                 for role, c in roles.items():
                     delta = (

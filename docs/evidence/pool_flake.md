@@ -138,3 +138,25 @@ at the same place in the epoch, and waiting for more pulses couldn't move it.
 (`LastEpochBlock` moves), and submit then if the pulse was under 2 s ago. That leaves a
 second before the next pulse, and inclusion takes 1 or 2 blocks. Otherwise, wait for the next
 pulse (at most 3).
+
+Diagnosis run 48402552306 (step 5): **0 of 300 failed.** A moment was found for every
+commit (none gave up), and every commit was built at the block that was checked.
+
+## Results: the failure rate per commit
+
+300 commit-reveal weight commits on two fresh official localnets per run, each submitted as
+`SetWeights` submits it:
+
+| Run | What chose the moment | `Invalid` (the pool flake) | `InvalidRevealRound` | Failed |
+|---|---|---|---|---|
+| 48231001243 | nothing (before) | 122 | 10 | **132 (44.0%)** |
+| 48378002723 | just after a pulse | 0 | 65 | 65 (21.7%) |
+| 48385489579 | + not 2 to 3 blocks before an epoch | 0 | 22 | 22 (7.3%) |
+| 48390729443 | + a guard of 2 to 4 blocks | 0 | 24 | 24 (8.0%) |
+| 48398511615 | + 2 to 6 blocks, 4 pulses | 0 | 14 | 14 (4.7%) |
+| 48402552306 | + let the epoch run when the pulse keeps landing badly | 0 | 0 | **0 (0.0%)** |
+
+In CI's own Real-mode runs, the same commit is made by the commit-reveal probe and by the
+parity `commit_reveal` scenario. Both now use `commit_moment`, and both retry a commit
+rejected before inclusion (a recovered flake, reported). The per-run history before the fix
+is at the top of this page.

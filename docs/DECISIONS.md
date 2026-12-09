@@ -913,13 +913,20 @@ round is usually the round stored right now, and a pulse stored before inclusion
 pool drop the commit (132 of 132 failures in 300 diagnostic commits; nonce, era and
 start-up ruled out).
 
-**Decision.** Our code, not the SDK, picks the moment: `drand_timing.after_drand_pulse`
-waits until `Drand.LastStoredRound` moves (at most two 3 s periods), then the commit is
-submitted, with almost a whole period before the next pulse. The scenario runner does it
-before every weight commit in Real mode on a subnet with commit-reveal on, and so does the
-commit-reveal probe. The probe keeps its retries as a fallback. The SDK is not patched.
+**Decision.** Our code, not the SDK, picks the moment: `drand_timing.commit_moment` waits
+for a new pulse (`Drand.LastStoredRound` moves) and submits, unless the head is 2 to 6 blocks
+before the subnet's next epoch. There, just after a pulse, the SDK's reveal round is one
+round behind and the runtime rejects the commit, so it waits for the epoch to run and goes if
+the pulse is under 2 s old; otherwise it waits for the next pulse (at most 3, then submits
+anyway). The scenario runner does this before every weight commit in Real mode on a subnet
+with commit-reveal on, and so does the commit-reveal probe. A commit rejected before
+inclusion (`InvalidRevealRound`, or the pool's "invalid") is retried up to 3 times and
+reported as a recovered flake: nothing landed, so a retry can't double it. The SDK is not
+patched. Five diagnosis runs (300 commits each) took failures from 132 of 300 to 0 of 300
+([pool_flake.md](evidence/pool_flake.md#results-the-failure-rate-per-commit)).
 
-**Cost.** Up to 3 s more per weight commit in Real mode. Lite never waits: it has no pool.
+**Cost.** Usually under 3 s more per weight commit in Real mode (the wait for the next
+pulse), at most about 15 s (3 pulses, and 2 s after each). Lite never waits: it has no pool.
 
 ## D26. In-process mode and blocks on demand (2026-12-09)
 

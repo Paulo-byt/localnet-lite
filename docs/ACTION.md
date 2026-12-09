@@ -77,6 +77,10 @@ noise.
 
 ## Evidence
 
+- **A real pull request** ([#1](https://github.com/Paulo-byt/localnet-lite/pull/1),
+  closed): it reweights `scenarios/many_miners.yaml`. Its [job summary](https://github.com/Paulo-byt/localnet-lite/actions/runs/48408039989) shows the
+  incentive changes against main's latest report, on Linux, Windows and macOS: m1
+  0.4000 -> 0.5000, m3 0.2000 -> 0.1500, m4 0.1000 -> 0.0500, and m2 unchanged.
 - `.github/workflows/action-test.yml` uses the action as a project would, on Linux, Windows
   and macOS. It installs from the checkout (`package: .[sdk]`), runs a subnet made with
   `lnl new subnet` and its pytest tests, and reports every shipped scenario. Each push to

@@ -835,6 +835,34 @@ only. A test forbids `--extra-index-url` in both.
 - **Install from the index** with index `pypi` and 0.2.0 (run 48226444663): all 7 Python/OS
   jobs passed first time, every one finding 0.2.0 on its first try, with no re-runs.
 
+## Phase 8D, Part 0 (9 Dec): CI reliability and housekeeping
+
+- **The pool flake (U5), diagnosed and fixed** ([pool_flake.md](evidence/pool_flake.md)).
+  - Four hypotheses were written down before testing. A diagnostic made 300 weight commits
+    on fresh official localnets (run 48231001243): 132 failed (44%).
+  - Nonce races, era expiry and start-up were ruled out. H3 was confirmed: a drand pulse
+    stored before inclusion leaves the SDK's reveal round behind the chain's.
+  - The fix is ours, not the SDK's: `drand_timing.commit_moment` (D25). Five more runs took
+    failures to 0 of 300 (run 48402552306), and Real mode's runner and probe both use it.
+  - **Recovery:** a commit rejected before inclusion is retried up to 3 times. `lnl parity`
+    reports it as Real needing N attempts (a recovered flake). Real failures still fail.
+- **macOS policy** ([CI.md](CI.md)):
+  - Every push runs an essential macOS set in a **macOS** workflow of its own; the full
+    matrix runs nightly and inside the publish workflow.
+  - A job GitHub never ran is re-run once, and only if no job really failed.
+  - CI's and Fresh user's push runs have no macOS jobs, and the badges count push runs, so
+    a missing macOS runner can't redden a badge. This was needed because GitHub fails a run
+    when a job gets no runner, even with continue-on-error (run 48390702690).
+  - On 1f81c08 the macOS workflow needed its one re-run, and everything ended green.
+- **Housekeeping:**
+  - PROGRESS's fix commit corrected to 76eb218 (0.6);
+  - `lnl --help` shows no `<bool>` (tested, 0.7);
+  - the 0.2.0 publish entry (0.8);
+  - a sample fork ships in the package, and the install jobs run `lnl fork load --sample`,
+    `lnl warp` and `lnl why` from the installed wheel on every OS (0.9). The check first
+    skipped silently on Linux and macOS, from escape codes and SIGPIPE; it now fails
+    instead of skipping.
+
 ## Phase 8D, Part A (9 Dec): every mechanism in fork and why
 
 - **Fork copies every mechanism:** each mechanism's weights, bonds, last update, incentive
@@ -898,6 +926,9 @@ only. A test forbids `--extra-index-url` in both.
   successful push run of the same workflow, and the job summary shows the diff.
 - **`.github/workflows/action-test.yml`** uses the action as a project would, on Linux,
   Windows and macOS: a subnet from `lnl new subnet` with its pytest tests, and every scenario.
+- **A real pull request** (#1, closed after): it reweights many_miners, and the Action's
+  [job summary](https://github.com/Paulo-byt/localnet-lite/actions/runs/48408039989) shows the incentive diff against main on all 3 OSes (m1 0.4 -> 0.5,
+  m3 0.2 -> 0.15, m4 0.1 -> 0.05). The base report was found in main's run 48402533212.
 - **Version tag:** `publish-pypi.yml` tags `vX.Y.Z` only after X.Y.Z is on the real PyPI,
   so the tag never names a version PyPI doesn't have.
 - docs/ACTION.md.

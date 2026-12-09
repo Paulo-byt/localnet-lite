@@ -22,7 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import crv3, fixed, pool, prices, yuma
+from . import crv3, fixed, mechanisms, pool, prices, yuma
 from .commitments import GLOBAL_MAX_SUBNET_COUNT, CommitError, Commitments
 from .defaults import GENESIS_POOLS, GENESIS_SUBNET_PARAMS, Defaults
 from .mlkem import encapsulation_key
@@ -239,6 +239,19 @@ class Neuron:
 
 
 @dataclass
+class Mechanism:
+    """Mechanism 1 and up of a subnet (mechanism 0 lives in Subnet.weights and .bonds and in
+    each neuron's fields): its own weights, bonds and last updates, and its last outputs
+    (Incentive and ConsensusByMechanism are stored per mechanism; mechanism.rs)."""
+
+    weights: dict[int, list[tuple[int, int]]] = field(default_factory=dict)
+    bonds: dict[int, list[tuple[int, int]]] = field(default_factory=dict)
+    last_update: dict[int, int] = field(default_factory=dict)  # uid -> block
+    incentive: dict[int, int] = field(default_factory=dict)  # uid -> u16
+    consensus: dict[int, int] = field(default_factory=dict)  # uid -> u16
+
+
+@dataclass
 class Subnet:
     netuid: int
     owner_coldkey: str
@@ -271,6 +284,17 @@ class Subnet:
     # the last EPOCH_LOG epochs' exact inputs and hotkeys, for `lnl why` (rows are shared
     # with the live state until they change, so this costs little)
     epoch_log: deque = field(default_factory=lambda: deque(maxlen=EPOCH_LOG))
+    # mechanisms 1.. (MechanismCountCurrent > 1); and mechanism 0's own consensus, which the
+    # runtime stores apart from the subnet-level, folded Consensus once there are several
+    mechs: dict[int, Mechanism] = field(default_factory=dict)
+    consensus0: dict[int, int] = field(default_factory=dict)
+
+    def mechanism(self, m: int) -> Mechanism:
+        return self.mechs.setdefault(m, Mechanism())
+
+    @property
+    def mechanism_count(self) -> int:
+        return max(1, int(self.params.get("MechanismCountCurrent") or 1))
 
     def uid_of(self, hotkey: str) -> int | None:
         return next((n.uid for n in self.neurons if n.hotkey == hotkey), None)
@@ -854,6 +878,8 @@ class Chain:
         if len(sn.neurons) < int(sn.params["MaxAllowedUids"]):
             uid = len(sn.neurons)
             sn.neurons.append(Neuron(uid, hotkey, coldkey, self.head, last_update=self.head))
+            for mech in sn.mechs.values():
+                mech.last_update[uid] = self.head
             return uid
         immunity = int(sn.params["ImmunityPeriod"])
         prunable = [
@@ -875,6 +901,11 @@ class Chain:
             }
         )
         sn.weights.pop(victim.uid, None)
+        for mech in sn.mechs.values():
+            mech.weights.pop(victim.uid, None)
+            mech.last_update[victim.uid] = self.head
+            mech.incentive.pop(victim.uid, None)
+            mech.consensus.pop(victim.uid, None)
         sn.neurons[victim.uid] = Neuron(victim.uid, hotkey, coldkey, self.head, self.head)
         return victim.uid
 
@@ -967,8 +998,10 @@ class Chain:
         )
         key = int(sn.params.get("WeightsVersionKey") or 0)
         _ensure(key == 0 or int(version_key) >= key, "IncorrectWeightVersionKey")
+        mecid = int(mecid)
+        mech = sn.mechanism(mecid) if mecid else None
         if not sn.params.get("CommitRevealWeightsEnabled"):
-            last = sn.neurons[uid].last_update
+            last = mech.last_update.get(uid, 0) if mech else sn.neurons[uid].last_update
             limit = int(sn.params["WeightsSetRateLimit"])
             _ensure(last == 0 or self.head - last >= limit, "SettingWeightsTooFast")
         self_weight = len(values) == 1 and bool(uids) and uids[0] == uid
@@ -982,7 +1015,13 @@ class Chain:
         _ensure(
             self_weight or limit_w == U16_MAX or max_limited(upscaled, limit_w), "MaxWeightExceeded"
         )
-        sn.weights[uid] = list(zip(uids, upscaled, strict=True))
+        row = list(zip(uids, upscaled, strict=True))
+        if mech is not None:  # mechanism 1 and up: LastUpdate is per mechanism storage index
+            mech.weights[uid] = row
+            if not sn.params.get("CommitRevealWeightsEnabled"):
+                mech.last_update[uid] = self.head
+            return [_event("SubtensorModule", "WeightsSet", [mecid * 4096 + netuid, uid])]
+        sn.weights[uid] = row
         if not sn.params.get("CommitRevealWeightsEnabled"):  # step 18: with commit-reveal on,
             sn.neurons[uid].last_update = self.head  # LastUpdate is the commit's block
         return [_event("SubtensorModule", "WeightsSet", [netuid, uid])]
@@ -1206,6 +1245,8 @@ class Chain:
         sn = self._subnet(netuid, "MechanismDoesNotExist")
         _ensure(mecid < int(sn.params.get("MechanismCountCurrent", 1)), "MechanismDoesNotExist")
         _ensure(bool(sn.params.get("CommitRevealWeightsEnabled")), "CommitRevealDisabled")
+        if mecid:
+            raise Unsupported("commit-reveal on mechanism 1 and up (mechanism 0 works)")
         version = int(self.globals.get("CommitRevealWeightsVersion") or 0)
         _ensure(int(commit_reveal_version) == version, "IncorrectCommitRevealVersion")
         uid = sn.uid_of(hotkey)
@@ -1319,20 +1360,29 @@ class Chain:
         if self.head - sn.last_epoch >= int(sn.params["Tempo"]):
             self._epoch(sn)
 
-    def _epoch(self, sn: Subnet) -> None:
-        """drain_pending + distribute_emission: run Yuma, then pay the owner cut to the
-        owner hotkey, incentive to miners (burned if it's an owner hotkey) and dividends to
-        validators pro rata from the validator pool. No root stake, childkeys or
-        collateral on a local chain, so those branches are absent."""
-        server, validator, owner_cut = sn.pending_server, sn.pending_validator, sn.pending_owner_cut
-        sn.pending_server = sn.pending_validator = sn.pending_owner_cut = 0
+    def _epoch_input(
+        self, sn: Subnet, m: int, mining: int, dividend: int, rao: int | None
+    ) -> yuma.EpochInput:
+        """One mechanism's EpochInput (mechanism 0's data lives in the subnet and neurons)."""
         p = sn.params
         ns = sn.neurons
-        inp = yuma.EpochInput(
+        mech = sn.mechs.get(m) if m else None
+        if mech is None:
+            weights, bonds = dict(sn.weights), dict(sn.bonds)
+            last_update = [n.last_update for n in ns]
+            previous = [sn.consensus0.get(n.uid, n.consensus) for n in ns]
+        else:
+            weights, bonds = dict(mech.weights), dict(mech.bonds)
+            last_update = [mech.last_update.get(n.uid, 0) for n in ns]
+            previous = [mech.consensus.get(n.uid, 0) for n in ns]
+        la = self._liquid_alpha(sn)
+        if la is not None:
+            la.previous_consensus = previous
+        return yuma.EpochInput(
             n=len(ns),
             current_block=self.head,
             activity_cutoff=self.activity_cutoff(sn),
-            last_update=[n.last_update for n in ns],
+            last_update=last_update,
             block_at_registration=[n.registered_at for n in ns],
             stake_rao=[n.alpha_stake for n in ns],
             stake_bits=(
@@ -1344,34 +1394,65 @@ class Chain:
             owner_uid=sn.owner_uid,
             validator_permit=[n.validator_permit for n in ns],
             max_allowed_validators=int(p["MaxAllowedValidators"]),
-            weights=dict(sn.weights),
-            bonds=dict(sn.bonds),
+            weights=weights,
+            bonds=bonds,
             kappa=int(p["Kappa"]),
             bonds_penalty=int(p.get("BondsPenalty", U16_MAX)),
             bonds_moving_average=int(p["BondsMovingAverage"]),
             bond_cutoff_block=sn.last_step + 1 if sn.last_step else self.head - int(p["Tempo"]),
-            mining_budget=server,
-            dividend_budget=validator,
+            mining_budget=mining,
+            dividend_budget=dividend,
             yuma3=bool(p.get("Yuma3On", True)),
-            commit_blocks=self._commit_blocks(sn),
-            liquid_alpha=self._liquid_alpha(sn),
+            commit_blocks=self._commit_blocks(sn) if m == 0 else None,
+            liquid_alpha=la,
+            rao_emission=rao,
         )
-        out = yuma.epoch(inp)
-        sn.epoch_log.append((self.head, inp, [n.hotkey for n in ns], LITE_EPOCH))
+
+    def _epoch(self, sn: Subnet) -> None:
+        """drain_pending + distribute_emission: run Yuma, then pay the owner cut to the
+        owner hotkey, incentive to miners (burned if it's an owner hotkey) and dividends to
+        validators pro rata from the validator pool. No root stake, childkeys or
+        collateral on a local chain, so those branches are absent. With several mechanisms,
+        each runs on its share of the budget and the subnet-level values are folded
+        (epoch_per_mechanism_with_budgets; lite/mechanisms.py)."""
+        server, validator, owner_cut = sn.pending_server, sn.pending_validator, sn.pending_owner_cut
+        sn.pending_server = sn.pending_validator = sn.pending_owner_cut = 0
+        ns = sn.neurons
+        k = sn.mechanism_count
+        if k == 1:
+            inps = [self._epoch_input(sn, 0, server, validator, None)]
+            weights = None
+        else:
+            split = sn.params.get("MechanismEmissionSplit")
+            miners = mechanisms.split_emissions(server, split, k)
+            divs = mechanisms.split_emissions(validator, split, k)
+            subs = mechanisms.split_emissions(server + validator, split, k)
+            inps = [self._epoch_input(sn, m, miners[m], divs[m], subs[m]) for m in range(k)]
+            weights = mechanisms.sub_weights(subs, server + validator)
+        outs = [yuma.epoch(inp) for inp in inps]
+        sn.epoch_log.append((self.head, inps, [n.hotkey for n in ns], LITE_EPOCH, weights))
         sn.last_epoch = self.head
         sn.epoch_index += 1  # SubnetEpochIndex, which commit-reveal keys commits by
+        out = outs[0] if k == 1 else _folded(outs, weights)
         for n in ns:
             u = n.uid
             n.active = out.active[u]
             n.validator_permit = out.new_validator_permit[u]
-            n.consensus, n.incentive = out.consensus[u], out.incentive[u]
+            n.consensus, n.incentive = out.consensus[u], outs[0].incentive[u]
             n.dividends, n.validator_trust = out.dividends[u], out.validator_trust[u]
             n.emission = out.combined_emission[u]
-        for u, row in out.bonds.items():
-            if row:
-                sn.bonds[u] = row
-            else:
-                sn.bonds.pop(u, None)
+        for m, o in enumerate(outs):
+            bonds = sn.bonds if m == 0 else sn.mechanism(m).bonds
+            for u, row in o.bonds.items():
+                if row:
+                    bonds[u] = row
+                else:
+                    bonds.pop(u, None)
+            if m:
+                mech = sn.mechanism(m)
+                mech.incentive = dict(enumerate(o.incentive))
+                mech.consensus = dict(enumerate(o.consensus))
+        sn.consensus0 = dict(enumerate(outs[0].consensus)) if k > 1 else {}
         # distribute_dividends_and_incentives
         owner_uid = sn.owner_uid
         if owner_uid is not None:
@@ -1415,9 +1496,16 @@ class Chain:
                     out[uid] = block if out[uid] is None else min(out[uid], block)
         return out
 
-    def op_why(self, netuid: int | None, uid: int, block: int | None = None) -> dict:
+    def op_why(
+        self,
+        netuid: int | None,
+        uid: int,
+        block: int | None = None,
+        mechanism: int | None = None,
+    ) -> dict:
         """`lnl why`: explain one uid's result in one of the subnet's last epochs. Without a
-        netuid: the newest subnet that has run an epoch."""
+        netuid: the newest subnet that has run an epoch. A subnet with several mechanisms
+        gets the combined view, or one mechanism in full with `mechanism`."""
         from localnet_lite import why
 
         if netuid is None:
@@ -1438,10 +1526,25 @@ class Chain:
                 f"no epoch of subnet {netuid} at block {block} is kept; Lite keeps the last "
                 f"{EPOCH_LOG}: blocks {', '.join(map(str, blocks))}"
             )
-        at, inp, hotkeys, source = found[-1]
-        return why.explain(
-            inp, int(uid), netuid=int(netuid), block=at, hotkeys=hotkeys, source=source
+        at, inps, hotkeys, source, weights = found[-1]
+        if mechanism is not None and not 0 <= int(mechanism) < len(inps):
+            raise ValueError(
+                f"subnet {netuid} has no mechanism {mechanism} (it has {len(inps)}: "
+                f"0 to {len(inps) - 1})"
+            )
+        if len(inps) > 1 and mechanism is None:
+            return why.explain_mechanisms(
+                inps, weights, int(uid), netuid=int(netuid), block=at, hotkeys=hotkeys,
+                source=source,
+            )  # fmt: skip
+        m = int(mechanism or 0)
+        r = why.explain(
+            inps[m], int(uid), netuid=int(netuid), block=at, hotkeys=hotkeys, source=source
         )
+        if len(inps) > 1:
+            r["mechanism"] = m
+            r["mechanism_share"] = weights[m] / (1 << 64) if weights else None
+        return r
 
     def op_epochs(self, netuid: int) -> list[int]:
         """The blocks of the epochs `lnl why` can explain on this subnet, oldest first."""
@@ -1690,6 +1793,26 @@ class Chain:
 
 
 # -- pure helpers (mirroring the pallet's, tested directly) ---------------------------------
+def _folded(outs: list[yuma.EpochOutput], weights: list[int]) -> yuma.EpochOutput:
+    """The subnet-level output of several mechanisms' epochs (mechanism.rs): u16 values and
+    combined emission weighted by each mechanism's budget share; paid emissions summed;
+    active and permits ORed. Incentive stays per mechanism."""
+    n = len(outs[0].active)
+    fold16 = lambda name: mechanisms.fold([getattr(o, name) for o in outs], weights, U16_MAX)  # noqa: E731
+    return yuma.EpochOutput(
+        active=[any(o.active[u] for o in outs) for u in range(n)],
+        new_validator_permit=[any(o.new_validator_permit[u] for o in outs) for u in range(n)],
+        consensus=fold16("consensus"),
+        incentive=outs[0].incentive,
+        dividends=fold16("dividends"),
+        validator_trust=fold16("validator_trust"),
+        server_emission=[sum(o.server_emission[u] for o in outs) for u in range(n)],
+        validator_emission=[sum(o.validator_emission[u] for o in outs) for u in range(n)],
+        combined_emission=mechanisms.fold([o.combined_emission for o in outs], weights, None),
+        stake_weight=fold16("stake_weight"),
+    )
+
+
 def is_valid_ip_address(ip_type: int, addr: int, allow_zero: bool) -> bool:
     """subnets/serving.rs is_valid_ip_address (exact): rejects 0 (unless allowed), IPv4
     >= u32::MAX and 127.0.0.1, IPv6 all-ones and ::1."""

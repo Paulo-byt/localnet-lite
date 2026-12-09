@@ -100,6 +100,8 @@ def load(chain, fx: dict, *, commit_reveal: bool | None = None) -> dict:
             ),
             "RevealPeriodEpochs": p["reveal_period"],
             "Burn": DEFAULT_NEURON_BURN_COST,
+            "MechanismCountCurrent": p["mechanisms"],
+            "MechanismEmissionSplit": p.get("mechanism_split"),
         }
     )
     tw64 = ((int(p["tao_weight"]) << 32) // ((1 << 64) - 1)) << 32
@@ -153,10 +155,21 @@ def load(chain, fx: dict, *, commit_reveal: bool | None = None) -> dict:
             sn.stakes[(hotkeys[u], coldkeys[u])] = alpha
     sn.weights = {int(k): [(int(j), int(w)) for j, w in v] for k, v in m["weights"].items()}
     sn.bonds = {int(k): [(int(j), int(w)) for j, w in v] for k, v in m["outputs"]["bonds"].items()}
+    for k_, mx in enumerate(fx["mechs"][1:], start=1):  # every other mechanism, the same way
+        mech = sn.mechanism(k_)
+        mech.weights = {int(k): [(int(j), int(w)) for j, w in v] for k, v in mx["weights"].items()}
+        mech.bonds = {
+            int(k): [(int(j), int(w)) for j, w in v] for k, v in mx["outputs"]["bonds"].items()
+        }
+        mech.last_update = {u: int(at(mx["last_update"], u)) for u in range(n)}
+        mech.incentive = {u: int(at(mx["outputs"]["incentive"], u)) for u in range(n)}
+        mech.consensus = {u: int(at(mx["outputs"]["consensus"], u)) for u in range(n)}
+    if p["mechanisms"] > 1:
+        sn.consensus0 = {u: int(at(m["outputs"]["consensus"], u)) for u in range(n)}
     chain.subnets[netuid] = sn
 
     rep = replay.compare(fx)
-    inp, _ = replay.explain_inputs(fx)
+    inps, weights, _ = replay.explain_all(fx)
     verdict = (
         "the replay matches what mainnet stored"
         if rep.exact
@@ -165,10 +178,11 @@ def load(chain, fx: dict, *, commit_reveal: bool | None = None) -> dict:
     sn.epoch_log.append(
         (
             block,
-            inp,
+            inps,
             list(hotkeys),
             f"mainnet's epoch at block {block} (captured {fx['captured_at']}), replayed "
             f"through Lite's Yuma: {verdict}",
+            weights,
         )
     )
     applies = [k for k in APPROXIMATIONS if k != "commits" or p["commit_reveal"]]
@@ -180,9 +194,6 @@ def load(chain, fx: dict, *, commit_reveal: bool | None = None) -> dict:
         else f"runtime {spec}, as Lite's port"
     )
     long = [APPROXIMATIONS[k] for k in applies] + [_runtime_note(spec, lite_spec)]
-    if p["mechanisms"] > 1:
-        notes.append(f"only mechanism 0 of {p['mechanisms']} is forked")
-        long.append(f"Only mechanism 0 of {p['mechanisms']} is forked.")
     info = {
         "netuid": netuid,
         "block": block,

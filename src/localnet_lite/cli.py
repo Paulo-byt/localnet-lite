@@ -485,6 +485,13 @@ def why(
         int | None,
         typer.Option(help="The epoch's block (default: the latest; Lite keeps the last 4)."),
     ] = None,
+    mechanism: Annotated[
+        int | None,
+        typer.Option(
+            help="On a subnet with several mechanisms: explain this one in full (default: "
+            "the combined view, each mechanism's share)."
+        ),
+    ] = None,
     detail: Annotated[bool, typer.Option(help="Every step, not just the main reasons.")] = False,
     json_out: Annotated[bool, typer.Option("--json", help="The full result as JSON.")] = False,
     real_mode: Annotated[
@@ -507,7 +514,7 @@ def why(
     console = Console()
     try:
         if real_mode:
-            result = _why_real(uid, netuid, block, real_endpoint)
+            result = _why_real(uid, netuid, block, real_endpoint, mechanism)
         else:
             from localnet_lite.lite import service
 
@@ -515,18 +522,28 @@ def why(
             if run is None or not service.alive(run):
                 console.print("Lite chain is not running. Start it with: lnl up (or lnl fork)")
                 raise typer.Exit(1)
-            result = service.call(run, "why", timeout=60, netuid=netuid, uid=uid, block=block)
+            result = service.call(
+                run, "why", timeout=60, netuid=netuid, uid=uid, block=block, mechanism=mechanism
+            )
     except (RuntimeError, ValueError) as e:
         msg = str(e).removeprefix("ValueError: ")
         console.print(f"[red]lnl why:[/] {msg}")
         raise typer.Exit(1) from None
     if json_out:
         print(json.dumps(result, indent=1))
+    elif "mechanisms" in result:
+        print(why_mod.render_mechanisms(result))
     else:
         print(why_mod.render(result, detail=detail))
 
 
-def _why_real(uid: int, netuid: int | None, block: int | None, endpoint: str | None) -> dict:
+def _why_real(
+    uid: int,
+    netuid: int | None,
+    block: int | None,
+    endpoint: str | None,
+    mechanism: int | None = None,
+) -> dict:
     """Read the epoch off the Real-mode chain (read-only) and replay it through Lite's Yuma."""
     import asyncio
     import os
@@ -558,20 +575,26 @@ def _why_real(uid: int, netuid: int | None, block: int | None, endpoint: str | N
             return await capture.capture_epoch(c, n, block)
 
     fx = asyncio.run(go())
-    inp, _ = replay.explain_inputs(fx)
-    stored = dict(fx["outputs"])
-    stored["incentive"] = fx["mechs"][0]["outputs"]["incentive"]
+    inps, weights, _ = replay.explain_all(fx)
     b = fx["epoch_block"]
-    return why_mod.explain(
-        inp,
-        uid,
-        netuid=fx["netuid"],
-        block=b,
-        hotkeys=fx["neurons"]["hotkeys"],
-        source=f"Real mode: the epoch's inputs read off the chain (blocks {b - 1} and {b}) "
-        "and replayed through Lite's Yuma",
-        stored=stored,
+    source = (
+        f"Real mode: the epoch's inputs read off the chain (blocks {b - 1} and {b}) "
+        "and replayed through Lite's Yuma"
     )
+    if len(inps) > 1 and mechanism is None and weights:
+        return why_mod.explain_mechanisms(
+            inps, weights, uid, netuid=fx["netuid"], block=b,
+            hotkeys=fx["neurons"]["hotkeys"], source=source,
+        )  # fmt: skip
+    m = int(mechanism or 0)
+    if not 0 <= m < len(inps):
+        raise ValueError(f"subnet {fx['netuid']} has no mechanism {m}")
+    stored = dict(fx["outputs"]) if len(inps) == 1 else {}
+    stored["incentive"] = fx["mechs"][m]["outputs"]["incentive"]
+    return why_mod.explain(
+        inps[m], uid, netuid=fx["netuid"], block=b, hotkeys=fx["neurons"]["hotkeys"],
+        source=source, stored=stored,
+    )  # fmt: skip
 
 
 @app.command()

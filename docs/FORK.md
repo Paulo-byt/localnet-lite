@@ -43,6 +43,9 @@ Your own miner or validator: LNL_MODE=lite LNL_NETUID=64 with a dev key; registe
   consensus, trust, emission, permits, activity).
 - **Each neuron's stake as that epoch used it**, to the I64F64 bit: its alpha with child and
   parent keys applied, plus its TAO x TaoWeight.
+- **Every mechanism.** On a subnet with several, each mechanism's weights, bonds, last
+  updates and outputs, and the emission split. Lite's epochs then run each mechanism on its
+  share and fold them as the runtime does.
 - **The subnet's epoch hyperparameters:** tempo, kappa, bonds penalty and moving average,
   activity cutoff, max validators and uids, immunity period, Yuma3, liquid alpha and its
   values, commit-reveal and its period, the stake threshold. Also its pool reserves and
@@ -62,7 +65,6 @@ Your own miner or validator: LNL_MODE=lite LNL_NETUID=64 with a dev key; registe
 | Commit-reveal | Pending commits aren't copied; stored weights are. | They're encrypted to future drand rounds. |
 | Axons | Cleared. | Nothing on your laptop should contact mainnet machines. |
 | Other hyperparameters | WeightsSetRateLimit, MinAllowedWeights, MaxWeightsLimit and the registration burn keep the localnet's defaults. | The capture reads only what the epoch uses. |
-| Mechanisms | Only mechanism 0 is forked on subnets with several. | Lite runs one mechanism per subnet. |
 | Runtime | Mainnet runs spec 498 and Lite's port is from 497; their epoch code is identical. | DECISIONS.md D24 shows the diff. |
 
 ## Your miner and validator on a fork

@@ -69,6 +69,27 @@ And a validator, uid 1 on the same subnet, after `lnl warp`:
       ...
 ```
 
+## Several mechanisms
+
+10 of the 133 mainnet subnets run two mechanisms. Each mechanism has its own weights and
+bonds, and scores them on its share of the epoch's emission. On such a subnet, `lnl why`
+shows each mechanism's part and what they add up to; `--mechanism M` explains one in full.
+Subnet 68 (split 71.4% / 28.6%) forked from its stored capture, validator uid 5:
+
+```text
+  This subnet runs 2 mechanisms; each scores its own weights on its share of the epoch's emission:
+    mechanism 0 (71.4% of the emission): incentive 0.0000   dividends 0.6551   emission 62.332 alpha
+    mechanism 1 (28.6% of the emission): incentive 0.0000   dividends 0.6551   emission 24.930 alpha
+
+  Paid this epoch: as a miner 0.000 alpha, as a validator 87.263 alpha (the mechanisms' payments added up).
+  As the chain stores it: dividends 0.6551, emission 51.647 alpha (each mechanism's value weighted by its share; the stored emission weights each mechanism's emission by its share a second time, so it is below what was paid).
+```
+
+The combined values are folded exactly as the runtime does it (`mechanism.rs`
+`epoch_per_mechanism_with_budgets`, `lite/mechanisms.py`). On every two-mechanism fixture,
+the combined view of mainnet's captured epoch equals what mainnet stored
+(`tests/test_mechanisms.py`).
+
 ## Zero, explained
 
 When incentive or dividends are 0, `lnl why` names the first cause, in the epoch's order:
@@ -93,4 +114,3 @@ Each of these is a hand-checked test case (`tests/test_why.py`).
   one explained, is mainnet's.
 - `--real` reads past state, which the official localnet keeps. A node that prunes it can't
   be asked about an old epoch.
-- Subnets with several mechanisms: `lnl why` explains mechanism 0.

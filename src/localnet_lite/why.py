@@ -266,6 +266,10 @@ def render(r: dict, detail: bool = False) -> str:
             else ""
         ),
     ]
+    if r.get("mechanism") is not None:
+        share = r.get("mechanism_share")
+        part = f", {_pct(share)} of the subnet's emission" if share is not None else ""
+        lines.insert(2, f"  Mechanism {r['mechanism']}{part}; the subnet folds its mechanisms.")
     m, v, zero = r["as_miner"], r["as_validator"], r["zero"]
     if r["consensus_type"] == "Null":
         lines += ["", f"  Null consensus: uid {r['null_winner']}, the highest stake, alone sets "
@@ -350,4 +354,86 @@ def render(r: dict, detail: bool = False) -> str:
         verdict = "matches" if c["all_equal"] else "DIFFERS from"
         parts = ", ".join(f"{k} {x['equal']}/{x['of']}" for k, x in c["fields"].items())
         lines += ["", f"  This replay {verdict} what the chain stored ({parts})."]
+    return "\n".join(lines)
+
+
+def explain_mechanisms(
+    inps: list[yuma.EpochInput],
+    weights: list[int],
+    uid: int,
+    *,
+    netuid: int,
+    block: int,
+    source: str,
+    hotkeys: list[str] | None = None,
+) -> dict:
+    """A subnet with several mechanisms: each mechanism's result for `uid`, its share of the
+    epoch's emission, and the subnet-level values those fold into (mechanism.rs)."""
+    from localnet_lite.lite import mechanisms
+
+    outs = [yuma.epoch(inp) for inp in inps]
+    n = inps[0].n
+    if not 0 <= uid < n:
+        raise ValueError(f"uid {uid} is not on subnet {netuid} (it has uids 0 to {n - 1})")
+    rows = []
+    for m, (inp, out, w) in enumerate(zip(inps, outs, weights, strict=True)):
+        rows.append(
+            {
+                "mechanism": m,
+                "share": w / (1 << 64),
+                "incentive": out.incentive[uid] / 65535,
+                "dividends": out.dividends[uid] / 65535,
+                "emission_rao": out.combined_emission[uid],
+                "miner_emission_rao": out.server_emission[uid],
+                "validator_emission_rao": out.validator_emission[uid],
+                "epoch_emission_rao": inp.rao_emission or 0,
+            }
+        )
+    fold16 = lambda name: mechanisms.fold([getattr(o, name) for o in outs], weights, 65535)  # noqa: E731
+    combined = {
+        "dividends": fold16("dividends")[uid] / 65535,
+        "consensus": fold16("consensus")[uid] / 65535,
+        "emission_rao": mechanisms.fold([o.combined_emission for o in outs], weights, None)[uid],
+        "miner_emission_rao": sum(o.server_emission[uid] for o in outs),
+        "validator_emission_rao": sum(o.validator_emission[uid] for o in outs),
+    }
+    hk = hotkeys or [""] * n
+    return {
+        "netuid": netuid,
+        "uid": uid,
+        "hotkey": hk[uid],
+        "epoch_block": block,
+        "source": source,
+        "mechanisms": rows,
+        "combined": combined,
+    }
+
+
+def render_mechanisms(r: dict) -> str:
+    """The combined view: each mechanism's part, and what they add up to."""
+    who = f"uid {r['uid']}" + (f" ({_short(r['hotkey'])})" if r["hotkey"] else "")
+    lines = [
+        f"Why {who} on subnet {r['netuid']} got what it got, epoch at block {r['epoch_block']}",
+        f"  {r['source']}",
+        "",
+        f"  This subnet runs {len(r['mechanisms'])} mechanisms; each scores its own weights on "
+        "its share of the epoch's emission:",
+    ]
+    for m in r["mechanisms"]:
+        lines.append(
+            f"    mechanism {m['mechanism']} ({_pct(m['share'])} of the emission): "
+            f"incentive {m['incentive']:.4f}   dividends {m['dividends']:.4f}   "
+            f"emission {_alpha(m['emission_rao'])}"
+        )
+    c = r["combined"]
+    lines += [
+        "",
+        f"  Paid this epoch: as a miner {_alpha(c['miner_emission_rao'])}, as a validator "
+        f"{_alpha(c['validator_emission_rao'])} (the mechanisms' payments added up).",
+        f"  As the chain stores it: dividends {c['dividends']:.4f}, emission "
+        f"{_alpha(c['emission_rao'])} (each mechanism's value weighted by its share; the "
+        "stored emission weights each mechanism's emission by its share a second time, so it "
+        "is below what was paid).",
+        f"  One mechanism in full: lnl why {r['uid']} --netuid {r['netuid']} --mechanism M",
+    ]
     return "\n".join(lines)

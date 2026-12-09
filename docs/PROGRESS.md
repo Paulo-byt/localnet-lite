@@ -834,3 +834,25 @@ only. A test forbids `--extra-index-url` in both.
   Adesola, no email, Requires-Python `>=3.11, <3.14`.
 - **Install from the index** with index `pypi` and 0.2.0 (run 48226444663): all 7 Python/OS
   jobs passed first time, every one finding 0.2.0 on its first try, with no re-runs.
+
+## Phase 8D, Part A (9 Dec): every mechanism in fork and why
+
+- **Fork copies every mechanism:** each mechanism's weights, bonds, last update, incentive
+  and consensus, plus `MechanismCountCurrent` and `MechanismEmissionSplit`. The note "only
+  mechanism 0" is gone from fork's approximations.
+- **Lite's epoch runs each mechanism on its share of the budget** and folds them as the
+  runtime does (`lite/mechanisms.py`: `split_emissions`, the U64F64 weighted sum, floored
+  at every step). The mainnet replay uses the same code, so the fold is written once.
+- **`lnl why` explains each mechanism** (`--mechanism M`) and shows a combined view when a
+  subnet has several: the share of each mechanism, what was paid this epoch, and the value
+  the chain stores (which weights each mechanism's emission by its share a second time).
+- **Weights on mechanism 1 and up** work on a Lite subnet with `MechanismCountCurrent` set.
+  Commit-reveal on mechanism 1 and up is refused with a clear message (LIMITATIONS B8).
+- **Tests** (`tests/test_mechanisms.py`):
+  - on every two-mechanism mainnet fixture, the fork replays exactly, and for each uid the
+    combined view's dividends and emission equal what mainnet stored;
+  - the sn68 combined view (71.4% and 28.6%);
+  - warp runs both mechanisms and the fold matches the neurons;
+  - weights on mechanism 1 of a new Lite subnet;
+  - the refusals.
+- WHY.md, FORK.md, LIMITATIONS (B8, B14, B16) and TROUBLESHOOTING updated.

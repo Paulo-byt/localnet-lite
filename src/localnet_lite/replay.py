@@ -23,6 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from localnet_lite.lite import yuma
+from localnet_lite.lite.mechanisms import fold, split_emissions, sub_weights
 
 U16_MAX = 65535
 
@@ -238,50 +239,20 @@ def compare(fixture: dict) -> Report:
     return rep
 
 
-def split_emissions(alpha: int, split: list[int] | None, k: int) -> list[int]:
-    """mechanism.rs split_emissions: by MechanismEmissionSplit (u16 shares), or evenly; the
-    truncation's remainder goes to mechanism 0."""
-    if split is not None and len(split) == k:
-        out = [alpha * s // U16_MAX for s in split]
-    else:
-        out = [alpha // k] * k
-    out[0] += alpha - sum(out)
-    return out
-
-
-def _acc(existing: int, added: int, weight: int, cap: int | None = None) -> int:
-    """weighted_acc_u16 / weighted_acc_alpha: existing + added x weight in U64F64, floored."""
-    v = ((existing << 64) + added * weight) >> 64
-    return min(v, cap) if cap is not None else v
-
-
-def _fold(values: list[list[int]], weights: list[int], cap: int | None) -> list[int]:
-    out = [0] * len(values[0])
-    for vals, w in zip(values, weights, strict=True):
-        out = [_acc(a, v, w, cap) for a, v in zip(out, vals, strict=True)]
-    return out
-
-
-def _sub_weights(subs: list[int], total: int) -> list[int]:
-    if total == 0:
-        return [1 << 64 if m == 0 else 0 for m in range(len(subs))]
-    return [(s << 64) // total for s in subs]
-
-
-def _compare_folds(rep: Report, fixture: dict, outs, traces, skip: set[int]) -> None:
+def solve_folds(
+    fixture: dict, outs, traces, skip: set[int]
+) -> tuple[list[int], list[int], int] | None:
     """Several mechanisms (epoch_per_mechanism_with_budgets): the subnet-level outputs are
     each mechanism's, weighted by its share of the epoch's budget and folded in order. The
     whole budget is recovered as the one integer for which the fold reproduces every stored
-    emission (Yuma); for Null, the validators' budget per mechanism likewise."""
+    emission (Yuma); for Null, the validators' budget per mechanism likewise.
+    Returns (each mechanism's weight in the fold, the folded emission, the budget) or None."""
     p, n = fixture["params"], fixture["neurons"]["n"]
     k = len(outs)
-    chain = fixture["outputs"]
     split = p.get("mechanism_split")
-    stored = chain["emission"]
+    stored = fixture["outputs"]["emission"]
     keep = [u for u in range(n) if u not in skip]
     events = [m["outputs"].get("server_emission") or [0] * n for m in fixture["mechs"]]
-    weights = None
-    emission = None
     if p["consensus"] != "Null":
         norms = [t.norm_combined for t in traces]
         # Each mechanism's emission is share x its budget (split_emissions(T)), and the fold
@@ -295,42 +266,47 @@ def _compare_folds(rep: Report, fixture: dict, outs, traces, skip: set[int]) -> 
         width = int((2 * n * k + 64) / max(w2, 1e-9)) + centre // 10**8 + 64
         for total in range(max(stored_sum, centre - width), centre + width + 1):
             subs = split_emissions(total, split, k)
-            ws = _sub_weights(subs, total)
+            ws = sub_weights(subs, total)
             per = [[(norms[m][u] * subs[m]) >> 32 for u in range(n)] for m in range(k)]
-            folded = _fold(per, ws, None)
+            folded = fold(per, ws, None)
             if all(folded[u] == stored[u] for u in keep):
-                weights, emission, rep.budget = ws, folded, total
-                break
-    else:
-        miners = [sum(e) for e in events]
-        validators_total = sum(max(0, stored[u] - sum(e[u] for e in events)) for u in range(n))
-        inp = epoch_input(fixture, 0)
-        shares = [s if s > 0 else 0 for s in inp.stake_bits]
-        # the validators' budget is split per pool (local and root separately), so a
-        # mechanism's part can differ from split(total) by a few units: try those
-        base = split_emissions(validators_total, split, k)
-        for d in sorted(range(-4 * k, 4 * k + 1), key=abs):
-            v = [base[0] + d, *base[1:-1], base[-1] - d] if k > 1 else base
-            if min(v) < 0:
-                continue
-            paid = [yuma.apportion_units(shares, v[m]) for m in range(k)]
-            trial = [sum(events[m][u] + paid[m][u] for m in range(k)) for u in range(n)]
-            if all(trial[u] == stored[u] for u in keep):
-                emission = trial
-                subs = [miners[m] + v[m] for m in range(k)]
-                weights = _sub_weights(subs, sum(subs))
-                rep.budget = sum(subs)
-                break
-    if weights is None:
+                return ws, folded, total
+        return None
+    miners = [sum(e) for e in events]
+    validators_total = sum(max(0, stored[u] - sum(e[u] for e in events)) for u in range(n))
+    inp = epoch_input(fixture, 0)
+    shares = [s if s > 0 else 0 for s in inp.stake_bits]
+    # the validators' budget is split per pool (local and root separately), so a
+    # mechanism's part can differ from split(total) by a few units: try those
+    base = split_emissions(validators_total, split, k)
+    for d in sorted(range(-4 * k, 4 * k + 1), key=abs):
+        v = [base[0] + d, *base[1:-1], base[-1] - d] if k > 1 else base
+        if min(v) < 0:
+            continue
+        paid = [yuma.apportion_units(shares, v[m]) for m in range(k)]
+        trial = [sum(events[m][u] + paid[m][u] for m in range(k)) for u in range(n)]
+        if all(trial[u] == stored[u] for u in keep):
+            subs = [miners[m] + v[m] for m in range(k)]
+            return sub_weights(subs, sum(subs)), trial, sum(subs)
+    return None
+
+
+def _compare_folds(rep: Report, fixture: dict, outs, traces, skip: set[int]) -> None:
+    n = fixture["neurons"]["n"]
+    chain = fixture["outputs"]
+    keep = [u for u in range(n) if u not in skip]
+    solved = solve_folds(fixture, outs, traces, skip)
+    if solved is None:
         rep.notes.append("no budget reproduces every stored emission through the fold")
         return
+    weights, emission, rep.budget = solved
     for name, values, cap in (
         ("consensus", [o.consensus for o in outs], U16_MAX),
         ("dividends", [o.dividends for o in outs], U16_MAX),
         ("validator trust", [o.validator_trust for o in outs], U16_MAX),
         ("stake weight", [o.stake_weight for o in outs], U16_MAX),
     ):
-        lite = _fold(values, weights, cap)
+        lite = fold(values, weights, cap)
         f = rep.fields.setdefault(name, FieldResult())
         for u in keep:
             f.add(f"uid {u}", lite[u], _at(chain[name.replace(" ", "_")], u))
@@ -349,17 +325,63 @@ def _at(xs: list, i: int):
 
 
 def explain_inputs(fixture: dict, mech: int = 0) -> tuple[yuma.EpochInput, int | None]:
-    """The EpochInput with the recovered budget, for `lnl why` on a captured epoch."""
-    m = fixture["mechs"][mech]
-    events = m["outputs"].get("server_emission")
-    mining = sum(events) if events else 0
-    trace = yuma.EpochTrace()
-    yuma.epoch(epoch_input(fixture, mech, mining=mining), trace)
+    """The EpochInput with the recovered budget, for `lnl why` on a captured epoch (one
+    mechanism; `explain_all` for every mechanism and their weights in the fold)."""
+    inps, _, budget = explain_all(fixture)
+    return inps[mech], budget
+
+
+def explain_all(fixture: dict) -> tuple[list[yuma.EpochInput], list[int] | None, int | None]:
+    """Every mechanism's EpochInput with its share of the recovered budget, each one's
+    weight in the subnet-level fold (None for a single mechanism), and the budget."""
+    p, n = fixture["params"], fixture["neurons"]["n"]
     skip = set(fixture.get("registered_in_epoch_block") or [])
-    rao = solve_budget(trace.norm_combined, fixture["outputs"]["emission"], skip)
-    if rao is None:
-        return epoch_input(fixture, mech, mining=mining), None
-    return epoch_input(fixture, mech, rao=rao, mining=mining, dividend=rao - mining), rao
+    k = p["mechanisms"]
+    mining = [sum(m["outputs"].get("server_emission") or []) for m in fixture["mechs"]]
+    outs, traces = [], []
+    for m in range(k):
+        t = yuma.EpochTrace()
+        outs.append(yuma.epoch(epoch_input(fixture, m, mining=mining[m]), t))
+        traces.append(t)
+    if p["consensus"] == "Null":
+        stored = fixture["outputs"]["emission"]
+        if k == 1:
+            events = fixture["mechs"][0]["outputs"].get("server_emission") or [0] * n
+            v = sum(max(0, e - s) for e, s in zip(stored, events, strict=False))
+            return [epoch_input(fixture, 0, mining=mining[0], dividend=v)], None, mining[0] + v
+        solved = solve_folds(fixture, outs, traces, skip)
+        if solved is None:
+            return [epoch_input(fixture, m, mining=mining[m]) for m in range(k)], None, None
+        weights, _, total = solved
+        return [epoch_input(fixture, m, mining=mining[m]) for m in range(k)], weights, total
+    if k == 1:
+        rao = solve_budget(traces[0].norm_combined, fixture["outputs"]["emission"], skip)
+        if rao is None:
+            return [epoch_input(fixture, 0, mining=mining[0])], None, None
+        return (
+            [epoch_input(fixture, 0, rao=rao, mining=mining[0], dividend=rao - mining[0])],
+            None,
+            rao,
+        )
+    solved = solve_folds(fixture, outs, traces, skip)
+    if solved is None:
+        return [epoch_input(fixture, m, mining=mining[m]) for m in range(k)], None, None
+    weights, _, total = solved
+    subs = split_emissions(total, p.get("mechanism_split"), k)
+    inps = [
+        epoch_input(fixture, m, rao=subs[m], mining=mining[m], dividend=subs[m] - mining[m])
+        for m in range(k)
+    ]
+    return inps, weights, total
 
 
-__all__ = ["FieldResult", "Report", "compare", "epoch_input", "solve_budget", "variant"]
+__all__ = [
+    "FieldResult",
+    "Report",
+    "compare",
+    "epoch_input",
+    "explain_all",
+    "solve_budget",
+    "solve_folds",
+    "variant",
+]

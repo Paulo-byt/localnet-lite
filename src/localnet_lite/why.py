@@ -29,6 +29,12 @@ def _short(key: str | None) -> str:
     return f"{key[:6]}...{key[-4:]}" if key and len(key) > 12 else (key or "")
 
 
+def traced_epoch(inp: yuma.EpochInput) -> tuple[yuma.EpochTrace, yuma.EpochOutput]:
+    """The epoch and its trace, once, for `explain(..., run=...)`."""
+    t = yuma.EpochTrace()
+    return t, yuma.epoch(inp, t)
+
+
 def explain(
     inp: yuma.EpochInput,
     uid: int,
@@ -38,16 +44,17 @@ def explain(
     source: str,
     hotkeys: list[str] | None = None,
     stored: dict | None = None,
+    run: tuple[yuma.EpochTrace, yuma.EpochOutput] | None = None,
 ) -> dict:
     """Everything `lnl why` says about `uid` in the epoch `inp` describes, as plain data.
 
     `stored` (optional) is what the chain stored for that epoch, field -> per-uid list; the
-    result then says whether the replay matches it (Real mode)."""
+    result then says whether the replay matches it (Real mode). `run` (optional) is
+    `traced_epoch(inp)`, to explain many uids of one epoch without rerunning it."""
     n = inp.n
     if not 0 <= uid < n:
         raise ValueError(f"uid {uid} is not on subnet {netuid} (it has uids 0 to {n - 1})")
-    t = yuma.EpochTrace()
-    out = yuma.epoch(inp, t)
+    t, out = run if run is not None else traced_epoch(inp)
     hk = hotkeys or [""] * n
     total_rank = sum(t.ranks)
 

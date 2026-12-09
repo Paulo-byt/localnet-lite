@@ -1,0 +1,3128 @@
+{
+ "source": "tests/fixtures/mainnet: each subnet's latest epoch on finney, read-only",
+ "captured": {
+  "from": "2026-12-05T05:49:16Z",
+  "to": "2026-12-05T06:24:29Z"
+ },
+ "epoch_blocks": {
+  "from": 9651329,
+  "to": 9653969
+ },
+ "subnets": 133,
+ "epochs": 143,
+ "two_mechanism_subnets": 10,
+ "miners": 34159,
+ "outcomes": {
+  "earned": 6389,
+  "no_weight": 22291,
+  "null_consensus": 3619,
+  "dropped": 1289,
+  "clipped_to_zero": 288,
+  "rounds_to_zero": 283
+ },
+ "zero_incentive": 27770,
+ "top_uid_at_least_half": 94,
+ "top_uid_at_least_90pct": 58,
+ "owner_at_least_half": 43,
+ "owner_any": 58,
+ "median_uids_with_incentive": 4,
+ "median_uids": 256,
+ "earning_miners_with_a_clipped_weight": 4104,
+ "dropped_by": {
+  "no_permit": 963,
+  "registered_after": 326
+ },
+ "per_epoch": [
+  {
+   "netuid": 1,
+   "mechanism": 0,
+   "epoch_block": 9653709,
+   "captured_at": "2026-12-05T05:49:16Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 11,
+   "uids_with_incentive": 4,
+   "top_uid": 248,
+   "top_share": 0.525537,
+   "owner_uid": 248,
+   "owner_share": 0.525537,
+   "miners": {
+    "clipped_to_zero": 4,
+    "earned": 3,
+    "no_weight": 238
+   },
+   "earning_miners_with_a_clipped_weight": 3,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 2,
+   "mechanism": 0,
+   "epoch_block": 9653505,
+   "captured_at": "2026-12-05T05:49:40Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 7,
+   "uids_with_incentive": 16,
+   "top_uid": 14,
+   "top_share": 0.825604,
+   "owner_uid": 14,
+   "owner_share": 0.825604,
+   "miners": {
+    "clipped_to_zero": 1,
+    "earned": 15,
+    "no_weight": 233
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 3,
+   "mechanism": 0,
+   "epoch_block": 9653504,
+   "captured_at": "2026-12-05T05:50:30Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 1,
+   "uids_with_incentive": 4,
+   "top_uid": 239,
+   "top_share": 0.399991,
+   "owner_uid": 204,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 4,
+    "no_weight": 251
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 4,
+   "mechanism": 0,
+   "epoch_block": 9653503,
+   "captured_at": "2026-12-05T05:50:57Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 13,
+   "uids_with_incentive": 2,
+   "top_uid": 156,
+   "top_share": 0.682053,
+   "owner_uid": 28,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 2,
+    "no_weight": 241
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 5,
+   "mechanism": 0,
+   "epoch_block": 9653502,
+   "captured_at": "2026-12-05T05:51:23Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 11,
+   "uids_with_incentive": 241,
+   "top_uid": 52,
+   "top_share": 0.007169,
+   "owner_uid": 251,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 1,
+    "dropped": 1,
+    "earned": 241,
+    "no_weight": 2
+   },
+   "earning_miners_with_a_clipped_weight": 208,
+   "dropped_by": {
+    "registered_after": 1
+   }
+  },
+  {
+   "netuid": 6,
+   "mechanism": 0,
+   "epoch_block": 9653501,
+   "captured_at": "2026-12-05T05:51:46Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 23,
+   "uids_with_incentive": 153,
+   "top_uid": 237,
+   "top_share": 0.096819,
+   "owner_uid": 239,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 143,
+    "no_weight": 90
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 7,
+   "mechanism": 0,
+   "epoch_block": 9653632,
+   "captured_at": "2026-12-05T05:52:00Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 4,
+   "uids_with_incentive": 129,
+   "top_uid": 144,
+   "top_share": 0.056517,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 129,
+    "no_weight": 113,
+    "rounds_to_zero": 10
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 8,
+   "mechanism": 0,
+   "epoch_block": 9653499,
+   "captured_at": "2026-12-05T05:52:24Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 16,
+   "uids_with_incentive": 18,
+   "top_uid": 117,
+   "top_share": 0.80472,
+   "owner_uid": 229,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 3,
+    "dropped": 137,
+    "earned": 16,
+    "no_weight": 3,
+    "rounds_to_zero": 81
+   },
+   "earning_miners_with_a_clipped_weight": 16,
+   "dropped_by": {
+    "no_permit": 137
+   }
+  },
+  {
+   "netuid": 9,
+   "mechanism": 0,
+   "epoch_block": 9653498,
+   "captured_at": "2026-12-05T05:52:48Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 13,
+   "uids_with_incentive": 2,
+   "top_uid": 128,
+   "top_share": 0.5,
+   "owner_uid": 209,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 1,
+    "no_weight": 242
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 10,
+   "mechanism": 0,
+   "epoch_block": 9653497,
+   "captured_at": "2026-12-05T05:53:15Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 15,
+   "uids_with_incentive": 1,
+   "top_uid": 201,
+   "top_share": 1.0,
+   "owner_uid": 201,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 241
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 11,
+   "mechanism": 0,
+   "epoch_block": 9653496,
+   "captured_at": "2026-12-05T05:53:51Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 8,
+   "uids_with_incentive": 7,
+   "top_uid": 90,
+   "top_share": 0.37281,
+   "owner_uid": 74,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 6,
+    "no_weight": 242
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 12,
+   "mechanism": 0,
+   "epoch_block": 9653495,
+   "captured_at": "2026-12-05T05:54:16Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 64,
+   "validator_permits": 10,
+   "uids_with_incentive": 9,
+   "top_uid": 53,
+   "top_share": 0.968931,
+   "owner_uid": 57,
+   "owner_share": 0.0,
+   "miners": {
+    "dropped": 45,
+    "earned": 7,
+    "no_weight": 2
+   },
+   "earning_miners_with_a_clipped_weight": 7,
+   "dropped_by": {
+    "registered_after": 45
+   }
+  },
+  {
+   "netuid": 12,
+   "mechanism": 1,
+   "epoch_block": 9653495,
+   "captured_at": "2026-12-05T05:54:16Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 64,
+   "validator_permits": 10,
+   "uids_with_incentive": 2,
+   "top_uid": 58,
+   "top_share": 0.900006,
+   "owner_uid": 57,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 54
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 13,
+   "mechanism": 0,
+   "epoch_block": 9653494,
+   "captured_at": "2026-12-05T05:54:41Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 9,
+   "uids_with_incentive": 240,
+   "top_uid": 162,
+   "top_share": 0.721034,
+   "owner_uid": 162,
+   "owner_share": 0.721034,
+   "miners": {
+    "clipped_to_zero": 4,
+    "dropped": 1,
+    "earned": 239,
+    "no_weight": 3
+   },
+   "earning_miners_with_a_clipped_weight": 219,
+   "dropped_by": {
+    "registered_after": 1
+   }
+  },
+  {
+   "netuid": 14,
+   "mechanism": 0,
+   "epoch_block": 9653493,
+   "captured_at": "2026-12-05T05:55:04Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 8,
+   "uids_with_incentive": 3,
+   "top_uid": 61,
+   "top_share": 0.504349,
+   "owner_uid": 29,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 2,
+    "no_weight": 246
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 15,
+   "mechanism": 0,
+   "epoch_block": 9653492,
+   "captured_at": "2026-12-05T05:55:29Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 12,
+   "uids_with_incentive": 74,
+   "top_uid": 18,
+   "top_share": 0.952245,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 42,
+    "earned": 74,
+    "no_weight": 128
+   },
+   "earning_miners_with_a_clipped_weight": 16,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 16,
+   "mechanism": 0,
+   "epoch_block": 9653487,
+   "captured_at": "2026-12-05T05:55:52Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 84,
+   "validator_permits": 4,
+   "uids_with_incentive": 1,
+   "top_uid": 83,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 80
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 17,
+   "mechanism": 0,
+   "epoch_block": 9653490,
+   "captured_at": "2026-12-05T05:56:18Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 12,
+   "uids_with_incentive": 1,
+   "top_uid": 43,
+   "top_share": 1.0,
+   "owner_uid": 199,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 1,
+    "no_weight": 243
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 18,
+   "mechanism": 0,
+   "epoch_block": 9653613,
+   "captured_at": "2026-12-05T05:56:32Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 257,
+   "validator_permits": 9,
+   "uids_with_incentive": 33,
+   "top_uid": 106,
+   "top_share": 0.64884,
+   "owner_uid": 84,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 22,
+    "earned": 33,
+    "no_weight": 193
+   },
+   "earning_miners_with_a_clipped_weight": 33,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 19,
+   "mechanism": 0,
+   "epoch_block": 9651329,
+   "captured_at": "2026-12-05T05:56:55Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 13,
+   "uids_with_incentive": 36,
+   "top_uid": 129,
+   "top_share": 0.170582,
+   "owner_uid": 103,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 1,
+    "dropped": 31,
+    "earned": 35,
+    "no_weight": 175,
+    "rounds_to_zero": 1
+   },
+   "earning_miners_with_a_clipped_weight": 31,
+   "dropped_by": {
+    "no_permit": 31
+   }
+  },
+  {
+   "netuid": 20,
+   "mechanism": 0,
+   "epoch_block": 9653487,
+   "captured_at": "2026-12-05T05:57:18Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 12,
+   "uids_with_incentive": 1,
+   "top_uid": 94,
+   "top_share": 1.0,
+   "owner_uid": 240,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 244
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 21,
+   "mechanism": 0,
+   "epoch_block": 9653486,
+   "captured_at": "2026-12-05T05:58:01Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 64,
+   "uids_with_incentive": 20,
+   "top_uid": 173,
+   "top_share": 0.402967,
+   "owner_uid": 135,
+   "owner_share": 0.0,
+   "miners": {
+    "dropped": 16,
+    "no_weight": 176
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "no_permit": 16
+   }
+  },
+  {
+   "netuid": 22,
+   "mechanism": 0,
+   "epoch_block": 9653485,
+   "captured_at": "2026-12-05T05:58:24Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 9,
+   "uids_with_incentive": 246,
+   "top_uid": 19,
+   "top_share": 0.303028,
+   "owner_uid": 19,
+   "owner_share": 0.303028,
+   "miners": {
+    "dropped": 3,
+    "earned": 243,
+    "no_weight": 1
+   },
+   "earning_miners_with_a_clipped_weight": 211,
+   "dropped_by": {
+    "registered_after": 3
+   }
+  },
+  {
+   "netuid": 23,
+   "mechanism": 0,
+   "epoch_block": 9653484,
+   "captured_at": "2026-12-05T05:58:47Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 13,
+   "uids_with_incentive": 1,
+   "top_uid": 188,
+   "top_share": 1.0,
+   "owner_uid": 188,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 243
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 24,
+   "mechanism": 0,
+   "epoch_block": 9653843,
+   "captured_at": "2026-12-05T05:59:04Z",
+   "consensus": "Null",
+   "commit_reveal": false,
+   "uids": 1024,
+   "validator_permits": 1,
+   "uids_with_incentive": 930,
+   "top_uid": 52,
+   "top_share": 0.002798,
+   "owner_uid": 36,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 930,
+    "null_consensus": 93
+   },
+   "earning_miners_with_a_clipped_weight": 930,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 25,
+   "mechanism": 0,
+   "epoch_block": 9653842,
+   "captured_at": "2026-12-05T05:59:17Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 15,
+   "uids_with_incentive": 22,
+   "top_uid": 170,
+   "top_share": 0.45011,
+   "owner_uid": 1,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 20,
+    "no_weight": 221
+   },
+   "earning_miners_with_a_clipped_weight": 14,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 26,
+   "mechanism": 0,
+   "epoch_block": 9653591,
+   "captured_at": "2026-12-05T05:59:31Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 224,
+   "validator_permits": 4,
+   "uids_with_incentive": 1,
+   "top_uid": 216,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "dropped": 1,
+    "no_weight": 219
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "no_permit": 1
+   }
+  },
+  {
+   "netuid": 27,
+   "mechanism": 0,
+   "epoch_block": 9653840,
+   "captured_at": "2026-12-05T05:59:45Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 13,
+   "uids_with_incentive": 1,
+   "top_uid": 203,
+   "top_share": 1.0,
+   "owner_uid": 203,
+   "owner_share": 1.0,
+   "miners": {
+    "clipped_to_zero": 3,
+    "no_weight": 240
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 28,
+   "mechanism": 0,
+   "epoch_block": 9653839,
+   "captured_at": "2026-12-05T05:59:58Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 12,
+   "uids_with_incentive": 129,
+   "top_uid": 138,
+   "top_share": 0.658693,
+   "owner_uid": 3,
+   "owner_share": 0.001589,
+   "miners": {
+    "clipped_to_zero": 7,
+    "earned": 126,
+    "no_weight": 111
+   },
+   "earning_miners_with_a_clipped_weight": 64,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 29,
+   "mechanism": 0,
+   "epoch_block": 9653838,
+   "captured_at": "2026-12-05T06:00:11Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 10,
+   "uids_with_incentive": 1,
+   "top_uid": 19,
+   "top_share": 1.0,
+   "owner_uid": 64,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 246
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 30,
+   "mechanism": 0,
+   "epoch_block": 9653837,
+   "captured_at": "2026-12-05T06:00:22Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 65,
+   "validator_permits": 11,
+   "uids_with_incentive": 42,
+   "top_uid": 48,
+   "top_share": 0.980765,
+   "owner_uid": 48,
+   "owner_share": 0.980765,
+   "miners": {
+    "earned": 41,
+    "no_weight": 13
+   },
+   "earning_miners_with_a_clipped_weight": 32,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 31,
+   "mechanism": 0,
+   "epoch_block": 9653836,
+   "captured_at": "2026-12-05T06:00:34Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 6,
+   "uids_with_incentive": 250,
+   "top_uid": 1,
+   "top_share": 0.004,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 250
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 32,
+   "mechanism": 0,
+   "epoch_block": 9653835,
+   "captured_at": "2026-12-05T06:00:46Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 5,
+   "uids_with_incentive": 241,
+   "top_uid": 46,
+   "top_share": 0.202721,
+   "owner_uid": 129,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 2,
+    "dropped": 3,
+    "earned": 241,
+    "no_weight": 5
+   },
+   "earning_miners_with_a_clipped_weight": 240,
+   "dropped_by": {
+    "registered_after": 3
+   }
+  },
+  {
+   "netuid": 33,
+   "mechanism": 0,
+   "epoch_block": 9653834,
+   "captured_at": "2026-12-05T06:00:59Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 7,
+   "uids_with_incentive": 249,
+   "top_uid": 81,
+   "top_share": 0.253555,
+   "owner_uid": 81,
+   "owner_share": 0.253555,
+   "miners": {
+    "dropped": 1,
+    "earned": 248
+   },
+   "earning_miners_with_a_clipped_weight": 221,
+   "dropped_by": {
+    "registered_after": 1
+   }
+  },
+  {
+   "netuid": 34,
+   "mechanism": 0,
+   "epoch_block": 9653833,
+   "captured_at": "2026-12-05T06:01:11Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 7,
+   "uids_with_incentive": 3,
+   "top_uid": 8,
+   "top_share": 0.850014,
+   "owner_uid": 135,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 2,
+    "no_weight": 247
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 35,
+   "mechanism": 0,
+   "epoch_block": 9653606,
+   "captured_at": "2026-12-05T06:01:24Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 6,
+   "uids_with_incentive": 3,
+   "top_uid": 154,
+   "top_share": 0.637944,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 1,
+    "no_weight": 249
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 36,
+   "mechanism": 0,
+   "epoch_block": 9653803,
+   "captured_at": "2026-12-05T06:01:35Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 87,
+   "validator_permits": 12,
+   "uids_with_incentive": 6,
+   "top_uid": 74,
+   "top_share": 0.370222,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 75
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 37,
+   "mechanism": 0,
+   "epoch_block": 9653830,
+   "captured_at": "2026-12-05T06:01:47Z",
+   "consensus": "Null",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 1,
+   "uids_with_incentive": 3,
+   "top_uid": 200,
+   "top_share": 0.849648,
+   "owner_uid": 200,
+   "owner_share": 0.849648,
+   "miners": {
+    "earned": 3,
+    "null_consensus": 252
+   },
+   "earning_miners_with_a_clipped_weight": 3,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 38,
+   "mechanism": 0,
+   "epoch_block": 9652464,
+   "captured_at": "2026-12-05T06:02:09Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 13,
+   "uids_with_incentive": 10,
+   "top_uid": 140,
+   "top_share": 0.520319,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 7,
+    "no_weight": 236
+   },
+   "earning_miners_with_a_clipped_weight": 3,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 39,
+   "mechanism": 0,
+   "epoch_block": 9653828,
+   "captured_at": "2026-12-05T06:02:23Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 15,
+   "uids_with_incentive": 12,
+   "top_uid": 128,
+   "top_share": 0.358263,
+   "owner_uid": 136,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 8,
+    "no_weight": 233
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 40,
+   "mechanism": 0,
+   "epoch_block": 9653827,
+   "captured_at": "2026-12-05T06:02:35Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 8,
+   "uids_with_incentive": 1,
+   "top_uid": 13,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 248
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 41,
+   "mechanism": 0,
+   "epoch_block": 9653826,
+   "captured_at": "2026-12-05T06:02:48Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 10,
+   "uids_with_incentive": 152,
+   "top_uid": 46,
+   "top_share": 0.439221,
+   "owner_uid": 210,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 151,
+    "no_weight": 88,
+    "rounds_to_zero": 7
+   },
+   "earning_miners_with_a_clipped_weight": 149,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 42,
+   "mechanism": 0,
+   "epoch_block": 9653825,
+   "captured_at": "2026-12-05T06:03:01Z",
+   "consensus": "Null",
+   "commit_reveal": false,
+   "uids": 413,
+   "validator_permits": 1,
+   "uids_with_incentive": 7,
+   "top_uid": 284,
+   "top_share": 0.185571,
+   "owner_uid": 11,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 7,
+    "null_consensus": 405
+   },
+   "earning_miners_with_a_clipped_weight": 7,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 43,
+   "mechanism": 0,
+   "epoch_block": 9653824,
+   "captured_at": "2026-12-05T06:03:14Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 10,
+   "uids_with_incentive": 6,
+   "top_uid": 177,
+   "top_share": 0.789919,
+   "owner_uid": 20,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 1,
+    "dropped": 244,
+    "earned": 1
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "no_permit": 244
+   }
+  },
+  {
+   "netuid": 44,
+   "mechanism": 0,
+   "epoch_block": 9653823,
+   "captured_at": "2026-12-05T06:03:29Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 13,
+   "uids_with_incentive": 1,
+   "top_uid": 6,
+   "top_share": 1.0,
+   "owner_uid": 6,
+   "owner_share": 1.0,
+   "miners": {
+    "dropped": 221,
+    "no_weight": 22
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "registered_after": 221
+   }
+  },
+  {
+   "netuid": 44,
+   "mechanism": 1,
+   "epoch_block": 9653823,
+   "captured_at": "2026-12-05T06:03:29Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 13,
+   "uids_with_incentive": 12,
+   "top_uid": 55,
+   "top_share": 0.378966,
+   "owner_uid": 6,
+   "owner_share": 0.0,
+   "miners": {
+    "dropped": 13,
+    "earned": 12,
+    "no_weight": 218
+   },
+   "earning_miners_with_a_clipped_weight": 6,
+   "dropped_by": {
+    "no_permit": 12,
+    "registered_after": 1
+   }
+  },
+  {
+   "netuid": 45,
+   "mechanism": 0,
+   "epoch_block": 9653822,
+   "captured_at": "2026-12-05T06:03:42Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 10,
+   "uids_with_incentive": 229,
+   "top_uid": 189,
+   "top_share": 0.239828,
+   "owner_uid": 189,
+   "owner_share": 0.239828,
+   "miners": {
+    "earned": 228,
+    "no_weight": 17,
+    "rounds_to_zero": 1
+   },
+   "earning_miners_with_a_clipped_weight": 76,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 46,
+   "mechanism": 0,
+   "epoch_block": 9653821,
+   "captured_at": "2026-12-05T06:03:54Z",
+   "consensus": "Null",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 1,
+   "uids_with_incentive": 1,
+   "top_uid": 238,
+   "top_share": 1.0,
+   "owner_uid": 238,
+   "owner_share": 1.0,
+   "miners": {
+    "null_consensus": 255
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 47,
+   "mechanism": 0,
+   "epoch_block": 9653593,
+   "captured_at": "2026-12-05T06:04:23Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 219,
+   "validator_permits": 2,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 217
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 48,
+   "mechanism": 0,
+   "epoch_block": 9653819,
+   "captured_at": "2026-12-05T06:04:37Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 23,
+   "uids_with_incentive": 9,
+   "top_uid": 22,
+   "top_share": 0.285228,
+   "owner_uid": 34,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 233
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 49,
+   "mechanism": 0,
+   "epoch_block": 9653818,
+   "captured_at": "2026-12-05T06:04:50Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 15,
+   "uids_with_incentive": 4,
+   "top_uid": 238,
+   "top_share": 0.692842,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 2,
+    "no_weight": 239
+   },
+   "earning_miners_with_a_clipped_weight": 1,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 50,
+   "mechanism": 0,
+   "epoch_block": 9653817,
+   "captured_at": "2026-12-05T06:05:02Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 11,
+   "uids_with_incentive": 92,
+   "top_uid": 91,
+   "top_share": 0.17631,
+   "owner_uid": 248,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 88,
+    "no_weight": 157
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 51,
+   "mechanism": 0,
+   "epoch_block": 9653816,
+   "captured_at": "2026-12-05T06:05:15Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 11,
+   "uids_with_incentive": 72,
+   "top_uid": 47,
+   "top_share": 0.722561,
+   "owner_uid": 187,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 71,
+    "no_weight": 153,
+    "rounds_to_zero": 21
+   },
+   "earning_miners_with_a_clipped_weight": 63,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 52,
+   "mechanism": 0,
+   "epoch_block": 9653815,
+   "captured_at": "2026-12-05T06:05:28Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 14,
+   "uids_with_incentive": 1,
+   "top_uid": 158,
+   "top_share": 1.0,
+   "owner_uid": 158,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 242
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 53,
+   "mechanism": 0,
+   "epoch_block": 9653814,
+   "captured_at": "2026-12-05T06:05:40Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 16,
+   "uids_with_incentive": 8,
+   "top_uid": 128,
+   "top_share": 0.39064,
+   "owner_uid": 229,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 6,
+    "no_weight": 234
+   },
+   "earning_miners_with_a_clipped_weight": 3,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 54,
+   "mechanism": 0,
+   "epoch_block": 9653813,
+   "captured_at": "2026-12-05T06:05:53Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 8,
+   "uids_with_incentive": 88,
+   "top_uid": 14,
+   "top_share": 0.952023,
+   "owner_uid": 59,
+   "owner_share": 0.000214,
+   "miners": {
+    "earned": 86,
+    "no_weight": 162
+   },
+   "earning_miners_with_a_clipped_weight": 78,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 55,
+   "mechanism": 0,
+   "epoch_block": 9653812,
+   "captured_at": "2026-12-05T06:06:06Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 7,
+   "uids_with_incentive": 1,
+   "top_uid": 181,
+   "top_share": 1.0,
+   "owner_uid": 119,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 249
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 56,
+   "mechanism": 0,
+   "epoch_block": 9653811,
+   "captured_at": "2026-12-05T06:06:18Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 15,
+   "uids_with_incentive": 8,
+   "top_uid": 105,
+   "top_share": 0.367673,
+   "owner_uid": 38,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 7,
+    "no_weight": 234
+   },
+   "earning_miners_with_a_clipped_weight": 3,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 57,
+   "mechanism": 0,
+   "epoch_block": 9653582,
+   "captured_at": "2026-12-05T06:06:38Z",
+   "consensus": "Null",
+   "commit_reveal": false,
+   "uids": 10,
+   "validator_permits": 1,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 8,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 1,
+    "null_consensus": 8
+   },
+   "earning_miners_with_a_clipped_weight": 1,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 58,
+   "mechanism": 0,
+   "epoch_block": 9653599,
+   "captured_at": "2026-12-05T06:07:02Z",
+   "consensus": "Null",
+   "commit_reveal": false,
+   "uids": 537,
+   "validator_permits": 1,
+   "uids_with_incentive": 58,
+   "top_uid": 443,
+   "top_share": 0.200076,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 58,
+    "null_consensus": 478
+   },
+   "earning_miners_with_a_clipped_weight": 58,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 59,
+   "mechanism": 0,
+   "epoch_block": 9653672,
+   "captured_at": "2026-12-05T06:07:16Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 5,
+   "uids_with_incentive": 1,
+   "top_uid": 62,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 1,
+    "no_weight": 250
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 60,
+   "mechanism": 0,
+   "epoch_block": 9653807,
+   "captured_at": "2026-12-05T06:07:29Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 14,
+   "uids_with_incentive": 3,
+   "top_uid": 113,
+   "top_share": 0.500008,
+   "owner_uid": 113,
+   "owner_share": 0.500008,
+   "miners": {
+    "no_weight": 242
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 61,
+   "mechanism": 0,
+   "epoch_block": 9653806,
+   "captured_at": "2026-12-05T06:07:42Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 12,
+   "uids_with_incentive": 28,
+   "top_uid": 243,
+   "top_share": 0.205766,
+   "owner_uid": 254,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 27,
+    "no_weight": 217
+   },
+   "earning_miners_with_a_clipped_weight": 26,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 62,
+   "mechanism": 0,
+   "epoch_block": 9653805,
+   "captured_at": "2026-12-05T06:07:54Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 27,
+   "uids_with_incentive": 52,
+   "top_uid": 163,
+   "top_share": 0.070494,
+   "owner_uid": 78,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 40,
+    "no_weight": 189
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 63,
+   "mechanism": 0,
+   "epoch_block": 9653804,
+   "captured_at": "2026-12-05T06:08:07Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 9,
+   "uids_with_incentive": 11,
+   "top_uid": 28,
+   "top_share": 0.999695,
+   "owner_uid": 31,
+   "owner_share": 3.1e-05,
+   "miners": {
+    "clipped_to_zero": 1,
+    "earned": 10,
+    "no_weight": 236
+   },
+   "earning_miners_with_a_clipped_weight": 2,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 64,
+   "mechanism": 0,
+   "epoch_block": 9653803,
+   "captured_at": "2026-12-05T06:08:19Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 20,
+   "uids_with_incentive": 17,
+   "top_uid": 21,
+   "top_share": 0.244968,
+   "owner_uid": 59,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 11,
+    "no_weight": 225
+   },
+   "earning_miners_with_a_clipped_weight": 11,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 65,
+   "mechanism": 0,
+   "epoch_block": 9653802,
+   "captured_at": "2026-12-05T06:08:32Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 16,
+   "uids_with_incentive": 2,
+   "top_uid": 0,
+   "top_share": 0.649998,
+   "owner_uid": 0,
+   "owner_share": 0.649998,
+   "miners": {
+    "earned": 1,
+    "no_weight": 239
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 66,
+   "mechanism": 0,
+   "epoch_block": 9653801,
+   "captured_at": "2026-12-05T06:08:44Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 10,
+   "uids_with_incentive": 1,
+   "top_uid": 121,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 1,
+    "no_weight": 245
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 67,
+   "mechanism": 0,
+   "epoch_block": 9653800,
+   "captured_at": "2026-12-05T06:08:57Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 8,
+   "uids_with_incentive": 128,
+   "top_uid": 152,
+   "top_share": 0.292444,
+   "owner_uid": 0,
+   "owner_share": 0.004596,
+   "miners": {
+    "earned": 127,
+    "no_weight": 121
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 68,
+   "mechanism": 0,
+   "epoch_block": 9653799,
+   "captured_at": "2026-12-05T06:09:10Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 64,
+   "validator_permits": 7,
+   "uids_with_incentive": 1,
+   "top_uid": 42,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "dropped": 41,
+    "earned": 1,
+    "no_weight": 15
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "registered_after": 41
+   }
+  },
+  {
+   "netuid": 68,
+   "mechanism": 1,
+   "epoch_block": 9653799,
+   "captured_at": "2026-12-05T06:09:10Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 64,
+   "validator_permits": 7,
+   "uids_with_incentive": 1,
+   "top_uid": 56,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 1,
+    "no_weight": 56
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 69,
+   "mechanism": 0,
+   "epoch_block": 9653798,
+   "captured_at": "2026-12-05T06:09:23Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 9,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 247
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 70,
+   "mechanism": 0,
+   "epoch_block": 9653673,
+   "captured_at": "2026-12-05T06:09:37Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 128,
+   "validator_permits": 4,
+   "uids_with_incentive": 2,
+   "top_uid": 0,
+   "top_share": 0.5,
+   "owner_uid": 0,
+   "owner_share": 0.5,
+   "miners": {
+    "earned": 1,
+    "no_weight": 123
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 70,
+   "mechanism": 1,
+   "epoch_block": 9653673,
+   "captured_at": "2026-12-05T06:09:37Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 128,
+   "validator_permits": 4,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 124
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 71,
+   "mechanism": 0,
+   "epoch_block": 9653796,
+   "captured_at": "2026-12-05T06:09:50Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 8,
+   "uids_with_incentive": 4,
+   "top_uid": 0,
+   "top_share": 0.506462,
+   "owner_uid": 0,
+   "owner_share": 0.506462,
+   "miners": {
+    "clipped_to_zero": 1,
+    "earned": 3,
+    "no_weight": 244
+   },
+   "earning_miners_with_a_clipped_weight": 2,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 72,
+   "mechanism": 0,
+   "epoch_block": 9653795,
+   "captured_at": "2026-12-05T06:10:03Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 12,
+   "uids_with_incentive": 1,
+   "top_uid": 217,
+   "top_share": 1.0,
+   "owner_uid": 217,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 244
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 73,
+   "mechanism": 0,
+   "epoch_block": 9653794,
+   "captured_at": "2026-12-05T06:10:16Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 17,
+   "uids_with_incentive": 1,
+   "top_uid": 138,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "dropped": 7,
+    "no_weight": 232
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "no_permit": 7
+   }
+  },
+  {
+   "netuid": 74,
+   "mechanism": 0,
+   "epoch_block": 9653793,
+   "captured_at": "2026-12-05T06:10:29Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 12,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 244
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 75,
+   "mechanism": 0,
+   "epoch_block": 9653792,
+   "captured_at": "2026-12-05T06:10:41Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 12,
+   "uids_with_incentive": 65,
+   "top_uid": 238,
+   "top_share": 0.998089,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 65,
+    "no_weight": 115,
+    "rounds_to_zero": 64
+   },
+   "earning_miners_with_a_clipped_weight": 1,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 76,
+   "mechanism": 0,
+   "epoch_block": 9653568,
+   "captured_at": "2026-12-05T06:11:04Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 6,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "clipped_to_zero": 7,
+    "no_weight": 243
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 77,
+   "mechanism": 0,
+   "epoch_block": 9653790,
+   "captured_at": "2026-12-05T06:11:18Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 15,
+   "uids_with_incentive": 8,
+   "top_uid": 164,
+   "top_share": 0.414247,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 3,
+    "dropped": 231,
+    "earned": 7
+   },
+   "earning_miners_with_a_clipped_weight": 3,
+   "dropped_by": {
+    "no_permit": 231
+   }
+  },
+  {
+   "netuid": 78,
+   "mechanism": 0,
+   "epoch_block": 9653566,
+   "captured_at": "2026-12-05T06:11:40Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 3,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 253
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 79,
+   "mechanism": 0,
+   "epoch_block": 9653788,
+   "captured_at": "2026-12-05T06:11:54Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 1,
+   "uids_with_incentive": 249,
+   "top_uid": 159,
+   "top_share": 0.010319,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "dropped": 2,
+    "earned": 249,
+    "no_weight": 2,
+    "rounds_to_zero": 2
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "registered_after": 2
+   }
+  },
+  {
+   "netuid": 80,
+   "mechanism": 0,
+   "epoch_block": 9653787,
+   "captured_at": "2026-12-05T06:12:07Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 19,
+   "uids_with_incentive": 31,
+   "top_uid": 84,
+   "top_share": 0.218336,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 23,
+    "no_weight": 214
+   },
+   "earning_miners_with_a_clipped_weight": 12,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 81,
+   "mechanism": 0,
+   "epoch_block": 9653786,
+   "captured_at": "2026-12-05T06:12:20Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 6,
+   "uids_with_incentive": 66,
+   "top_uid": 142,
+   "top_share": 0.732068,
+   "owner_uid": 237,
+   "owner_share": 0.000168,
+   "miners": {
+    "clipped_to_zero": 1,
+    "earned": 65,
+    "no_weight": 181,
+    "rounds_to_zero": 3
+   },
+   "earning_miners_with_a_clipped_weight": 55,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 82,
+   "mechanism": 0,
+   "epoch_block": 9653778,
+   "captured_at": "2026-12-05T06:12:31Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 81,
+   "validator_permits": 2,
+   "uids_with_incentive": 79,
+   "top_uid": 0,
+   "top_share": 0.98114,
+   "owner_uid": 0,
+   "owner_share": 0.98114,
+   "miners": {
+    "earned": 78,
+    "no_weight": 1
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 83,
+   "mechanism": 0,
+   "epoch_block": 9653784,
+   "captured_at": "2026-12-05T06:12:43Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 8,
+   "uids_with_incentive": 235,
+   "top_uid": 44,
+   "top_share": 0.018376,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 235,
+    "no_weight": 7,
+    "rounds_to_zero": 6
+   },
+   "earning_miners_with_a_clipped_weight": 198,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 84,
+   "mechanism": 0,
+   "epoch_block": 9653559,
+   "captured_at": "2026-12-05T06:13:07Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 4,
+   "uids_with_incentive": 7,
+   "top_uid": 156,
+   "top_share": 0.800018,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 6,
+    "no_weight": 246
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 85,
+   "mechanism": 0,
+   "epoch_block": 9653782,
+   "captured_at": "2026-12-05T06:13:21Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 10,
+   "uids_with_incentive": 6,
+   "top_uid": 26,
+   "top_share": 0.895575,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 10,
+    "dropped": 9,
+    "earned": 4,
+    "no_weight": 223
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "no_permit": 9
+   }
+  },
+  {
+   "netuid": 86,
+   "mechanism": 0,
+   "epoch_block": 9653913,
+   "captured_at": "2026-12-05T06:13:32Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 8,
+   "validator_permits": 5,
+   "uids_with_incentive": 1,
+   "top_uid": 7,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 3
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 87,
+   "mechanism": 0,
+   "epoch_block": 9653780,
+   "captured_at": "2026-12-05T06:13:48Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 12,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 244
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 87,
+   "mechanism": 1,
+   "epoch_block": 9653780,
+   "captured_at": "2026-12-05T06:13:48Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 12,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 244
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 88,
+   "mechanism": 0,
+   "epoch_block": 9653779,
+   "captured_at": "2026-12-05T06:14:00Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 33,
+   "uids_with_incentive": 73,
+   "top_uid": 142,
+   "top_share": 0.098089,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 2,
+    "earned": 58,
+    "no_weight": 161,
+    "rounds_to_zero": 2
+   },
+   "earning_miners_with_a_clipped_weight": 38,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 89,
+   "mechanism": 0,
+   "epoch_block": 9653779,
+   "captured_at": "2026-12-05T06:14:16Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 10,
+   "uids_with_incentive": 32,
+   "top_uid": 39,
+   "top_share": 0.739129,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 142,
+    "earned": 31,
+    "no_weight": 73
+   },
+   "earning_miners_with_a_clipped_weight": 31,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 89,
+   "mechanism": 1,
+   "epoch_block": 9653779,
+   "captured_at": "2026-12-05T06:14:16Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 10,
+   "uids_with_incentive": 18,
+   "top_uid": 39,
+   "top_share": 0.199387,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 16,
+    "no_weight": 230
+   },
+   "earning_miners_with_a_clipped_weight": 15,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 90,
+   "mechanism": 0,
+   "epoch_block": 9653580,
+   "captured_at": "2026-12-05T06:14:36Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 165,
+   "validator_permits": 10,
+   "uids_with_incentive": 3,
+   "top_uid": 133,
+   "top_share": 0.611295,
+   "owner_uid": 0,
+   "owner_share": 0.153694,
+   "miners": {
+    "earned": 1,
+    "no_weight": 154
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 91,
+   "mechanism": 0,
+   "epoch_block": 9653776,
+   "captured_at": "2026-12-05T06:14:50Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 9,
+   "uids_with_incentive": 4,
+   "top_uid": 0,
+   "top_share": 0.525171,
+   "owner_uid": 0,
+   "owner_share": 0.525171,
+   "miners": {
+    "earned": 2,
+    "no_weight": 245
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 92,
+   "mechanism": 0,
+   "epoch_block": 9653808,
+   "captured_at": "2026-12-05T06:15:03Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 5,
+   "uids_with_incentive": 226,
+   "top_uid": 93,
+   "top_share": 0.244657,
+   "owner_uid": 3,
+   "owner_share": 0.001009,
+   "miners": {
+    "earned": 225,
+    "no_weight": 23,
+    "rounds_to_zero": 3
+   },
+   "earning_miners_with_a_clipped_weight": 184,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 93,
+   "mechanism": 0,
+   "epoch_block": 9653774,
+   "captured_at": "2026-12-05T06:15:20Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 13,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "clipped_to_zero": 2,
+    "dropped": 106,
+    "no_weight": 135
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "no_permit": 106
+   }
+  },
+  {
+   "netuid": 93,
+   "mechanism": 1,
+   "epoch_block": 9653774,
+   "captured_at": "2026-12-05T06:15:20Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 13,
+   "uids_with_incentive": 1,
+   "top_uid": 157,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "dropped": 2,
+    "earned": 1,
+    "no_weight": 240
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "no_permit": 2
+   }
+  },
+  {
+   "netuid": 94,
+   "mechanism": 0,
+   "epoch_block": 9653773,
+   "captured_at": "2026-12-05T06:15:33Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 10,
+   "uids_with_incentive": 3,
+   "top_uid": 0,
+   "top_share": 0.900021,
+   "owner_uid": 0,
+   "owner_share": 0.900021,
+   "miners": {
+    "no_weight": 246
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 95,
+   "mechanism": 0,
+   "epoch_block": 9653772,
+   "captured_at": "2026-12-05T06:15:45Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 14,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 242
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 96,
+   "mechanism": 0,
+   "epoch_block": 9653771,
+   "captured_at": "2026-12-05T06:15:58Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 7,
+   "uids_with_incentive": 14,
+   "top_uid": 0,
+   "top_share": 0.700601,
+   "owner_uid": 0,
+   "owner_share": 0.700601,
+   "miners": {
+    "dropped": 71,
+    "earned": 13,
+    "no_weight": 165
+   },
+   "earning_miners_with_a_clipped_weight": 5,
+   "dropped_by": {
+    "no_permit": 71
+   }
+  },
+  {
+   "netuid": 97,
+   "mechanism": 0,
+   "epoch_block": 9653770,
+   "captured_at": "2026-12-05T06:16:13Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 3,
+   "uids_with_incentive": 3,
+   "top_uid": 0,
+   "top_share": 0.500008,
+   "owner_uid": 0,
+   "owner_share": 0.500008,
+   "miners": {
+    "earned": 2,
+    "no_weight": 251
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 98,
+   "mechanism": 0,
+   "epoch_block": 9653769,
+   "captured_at": "2026-12-05T06:16:26Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 6,
+   "uids_with_incentive": 1,
+   "top_uid": 85,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 250
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 99,
+   "mechanism": 0,
+   "epoch_block": 9653761,
+   "captured_at": "2026-12-05T06:16:39Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 4,
+   "uids_with_incentive": 1,
+   "top_uid": 181,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 252
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 100,
+   "mechanism": 0,
+   "epoch_block": 9653767,
+   "captured_at": "2026-12-05T06:16:53Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 7,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "dropped": 1,
+    "no_weight": 248
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "no_permit": 1
+   }
+  },
+  {
+   "netuid": 101,
+   "mechanism": 0,
+   "epoch_block": 9653766,
+   "captured_at": "2026-12-05T06:17:06Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 9,
+   "uids_with_incentive": 244,
+   "top_uid": 169,
+   "top_share": 0.0059,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "dropped": 3,
+    "earned": 244
+   },
+   "earning_miners_with_a_clipped_weight": 199,
+   "dropped_by": {
+    "registered_after": 3
+   }
+  },
+  {
+   "netuid": 102,
+   "mechanism": 0,
+   "epoch_block": 9653765,
+   "captured_at": "2026-12-05T06:17:18Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 6,
+   "uids_with_incentive": 4,
+   "top_uid": 0,
+   "top_share": 0.25,
+   "owner_uid": 0,
+   "owner_share": 0.25,
+   "miners": {
+    "earned": 3,
+    "no_weight": 247
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 103,
+   "mechanism": 0,
+   "epoch_block": 9653766,
+   "captured_at": "2026-12-05T06:17:31Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 8,
+   "uids_with_incentive": 4,
+   "top_uid": 51,
+   "top_share": 0.404324,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 248
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 104,
+   "mechanism": 0,
+   "epoch_block": 9653763,
+   "captured_at": "2026-12-05T06:17:44Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 64,
+   "validator_permits": 16,
+   "uids_with_incentive": 1,
+   "top_uid": 11,
+   "top_share": 1.0,
+   "owner_uid": 25,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 1,
+    "dropped": 7,
+    "no_weight": 40
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "no_permit": 3,
+    "registered_after": 4
+   }
+  },
+  {
+   "netuid": 104,
+   "mechanism": 1,
+   "epoch_block": 9653763,
+   "captured_at": "2026-12-05T06:17:44Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 64,
+   "validator_permits": 16,
+   "uids_with_incentive": 1,
+   "top_uid": 11,
+   "top_share": 1.0,
+   "owner_uid": 25,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 6,
+    "no_weight": 42
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 105,
+   "mechanism": 0,
+   "epoch_block": 9653762,
+   "captured_at": "2026-12-05T06:17:57Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 9,
+   "uids_with_incentive": 164,
+   "top_uid": 81,
+   "top_share": 0.02337,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 162,
+    "no_weight": 5,
+    "rounds_to_zero": 80
+   },
+   "earning_miners_with_a_clipped_weight": 53,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 106,
+   "mechanism": 0,
+   "epoch_block": 9653761,
+   "captured_at": "2026-12-05T06:18:09Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 17,
+   "uids_with_incentive": 8,
+   "top_uid": 204,
+   "top_share": 0.55405,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "dropped": 14,
+    "earned": 6,
+    "no_weight": 219
+   },
+   "earning_miners_with_a_clipped_weight": 6,
+   "dropped_by": {
+    "no_permit": 14
+   }
+  },
+  {
+   "netuid": 107,
+   "mechanism": 0,
+   "epoch_block": 9653760,
+   "captured_at": "2026-12-05T06:18:24Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 100,
+   "validator_permits": 10,
+   "uids_with_incentive": 20,
+   "top_uid": 18,
+   "top_share": 0.799487,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 1,
+    "dropped": 8,
+    "earned": 20,
+    "no_weight": 61
+   },
+   "earning_miners_with_a_clipped_weight": 9,
+   "dropped_by": {
+    "no_permit": 8
+   }
+  },
+  {
+   "netuid": 107,
+   "mechanism": 1,
+   "epoch_block": 9653760,
+   "captured_at": "2026-12-05T06:18:24Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 100,
+   "validator_permits": 10,
+   "uids_with_incentive": 1,
+   "top_uid": 21,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 90
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 108,
+   "mechanism": 0,
+   "epoch_block": 9653665,
+   "captured_at": "2026-12-05T06:18:49Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 216,
+   "validator_permits": 7,
+   "uids_with_incentive": 3,
+   "top_uid": 0,
+   "top_share": 0.800009,
+   "owner_uid": 0,
+   "owner_share": 0.800009,
+   "miners": {
+    "earned": 2,
+    "no_weight": 207
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 109,
+   "mechanism": 0,
+   "epoch_block": 9653897,
+   "captured_at": "2026-12-05T06:19:03Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 4,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 252
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 110,
+   "mechanism": 0,
+   "epoch_block": 9653757,
+   "captured_at": "2026-12-05T06:19:16Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 15,
+   "uids_with_incentive": 5,
+   "top_uid": 183,
+   "top_share": 0.74852,
+   "owner_uid": 158,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 5,
+    "no_weight": 236
+   },
+   "earning_miners_with_a_clipped_weight": 5,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 111,
+   "mechanism": 0,
+   "epoch_block": 9653756,
+   "captured_at": "2026-12-05T06:19:28Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 4,
+   "uids_with_incentive": 4,
+   "top_uid": 67,
+   "top_share": 0.434856,
+   "owner_uid": 0,
+   "owner_share": 0.378807,
+   "miners": {
+    "clipped_to_zero": 5,
+    "dropped": 5,
+    "earned": 3,
+    "no_weight": 239
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "no_permit": 5
+   }
+  },
+  {
+   "netuid": 112,
+   "mechanism": 0,
+   "epoch_block": 9653755,
+   "captured_at": "2026-12-05T06:19:41Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 8,
+   "uids_with_incentive": 1,
+   "top_uid": 48,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 1,
+    "dropped": 1,
+    "no_weight": 246
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "no_permit": 1
+   }
+  },
+  {
+   "netuid": 113,
+   "mechanism": 0,
+   "epoch_block": 9653889,
+   "captured_at": "2026-12-05T06:19:54Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 5,
+   "uids_with_incentive": 1,
+   "top_uid": 126,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "no_weight": 251
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 114,
+   "mechanism": 0,
+   "epoch_block": 9653753,
+   "captured_at": "2026-12-05T06:20:06Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 16,
+   "uids_with_incentive": 70,
+   "top_uid": 58,
+   "top_share": 0.399609,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 66,
+    "no_weight": 174
+   },
+   "earning_miners_with_a_clipped_weight": 63,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 115,
+   "mechanism": 0,
+   "epoch_block": 9653752,
+   "captured_at": "2026-12-05T06:20:19Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 14,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 242
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 116,
+   "mechanism": 0,
+   "epoch_block": 9653676,
+   "captured_at": "2026-12-05T06:20:43Z",
+   "consensus": "Null",
+   "commit_reveal": true,
+   "uids": 512,
+   "validator_permits": 1,
+   "uids_with_incentive": 3,
+   "top_uid": 250,
+   "top_share": 0.499763,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 3,
+    "null_consensus": 508
+   },
+   "earning_miners_with_a_clipped_weight": 3,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 117,
+   "mechanism": 0,
+   "epoch_block": 9653750,
+   "captured_at": "2026-12-05T06:20:57Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 208,
+   "validator_permits": 10,
+   "uids_with_incentive": 22,
+   "top_uid": 156,
+   "top_share": 0.912779,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 8,
+    "dropped": 13,
+    "earned": 21,
+    "no_weight": 156
+   },
+   "earning_miners_with_a_clipped_weight": 15,
+   "dropped_by": {
+    "no_permit": 13
+   }
+  },
+  {
+   "netuid": 118,
+   "mechanism": 0,
+   "epoch_block": 9653749,
+   "captured_at": "2026-12-05T06:21:12Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 15,
+   "uids_with_incentive": 10,
+   "top_uid": 5,
+   "top_share": 0.34928,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 3,
+    "earned": 10,
+    "no_weight": 228
+   },
+   "earning_miners_with_a_clipped_weight": 8,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 119,
+   "mechanism": 0,
+   "epoch_block": 9653748,
+   "captured_at": "2026-12-05T06:21:25Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 12,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 244
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 120,
+   "mechanism": 0,
+   "epoch_block": 9653747,
+   "captured_at": "2026-12-05T06:21:43Z",
+   "consensus": "Null",
+   "commit_reveal": true,
+   "uids": 1000,
+   "validator_permits": 1,
+   "uids_with_incentive": 1,
+   "top_uid": 389,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 1,
+    "null_consensus": 998
+   },
+   "earning_miners_with_a_clipped_weight": 1,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 120,
+   "mechanism": 1,
+   "epoch_block": 9653747,
+   "captured_at": "2026-12-05T06:21:43Z",
+   "consensus": "Null",
+   "commit_reveal": true,
+   "uids": 1000,
+   "validator_permits": 1,
+   "uids_with_incentive": 378,
+   "top_uid": 0,
+   "top_share": 0.013904,
+   "owner_uid": 0,
+   "owner_share": 0.013904,
+   "miners": {
+    "earned": 377,
+    "null_consensus": 622
+   },
+   "earning_miners_with_a_clipped_weight": 377,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 121,
+   "mechanism": 0,
+   "epoch_block": 9653746,
+   "captured_at": "2026-12-05T06:21:55Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 8,
+   "uids_with_incentive": 2,
+   "top_uid": 0,
+   "top_share": 0.5,
+   "owner_uid": 0,
+   "owner_share": 0.5,
+   "miners": {
+    "earned": 1,
+    "no_weight": 247
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 122,
+   "mechanism": 0,
+   "epoch_block": 9653745,
+   "captured_at": "2026-12-05T06:22:07Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 102,
+   "validator_permits": 10,
+   "uids_with_incentive": 4,
+   "top_uid": 82,
+   "top_share": 0.300002,
+   "owner_uid": 0,
+   "owner_share": 0.099995,
+   "miners": {
+    "no_weight": 92
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 123,
+   "mechanism": 0,
+   "epoch_block": 9653744,
+   "captured_at": "2026-12-05T06:22:20Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 15,
+   "uids_with_incentive": 244,
+   "top_uid": 0,
+   "top_share": 0.534994,
+   "owner_uid": 0,
+   "owner_share": 0.534994,
+   "miners": {
+    "clipped_to_zero": 2,
+    "dropped": 3,
+    "earned": 234,
+    "rounds_to_zero": 2
+   },
+   "earning_miners_with_a_clipped_weight": 84,
+   "dropped_by": {
+    "no_permit": 3
+   }
+  },
+  {
+   "netuid": 124,
+   "mechanism": 0,
+   "epoch_block": 9653743,
+   "captured_at": "2026-12-05T06:22:33Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 12,
+   "uids_with_incentive": 13,
+   "top_uid": 211,
+   "top_share": 0.302049,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "earned": 11,
+    "no_weight": 233
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 125,
+   "mechanism": 0,
+   "epoch_block": 9653742,
+   "captured_at": "2026-12-05T06:22:46Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 12,
+   "uids_with_incentive": 4,
+   "top_uid": 0,
+   "top_share": 0.921354,
+   "owner_uid": 0,
+   "owner_share": 0.921354,
+   "miners": {
+    "earned": 3,
+    "no_weight": 241
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 126,
+   "mechanism": 0,
+   "epoch_block": 9653741,
+   "captured_at": "2026-12-05T06:22:59Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 10,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 246
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 127,
+   "mechanism": 0,
+   "epoch_block": 9653740,
+   "captured_at": "2026-12-05T06:23:11Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 10,
+   "uids_with_incentive": 7,
+   "top_uid": 0,
+   "top_share": 0.838046,
+   "owner_uid": 0,
+   "owner_share": 0.838046,
+   "miners": {
+    "earned": 6,
+    "no_weight": 240
+   },
+   "earning_miners_with_a_clipped_weight": 1,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 128,
+   "mechanism": 0,
+   "epoch_block": 9653739,
+   "captured_at": "2026-12-05T06:23:24Z",
+   "consensus": "Yuma",
+   "commit_reveal": false,
+   "uids": 256,
+   "validator_permits": 26,
+   "uids_with_incentive": 8,
+   "top_uid": 182,
+   "top_share": 0.180678,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "dropped": 47,
+    "no_weight": 183
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "no_permit": 47
+   }
+  },
+  {
+   "netuid": 129,
+   "mechanism": 0,
+   "epoch_block": 9653730,
+   "captured_at": "2026-12-05T06:23:37Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 206,
+   "validator_permits": 3,
+   "uids_with_incentive": 8,
+   "top_uid": 72,
+   "top_share": 0.300006,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "dropped": 1,
+    "earned": 8,
+    "no_weight": 194
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {
+    "no_permit": 1
+   }
+  },
+  {
+   "netuid": 130,
+   "mechanism": 0,
+   "epoch_block": 9653969,
+   "captured_at": "2026-12-05T06:23:55Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 256,
+   "validator_permits": 4,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 252
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 131,
+   "mechanism": 0,
+   "epoch_block": 9653791,
+   "captured_at": "2026-12-05T06:24:06Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 7,
+   "validator_permits": 3,
+   "uids_with_incentive": 3,
+   "top_uid": 1,
+   "top_share": 0.700003,
+   "owner_uid": 0,
+   "owner_share": 0.290002,
+   "miners": {
+    "earned": 1,
+    "no_weight": 3
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 132,
+   "mechanism": 0,
+   "epoch_block": 9653967,
+   "captured_at": "2026-12-05T06:24:18Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 161,
+   "validator_permits": 3,
+   "uids_with_incentive": 108,
+   "top_uid": 87,
+   "top_share": 0.084324,
+   "owner_uid": 0,
+   "owner_share": 0.0,
+   "miners": {
+    "clipped_to_zero": 1,
+    "earned": 108,
+    "no_weight": 49
+   },
+   "earning_miners_with_a_clipped_weight": 1,
+   "dropped_by": {}
+  },
+  {
+   "netuid": 133,
+   "mechanism": 0,
+   "epoch_block": 9653743,
+   "captured_at": "2026-12-05T06:24:29Z",
+   "consensus": "Yuma",
+   "commit_reveal": true,
+   "uids": 10,
+   "validator_permits": 2,
+   "uids_with_incentive": 1,
+   "top_uid": 0,
+   "top_share": 1.0,
+   "owner_uid": 0,
+   "owner_share": 1.0,
+   "miners": {
+    "no_weight": 8
+   },
+   "earning_miners_with_a_clipped_weight": 0,
+   "dropped_by": {}
+  }
+ ]
+}

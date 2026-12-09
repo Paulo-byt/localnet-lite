@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="304" viewBox="0 0 760 304" role="img" aria-label="34,159 mainnet miners (133 subnets, 143 epochs, 2026-12-05), by outcome">
+<style>.t{font:14px sans-serif;fill:#222}.h{font:bold 16px sans-serif;fill:#222}</style>
+<rect width="760" height="304" fill="#fff"/>
+<text x="20" y="34" class="h">34,159 mainnet miners (133 subnets, 143 epochs, 2026-12-05), by outcome</text>
+<text x="20" y="56" class="t">81.3% of mainnet miners earned no incentive in their subnet's latest epoch; for 80.3% of them, no validator weighted them at all.</text>
+<rect x="20.0" y="70" width="134.7" height="46" fill="#2a9d8f"><title>earned incentive: 6,389 (18.7%)</title></rect>
+<rect x="154.7" y="70" width="469.8" height="46" fill="#8d99ae"><title>no permitted validator weighted it: 22,291 (65.3%)</title></rect>
+<rect x="624.5" y="70" width="76.3" height="46" fill="#e9c46a"><title>Null consensus: only the top-stake neuron's weights count: 3,619 (10.6%)</title></rect>
+<rect x="700.8" y="70" width="27.2" height="46" fill="#f4a261"><title>every weight it got was dropped (set before it registered, etc.): 1,289 (3.8%)</title></rect>
+<rect x="728.0" y="70" width="6.1" height="46" fill="#e76f51"><title>weighted, but consensus clipped every weight to 0: 288 (0.8%)</title></rect>
+<rect x="734.0" y="70" width="6.0" height="46" fill="#6d597a"><title>weighted, but its share rounds to 0 (u16): 283 (0.8%)</title></rect>
+<rect x="20" y="138" width="14" height="14" fill="#2a9d8f"/><text x="42" y="150" class="t">earned incentive: 6,389 (18.7%)</text>
+<rect x="20" y="162" width="14" height="14" fill="#8d99ae"/><text x="42" y="174" class="t">no permitted validator weighted it: 22,291 (65.3%)</text>
+<rect x="20" y="186" width="14" height="14" fill="#e9c46a"/><text x="42" y="198" class="t">Null consensus: only the top-stake neuron's weights count: 3,619 (10.6%)</text>
+<rect x="20" y="210" width="14" height="14" fill="#f4a261"/><text x="42" y="222" class="t">every weight it got was dropped (set before it registered, etc.): 1,289 (3.8%)</text>
+<rect x="20" y="234" width="14" height="14" fill="#e76f51"/><text x="42" y="246" class="t">weighted, but consensus clipped every weight to 0: 288 (0.8%)</text>
+<rect x="20" y="258" width="14" height="14" fill="#6d597a"/><text x="42" y="270" class="t">weighted, but its share rounds to 0 (u16): 283 (0.8%)</text>
+</svg>

@@ -72,6 +72,14 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         run: uv run python tools/mainnet_replay.py >> "$GITHUB_STEP_SUMMARY"
         shell: bash
+      # Phase 8D, Part D: the insights regenerated offline from the stored epochs; the
+      # committed docs/evidence/mainnet_insights.{md,json,svg} must be exactly what it makes
+      - name: Mainnet insights, regenerated offline
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        shell: bash
+        run: |
+          set -o pipefail
+          uv run python scripts/mainnet_insights.py --check --summary | tee -a "$GITHUB_STEP_SUMMARY"
       # One command per step: on Windows (pwsh) only the last line's exit code counts.
       - run: uv run lnl --version
       - run: uv run lnl doctor

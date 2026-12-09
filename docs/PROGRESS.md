@@ -960,3 +960,35 @@ only. A test forbids `--extra-index-url` in both.
   the command table. Fork, warp and why stay first.
 - Landing page: the same two sections. The chart is inlined from the SVG, so nothing is
   fetched from elsewhere. Two new evidence rows, each linked.
+
+## Phase 8D, Part F (9 to 10 Dec): 0.3.0 on TestPyPI
+
+- 0.3.0 (`5603b7b`, CHANGELOG entry) was published to TestPyPI from `5452c31` (publish run
+  48416111277). The run first passes the full CI and Fresh user matrices, macOS 3.11 to
+  3.13 included. Two macOS jobs got no runner on the first attempt and were re-run once;
+  then everything passed and the wheel and sdist were uploaded. The `tag` job was skipped,
+  as it should be: it runs only for the real PyPI.
+- **Install from the index** (TestPyPI, 0.3.0, run 48425904183): 7 of 7 jobs passed. Each
+  one also ran `lnl fork load --sample`, `lnl why`, `lnl warp` and `lnl why` from the
+  installed package, OK on every job. macOS 3.12 got no runner first time and passed on its
+  one re-run.
+- Stopped before the real PyPI, as asked.
+
+## Phase 8D, Part G (10 Dec): final audit
+
+- **Everything green on `5452c31`:** CI, Real mode and parity, Fresh user, macOS (after
+  its one no-runner re-run), Action, Landing page and Soak.
+- **Memory:** 7 laptop runs at 170.1 to 170.8 MB (chain, miner and validator), and no
+  process was left behind. The 188 MB outlier didn't recur, and it stays unexplained (D9).
+- **60-minute soak** (Windows, run 48416118311): passed. The total working set was
+  170.2 MB at minute 1 and 65.5 MB at minute 59, and no process grew. 140 weight-setting
+  rounds were made.
+- **demo.ps1** on the laptop, Lite then `-Fork`, twice in a row: all 4 runs exited 0.
+- **Claims sweep:**
+  - CI.md: the claim that a no-runner run stays green was wrong, and the policy changed;
+  - D25: the cost was understated;
+  - insights finding 5: the drop reasons are now counted, not guessed;
+  - README: the memory row is re-measured.
+- LIMITATIONS: B17 (in-process, blocks on demand) and L26 (the pool flake, fixed).
+- Nothing left running on the laptop; the `lnl-real` codespace is Shutdown (not used in
+  this phase).

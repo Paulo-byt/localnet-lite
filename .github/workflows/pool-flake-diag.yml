@@ -9,6 +9,10 @@ on:
       commits:
         description: "Commits per container"
         default: "150"
+      after_pulse:
+        description: "Commit right after a new drand pulse is stored (the fix under test)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,6 +27,7 @@ jobs:
     timeout-minutes: 60
     env:
       COMMITS: ${{ inputs.commits }}
+      AFTER_PULSE: ${{ inputs.after_pulse && '--after-pulse' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -37,7 +42,7 @@ jobs:
         run: |
           [[ "$COMMITS" =~ ^[0-9]+$ ]] || { echo "::error::commits must be a number"; exit 1; }
           LNL_MODE=real LNL_REAL_ENDPOINT=ws://127.0.0.1:9944 uv run python -m localnet_lite.real_setup
-          uv run python tools/pool_flake_diag.py ws://127.0.0.1:9944 --commits "$COMMITS" --out "diag-${{ matrix.container }}.jsonl"
+          uv run python tools/pool_flake_diag.py ws://127.0.0.1:9944 --commits "$COMMITS" --out "diag-${{ matrix.container }}.jsonl" $AFTER_PULSE
       - name: Summary
         if: always()
         run: uv run python tools/pool_flake_report.py diag-*.jsonl >> "$GITHUB_STEP_SUMMARY" || true

@@ -32,7 +32,20 @@ async def nonce(c, bt, address: str) -> int:
     return int((account or {}).get("nonce") or 0)
 
 
-async def main(endpoint: str, commits: int, out: str) -> int:
+async def wait_for_new_pulse(c, D, max_blocks: int = 40) -> int:
+    """Wait until Drand.LastStoredRound moves, so a commit submitted now has almost a whole
+    drand round (3 s, about 12 fast blocks) before the next pulse can invalidate it."""
+    start = int(await c.query(D.LastStoredRound) or 0)
+    head = await c.block()
+    for _ in range(max_blocks):
+        head = await c.wait_for_block(head + 1, timeout=30) or head + 1
+        now = int(await c.query(D.LastStoredRound) or 0)
+        if now > start:
+            return now
+    return start
+
+
+async def main(endpoint: str, commits: int, out: str, after_pulse: bool = False) -> int:
     if not endpoint.startswith(("ws://127.0.0.1", "ws://localhost")):
         raise SystemExit("pool_flake_diag runs against a local chain only")
     os.environ["LNL_MODE"], os.environ["LNL_REAL_ENDPOINT"] = "real", endpoint
@@ -61,6 +74,8 @@ async def main(endpoint: str, commits: int, out: str) -> int:
         sub = c._substrate  # the SDK's own connection, for its commit builder
         with open(out, "w", encoding="utf-8") as f:
             for i in range(commits):
+                if after_pulse:  # the fix under test: commit just after a pulse is stored
+                    await wait_for_new_pulse(c, D)
                 head = await c.block()
                 last_epoch = int(await c.query(S.LastEpochBlock, [netuid]) or 0)
                 round_before = int(await c.query(D.LastStoredRound) or 0)
@@ -101,5 +116,6 @@ if __name__ == "__main__":
     ap.add_argument("endpoint")
     ap.add_argument("--commits", type=int, default=150)
     ap.add_argument("--out", default="pool-flake.jsonl")
+    ap.add_argument("--after-pulse", action="store_true", help="commit right after a new pulse")
     a = ap.parse_args()
-    sys.exit(asyncio.run(main(a.endpoint, a.commits, a.out)))
+    sys.exit(asyncio.run(main(a.endpoint, a.commits, a.out, a.after_pulse)))

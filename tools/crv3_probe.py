@@ -93,7 +93,7 @@ async def main(target: str) -> int:
 async def probe(c, owner, miner) -> int:
     import bittensor as bt
 
-    from localnet_lite.drand_timing import after_drand_pulse
+    from localnet_lite.drand_timing import commit_moment
     from localnet_lite.registration import burned_register
 
     r = await c.execute(bt.RegisterSubnet(), owner)
@@ -117,7 +117,7 @@ async def probe(c, owner, miner) -> int:
     await c.wait_for_block(await c.block() + limit + 2, timeout=600)
     real = os.environ.get("LNL_MODE") != "lite"
     if real:  # commit just after a drand pulse (docs/evidence/pool_flake.md)
-        await after_drand_pulse(c)
+        await commit_moment(c, netuid)
     r = await c.execute(bt.SetWeights(netuid=netuid, uids=[1], weights=[1.0]), owner)
     transient = (
         "older than the most recently stored DRAND round",  # the SDK's round, next to a boundary
@@ -132,7 +132,7 @@ async def probe(c, owner, miner) -> int:
         print(json.dumps({"retry_after": r.message, "attempt": attempts}), flush=True)
         await c.wait_for_block(await c.block() + 3, timeout=120)
         if real:
-            await after_drand_pulse(c)
+            await commit_moment(c, netuid)
         r = await c.execute(bt.SetWeights(netuid=netuid, uids=[1], weights=[1.0]), owner)
         attempts += 1
     rr = (r.data or {}).get("reveal_round")

@@ -41,7 +41,7 @@ async def main(endpoint: str, commits: int, out: str, after_pulse: bool = False)
 
     import localnet_lite
     from localnet_lite.dev_keys import dev_wallet
-    from localnet_lite.drand_timing import after_drand_pulse
+    from localnet_lite.drand_timing import commit_moment
     from localnet_lite.registration import burned_register
 
     S, D = bt.storage.SubtensorModule, bt.storage.Drand
@@ -63,7 +63,7 @@ async def main(endpoint: str, commits: int, out: str, after_pulse: bool = False)
         with open(out, "w", encoding="utf-8") as f:
             for i in range(commits):
                 if after_pulse:  # the fix under test, as Real mode runs it
-                    await after_drand_pulse(c, D.LastStoredRound)
+                    await commit_moment(c, netuid)
                 head = await c.block()
                 last_epoch = int(await c.query(S.LastEpochBlock, [netuid]) or 0)
                 round_before = int(await c.query(D.LastStoredRound) or 0)

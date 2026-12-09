@@ -72,10 +72,27 @@ already ruled out: the SDK shields only account registration by default,
 
 ## The fix, in our code
 
-[`drand_timing.after_drand_pulse`](../../src/localnet_lite/drand_timing.py) waits until
-`Drand.LastStoredRound` moves, then the commit is submitted. That leaves almost a whole drand
-period (3 s, about 12 blocks) before the next pulse, and inclusion takes 1 to 2 blocks. It
-polls on time, gives up after two periods (then the commit is submitted anyway) and never
-touches the SDK. Real mode's scenario runner calls it before every weight commit on a
-subnet with commit-reveal on, and so does the commit-reveal probe. The probe's retries stay
-as a fallback.
+[`drand_timing.commit_moment`](../../src/localnet_lite/drand_timing.py) picks the moment to
+submit; the SDK is not patched (D25). Real mode's scenario runner calls it before every
+weight commit on a subnet with commit-reveal on, and so does the commit-reveal probe. The
+probe keeps its retries as a fallback.
+
+**Step 1, just after a pulse** (`after_drand_pulse`): wait until `Drand.LastStoredRound`
+moves, then submit. That leaves almost a whole drand period (3 s, about 12 blocks) before
+the next pulse, and inclusion takes 1 to 2 blocks. Diagnosis run 48378002723 (300 commits,
+two fresh localnets):
+
+| | Before (run 48231001243) | Just after a pulse (run 48378002723) |
+|---|---|---|
+| `Invalid` (the pool flake) | 122 of 300 | **0 of 300** |
+| `InvalidRevealRound` at submission | 10 of 300 | 65 of 300 |
+| Failed in all | 132 of 300 (44.0%) | 65 of 300 (21.7%) |
+
+The pool flake was gone, but a second edge showed. Every one of the 65 rejections came at
+2 or 3 blocks before the subnet's next epoch (tempo 10). There, just after a pulse, the
+SDK's reveal round is one round behind the round just stored, and the runtime rejects the
+commit at once. At every other place in the epoch, 235 of 235 commits made just after a
+pulse landed. Before the fix, failures were spread over every place in the epoch.
+
+**Step 2, not just before an epoch:** if the head is 2 or 3 blocks before the next epoch
+right after a pulse, wait for the next pulse instead (at most 3 pulses, then submit anyway).

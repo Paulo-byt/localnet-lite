@@ -42,3 +42,42 @@ async def after_drand_pulse(
         if await client.query(item) != start:
             return True
     return False
+
+
+# Blocks before the next epoch where, just after a pulse, the SDK's reveal round is one round
+# behind the round just stored, so the runtime rejects the commit at once (InvalidRevealRound).
+# Pool flake diagnosis run 48378002723: 65 of 65 such rejections were 2 or 3 blocks before the
+# epoch; at every other place in the epoch, 235 of 235 commits made just after a pulse landed.
+TOO_CLOSE_TO_EPOCH = (2, 3)
+
+
+async def commit_moment(
+    client: Any,
+    netuid: int,
+    items: dict[str, Any] | None = None,
+    tries: int = 3,
+    **wait: Any,
+) -> bool:
+    """Wait for the moment to submit a timelocked weight commit on the official localnet:
+    just after a drand pulse, and not 2 or 3 blocks before the subnet's next epoch (then
+    wait for the next pulse). True when found within `tries` pulses; False means submit
+    anyway (it never blocks for long)."""
+    if items is None:
+        import bittensor as bt  # lazy: Real mode only
+
+        S = bt.storage.SubtensorModule
+        items = {
+            "round": bt.storage.Drand.LastStoredRound,
+            "last_epoch": S.LastEpochBlock,
+            "tempo": S.Tempo,
+        }
+    lo, hi = TOO_CLOSE_TO_EPOCH
+    for _ in range(tries):
+        await after_drand_pulse(client, items["round"], **wait)
+        head = int(await client.block())
+        last = int(await client.query(items["last_epoch"], [netuid]) or 0)
+        tempo = int(await client.query(items["tempo"], [netuid]) or 0)
+        left = tempo - (head - last)
+        if not (tempo and lo <= left <= hi):
+            return True
+    return False

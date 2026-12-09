@@ -203,6 +203,22 @@ chain creates. If the owner prints another number (the chain has run before), ru
 (`real-mode.yml`, job `devcontainer`). The codespace counts against your Codespaces quota
 ([REAL_MODE.md](REAL_MODE.md#costs-and-quota)); stop it when you're done.
 
+## Test it with pytest
+
+The project `lnl new subnet` made already has a test that runs the whole subnet on a Lite
+chain inside the test process, with no `lnl up`: `tests/test_on_chain.py`. Your own tests
+get the same fixtures (`lite_chain`, `lite_client`, `dev_wallet`) once `localnet-lite[sdk]`
+is installed:
+
+```python
+def test_my_subnet(lite_chain, lite_client, dev_wallet):
+    ...
+    lite_chain.warp(20)  # two epochs, in milliseconds
+    print(lite_chain.why(1))  # why uid 1 earned what it did
+```
+
+See [PYTEST.md](PYTEST.md).
+
 ## Next
 
 - The real chain: `lnl up --real` runs the official localnet in a GitHub Codespace

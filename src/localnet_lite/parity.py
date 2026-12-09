@@ -356,9 +356,11 @@ def run_lite(
     block_time: float | None = None,
     attach: bool = False,
     align: dict | None = None,
+    in_process: bool = False,
 ) -> dict:
     """Run on a private Lite chain started for this run and stopped afterwards (rule b),
-    or, with attach=True, on the chain `lnl up` started. `align`: a finished Real run
+    or, with attach=True, on the chain `lnl up` started, or, with in_process=True, on a
+    Lite chain inside this process (lite/inprocess.py). `align`: a finished run
     (RunResult.to_dict()); each Lite step then lands at that run's block offset (D21)."""
     import asyncio
 
@@ -370,6 +372,18 @@ def run_lite(
     from .lite.server import LITE_NETWORK
     from .runner import block_offsets, run_scenario
 
+    offsets = block_offsets(align) if align else None
+    if in_process:
+        from .lite.inprocess import LiteChain
+
+        with tempfile.TemporaryDirectory(prefix="lnl-scenario-", ignore_cleanup_errors=True) as t:
+            _local_symbol_cache(Path(t))
+            with LiteChain(block_time=block_time) as chain:
+                endpoint = f"{LITE_NETWORK} (in-process)"
+                result = asyncio.run(
+                    run_scenario(chain.client(), scenario, "lite", endpoint, offsets)
+                )
+        return result.to_dict()
     with tempfile.TemporaryDirectory(prefix="lnl-scenario-", ignore_cleanup_errors=True) as tmp:
         home = Path(tmp)
         _local_symbol_cache(home)
@@ -382,7 +396,6 @@ def run_lite(
         try:
             client = bt.Client(LITE_NETWORK, substrate=LiteSubstrate(host, port))
             endpoint = f"{LITE_NETWORK} (lnl-state {host}:{port})"
-            offsets = block_offsets(align) if align else None
             result = asyncio.run(run_scenario(client, scenario, "lite", endpoint, offsets))
         finally:
             if started:

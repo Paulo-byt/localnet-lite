@@ -162,6 +162,10 @@ class LiteSubstrate:
             ) from e
 
     async def _call(self, op: str, **args: Any) -> Any:
+        return self._unwrap(await self._exchange(op, args))
+
+    async def _exchange(self, op: str, args: dict) -> dict:
+        """One request to lnl-state and its response ({"ok": ...}), over the socket."""
         for attempt in (1, 2):
             if self._rw is None:
                 await self.connect()
@@ -185,7 +189,10 @@ class LiteSubstrate:
                     ) from e
         if not line:
             raise bt.RpcConnectionError("Lite chain closed the connection (was `lnl down` run?)")
-        resp = wire.decode(line)
+        return wire.decode(line)
+
+    @staticmethod
+    def _unwrap(resp: dict) -> Any:
         if resp.get("ok"):
             return resp.get("result")
         if resp.get("chain_error") == "LiteUnsupported":

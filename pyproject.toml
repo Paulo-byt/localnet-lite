@@ -39,6 +39,9 @@ Changelog = "https://github.com/Paulo-byt/localnet-lite/blob/main/CHANGELOG.md"
 [project.scripts]
 lnl = "localnet_lite.cli:app"
 
+[project.entry-points.pytest11]
+localnet_lite = "localnet_lite.pytest_plugin"
+
 [project.optional-dependencies]
 sdk = [
     "bittensor==11.3.7",

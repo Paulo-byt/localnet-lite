@@ -132,6 +132,14 @@ jobs:
         run: |
           uv run python -m examples.reference_subnet.run_lite --rounds 2 --block-time 0.25 --json ram.json
           { echo "## Lite RAM on ${{ matrix.os }}, Python ${{ matrix.python }}"; echo '```json'; cat ram.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # Phase 8D, Part B: every scenario in-process and on lnl-state, time and memory
+      # (tests/test_inprocess.py checks the two give the same results)
+      - name: In-process against server mode, time and memory
+        if: matrix.python == '3.13'
+        shell: bash
+        run: |
+          set -o pipefail
+          { echo "## In-process against server mode on ${{ matrix.os }}"; uv run python tools/inprocess_bench.py; } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The SDK on Windows, installed as QUICKSTART's clone steps do: our published, attested
   # bittensor-core wheel (verified), binaries only. Then the whole suite, Lite end to end
@@ -196,6 +204,10 @@ jobs:
           name: lite-ram-windows
           path: ram.json
           if-no-files-found: warn
+      - name: In-process against server mode, time and memory
+        run: |
+          set -o pipefail
+          { echo "## In-process against server mode on windows-latest"; uv run python tools/inprocess_bench.py; } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Spike 2 (docs/SPIKE.md): what the v11 SDK can do without a chain, and its memory cost.
   sdk-mock-probe:

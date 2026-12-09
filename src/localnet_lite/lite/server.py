@@ -5,7 +5,8 @@
 Every request runs to completion on one event loop, so each op is atomic and concurrent
 clients (miner, validator, ...) can't interleave half-applied writes (Spike 3). A clock
 produces a block every `block_time` seconds; each transaction also gets its own block
-(instant inclusion and finality, LITE_CHAIN_SPEC.md §6).
+(instant inclusion and finality, LITE_CHAIN_SPEC.md §6). With `--block-time 0` there is no
+clock: blocks come on demand (Server.on_demand), for deterministic, fast tests.
 
 When listening, it writes <state-dir>/state.json ({pid, host, port, network, ...}) and prints
 `LISTENING <port>`; on shutdown (op "shutdown", SIGTERM or Ctrl-C) it removes the file.
@@ -27,6 +28,9 @@ from . import wire
 from .state import Chain, LiteError
 
 LITE_NETWORK = "ws://lite.localnet-lite.invalid"  # a label, never "local" (spec §2)
+# With blocks on demand, the block time clients are told (the SDK computes a commit's drand
+# round from it): the fast tests' block time, so reveal rounds are a few seconds off.
+ON_DEMAND_BLOCK_TIME = 0.02
 
 
 class Server:
@@ -38,7 +42,7 @@ class Server:
         self.writers: set[asyncio.StreamWriter] = set()
         self.started = time.time()
         # processes connected through connect()/LiteSubstrate (they say hello), per connection
-        self.clients: dict[asyncio.StreamWriter, dict] = {}
+        self.clients: dict[object, dict] = {}
 
     async def _notify(self) -> None:
         async with self.new_block:
@@ -48,7 +52,27 @@ class Server:
         self.chain.produce_block()
         await self._notify()
 
+    @property
+    def on_demand(self) -> bool:
+        """block_time 0: no clock. Each transaction makes its block, as always, and each wait
+        for a block makes that block at once, so a run's blocks don't depend on timing."""
+        return self.block_time <= 0
+
+    async def _pulses_due(self, limit: float = 30.0) -> None:
+        """On demand, blocks run ahead of wall-clock time, and the drand beacon doesn't.
+        Before the next block, wait (at most `limit` s) for the pulses pending commits name,
+        so reveals land at the block they would on a chain whose beacon keeps up. Not when
+        the beacon can't be reached (drand_problem): then commits are dropped, as on Lite's
+        clock."""
+        deadline = time.monotonic() + limit
+        while self.chain.pulses_pending() and time.monotonic() < deadline:
+            if self.chain.drand_problem():
+                return
+            await asyncio.sleep(0.05)
+
     async def clock(self) -> None:
+        if self.on_demand:
+            return
         while True:
             await asyncio.sleep(self.block_time)
             await self.produce_block()
@@ -75,11 +99,15 @@ class Server:
             return None
         if op == "wait_block":  # long-poll: resolves once head > after
             after = int(args.get("after", self.chain.head))
+            if self.on_demand and self.chain.head <= after:
+                await self._pulses_due()
+                if self.chain.head <= after:  # another client's wait may have made it
+                    await self.produce_block()
             async with self.new_block:
                 await self.new_block.wait_for(lambda: self.chain.head > after)
             return self.chain.header(self.chain.head)
-        if op == "block_time":
-            return self.block_time
+        if op == "block_time":  # on demand: a nominal time, for the SDK's round arithmetic
+            return ON_DEMAND_BLOCK_TIME if self.on_demand else self.block_time
         if op == "stats":
             from localnet_lite.lite.memstats import memory_mb
 
@@ -107,28 +135,32 @@ class Server:
             entry["connections"] += 1
         return sorted(by_pid.values(), key=lambda c: c["pid"])
 
+    async def answer(self, op: str, args: dict, who: object) -> dict:
+        """One request's response, {"ok": ...}; the same for a socket client and for an
+        in-process one (lite/inprocess.py). `who` keys the client for `hello`."""
+        try:
+            if op == "hello":
+                self.clients[who] = {
+                    "pid": int(args["pid"]),
+                    "name": str(args.get("name") or "python"),
+                }
+                result = None
+            elif op == "clients":
+                result = self.connected()
+            else:
+                result = await self.dispatch(op, args)
+            return {"ok": True, "result": result}
+        except LiteError as e:
+            return {"ok": False, "error": str(e), "chain_error": e.name}
+        except Exception as e:  # report, keep serving
+            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         self.writers.add(writer)
         try:
             while line := await reader.readline():
                 req = wire.decode(line)
-                try:
-                    op, args = req["op"], req.get("args", {})
-                    if op == "hello":
-                        self.clients[writer] = {
-                            "pid": int(args["pid"]),
-                            "name": str(args.get("name") or "python"),
-                        }
-                        result = None
-                    elif op == "clients":
-                        result = self.connected()
-                    else:
-                        result = await self.dispatch(op, args)
-                    resp = {"ok": True, "result": result}
-                except LiteError as e:
-                    resp = {"ok": False, "error": str(e), "chain_error": e.name}
-                except Exception as e:  # report, keep serving
-                    resp = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+                resp = await self.answer(req.get("op"), req.get("args", {}), writer)
                 resp["id"] = req.get("id")
                 writer.write(wire.encode(resp))
                 await writer.drain()

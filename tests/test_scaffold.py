@@ -48,6 +48,7 @@ def test_new_subnet_renders_a_complete_project(tmp_path) -> None:
         "pyproject.toml",
         "scenario.yaml",
         "tests/test_miner.py",
+        "tests/test_on_chain.py",
         "tests/test_protocol.py",
     ]
     for f in root.rglob("*"):

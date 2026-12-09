@@ -1,0 +1,61 @@
+"""The whole subnet on a Lite chain inside the test: no `lnl up`, no Docker.
+
+localnet-lite's pytest fixtures (docs/PYTEST.md): `lite_chain` is a fresh chain per test,
+`lite_chain.client()` an SDK client on it, `dev_wallet("bob")` a dev account. Blocks come
+on demand, so waiting for the weights rate limit or two epochs takes well under a second.
+"""
+
+import asyncio
+import random
+
+import pytest
+
+bt = pytest.importorskip("bittensor")
+
+from __PACKAGE__ import miner, owner, validator  # noqa: E402
+from __PACKAGE__.chain import publishable_host  # noqa: E402
+
+
+@pytest.fixture
+def subnet(lite_chain, dev_wallet):
+    """The owner's subnet, with the miner registered, serving and published."""
+    owner_w, miner_w = dev_wallet("charlie"), dev_wallet("bob")
+    ip = publishable_host()  # the chain rejects 127.0.0.1
+    server = miner.MinerServer(miner_w.hotkey.ss58_address, ip).start()
+
+    async def setup() -> int:
+        async with lite_chain.client() as c:
+            net = int((await owner.create_subnet(c, owner_w)).data["netuid"])
+            await owner.activate_subnet(c, owner_w, net)
+            await miner.setup(c, miner_w, net, ip, server.port)
+            await miner.refresh(c, server, net)  # trust the owner, who validates
+            return net
+
+    yield {"netuid": asyncio.run(setup()), "owner": owner_w, "server": server}
+    server.stop()
+
+
+def test_the_validator_scores_the_miner_and_sets_weights(lite_chain, subnet):
+    async def one_round() -> dict:
+        async with lite_chain.client() as c:
+            return await validator.run_round(c, subnet["owner"], subnet["netuid"], random.Random(0))
+
+    result = asyncio.run(one_round())
+    assert result["set_weights"] is True
+    assert result["scores"][1] > 0.5  # uid 1, the miner: a correct, fast answer
+    assert subnet["server"].served == 1
+
+
+def test_the_miner_earns_after_two_epochs(lite_chain, lite_client, subnet):
+    net = subnet["netuid"]
+
+    async def one_round() -> None:
+        async with lite_chain.client() as c:
+            await validator.run_round(c, subnet["owner"], net, random.Random(0))
+
+    asyncio.run(one_round())
+    tempo = int(lite_client.query(bt.storage.SubtensorModule.Tempo, [net]))
+    lite_chain.warp(2 * tempo)  # the first epoch gives the owner stake, the second pays
+    assert lite_client.subnets.metagraph(net).neurons[1].incentive == 1.0
+    why = lite_chain.why(1, net)  # what `lnl why 1` prints
+    assert why["incentive"] == 1.0, str(why)

@@ -1316,6 +1316,15 @@ class Chain:
             want.add(now)
         return sorted(r for r in want if r not in self.pulses and r <= now)
 
+    def pulses_pending(self, ahead: int = 3) -> list[int]:
+        """Rounds that pending weight commits and timelocked commitments name, that Lite
+        hasn't stored yet and that are out within `ahead` rounds of now (on-demand blocks
+        wait for these; a round further off isn't waited for)."""
+        last = crv3.current_round(self.clock()) + ahead
+        want = {r for sn in self.subnets.values() for q in sn.commits.values() for *_, r in q}
+        want |= self.commitments.rounds_needed()
+        return sorted(r for r in want if r not in self.pulses and r <= last)
+
     def add_pulse(self, round_number: int, signature: str) -> None:
         self.pulses[int(round_number)] = signature
         while len(self.pulses) > crv3.KEEP_PULSES:

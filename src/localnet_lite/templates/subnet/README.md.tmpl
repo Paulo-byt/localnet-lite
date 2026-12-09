@@ -10,7 +10,8 @@ A Bittensor subnet scaffolded by `lnl new subnet` from Localnet Lite's reference
 - `__PACKAGE__/owner.py`: creates and activates the subnet.
 - `__PACKAGE__/chain.py`: one line picks the chain: `localnet_lite.connect()`.
 - `scenario.yaml`: the subnet's chain actions as a Localnet Lite scenario.
-- `tests/`: the protocol and the miner/validator HTTP exchange.
+- `tests/`: the protocol, the miner/validator HTTP exchange, and the whole subnet on a
+  Lite chain inside the test (`tests/test_on_chain.py`, Localnet Lite's pytest fixtures).
 
 ## Run it on Lite (no Docker, no Rust; works offline)
 
@@ -28,7 +29,7 @@ Then `lnl top` shows the subnet, both neurons and the weights; `lnl down` stops 
 ## Test it
 
 ```
-python -m pytest                          # protocol + signed HTTP exchange
+python -m pytest                          # protocol, HTTP exchange, the subnet on a chain
 lnl scenario run scenario.yaml            # the chain actions, on a private Lite chain
 ```
 

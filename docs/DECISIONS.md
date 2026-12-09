@@ -913,3 +913,24 @@ commit-reveal probe. The probe keeps its retries as a fallback. The SDK is not p
 
 **Cost.** Up to 3 s more per weight commit in Real mode. Lite never waits: it has no pool.
 
+## D26. In-process mode and blocks on demand (2026-12-09)
+
+**Decision.** `localnet_lite.connect(in_process=True)`, `LiteChain` and the pytest plugin
+run the Lite chain inside the caller's process. They use the same `Server` as `lnl up`, on
+an event loop of its own on one thread, and every request and result goes through the wire
+codec, so the transport is the only difference. A thread (not the caller's event loop)
+keeps requests serialized exactly as in the server, lets blocking helpers (`warp`, `why`)
+be called from a plain test, and works under any async framework or none.
+
+**Blocks on demand** (`block_time` 0, the default for in-process and the fixtures; also
+`lnl-state --block-time 0`): no clock; each transaction makes its block as before, and a
+wait for a block makes it at once. A run's blocks then don't depend on timing, so tests are
+fast and repeatable, and in-process and server mode can be compared field by field: CI does
+this for every scenario on three OSes (`tests/test_inprocess.py`). The drand beacon still
+runs on real time, so a block waits (at most 30 s) for pulses that pending commits name and
+that are out within about 9 s; offline it doesn't wait. The SDK is told a nominal 0.02 s
+block time, which it needs for its reveal-round arithmetic.
+
+**Why not the caller's event loop:** a sync test has none, and pytest-asyncio would become a
+requirement. **Why not a fresh `Chain` with direct method calls:** that would skip the
+server's request handling and wire types, and the equality proof would not cover it.

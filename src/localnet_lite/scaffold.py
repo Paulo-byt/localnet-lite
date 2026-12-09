@@ -61,6 +61,7 @@ def new_subnet(name: str, parent: Path) -> Path:
         ("scenario.yaml", "scenario.yaml"),
         ("tests/test_protocol.py.tmpl", "tests/test_protocol.py"),
         ("tests/test_miner.py.tmpl", "tests/test_miner.py"),
+        ("tests/test_on_chain.py.tmpl", "tests/test_on_chain.py"),
     ):
         files[Path(dest)] = tpl.joinpath(*src.split("/")).read_text(encoding="utf-8")
     for rel, text in files.items():

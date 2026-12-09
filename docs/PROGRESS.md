@@ -856,3 +856,27 @@ only. A test forbids `--extra-index-url` in both.
   - weights on mechanism 1 of a new Lite subnet;
   - the refusals.
 - WHY.md, FORK.md, LIMITATIONS (B8, B14, B16) and TROUBLESHOOTING updated.
+
+## Phase 8D, Part B (9 Dec): in-process mode and pytest fixtures
+
+- **`localnet_lite.connect(in_process=True)`** and **`LiteChain`** (`lite/inprocess.py`):
+  a Lite chain inside the caller's process. It runs `lnl up`'s own `Server` on a thread with
+  its own event loop, and every value goes through the wire codec, so only the transport
+  differs (D26).
+- **Blocks on demand** (`block_time` 0; the default in-process, and `lnl-state --block-time
+  0`): each transaction makes its block, and each wait makes the blocks it waits for, so
+  runs are fast and repeatable. Commit-reveal still waits for the real drand beacon.
+- **pytest plugin** (entry point `pytest11`, `pytest_plugin.py`): `lite_chain` (scope from
+  the ini option `lite_chain_scope`; `@pytest.mark.lite_chain(block_time=, fork=,
+  commit_reveal=)`), `lite_client` (a `bt.Subtensor`, blocking or awaited) and
+  `dev_wallet`. Helpers `lite_chain.warp(n)`, `lite_chain.why(uid)`, `advance`, `head`.
+  The plugin imports no bittensor until a fixture is used (tested).
+- **Same results as server mode:** every shipped scenario is run both ways and compared
+  field by field, on Linux, Windows and macOS (`tests/test_inprocess.py`, in the sdk jobs).
+- **Speed and memory** (`tools/inprocess_bench.py`, laptop): all 6 scenarios take 17.2 s
+  on the server and 7.0 s in-process (2.5x; 3 to 5x without commit-reveal, which waits for
+  drand). The peak is about 112 MB in 2 processes against about 65 MB in 1 process. CI
+  prints the same table on each OS.
+- **`lnl new subnet`** writes `tests/test_on_chain.py`: the owner, the miner and the
+  validator on a `lite_chain`, and the miner earning after two epochs. CI runs it.
+- docs/PYTEST.md (its first example runs as a test), and a QUICKSTART section.

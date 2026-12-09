@@ -10,6 +10,11 @@
 | real           | a client on the Real-mode endpoint (real_endpoint()), no public fallbacks |
 | anything else  | ValueError: never fall through to finney by accident                    |
 
+`connect(in_process=True)` ignores LNL_MODE: a client on a Lite chain inside this process
+(lite/inprocess.py), made when it connects and stopped when it closes; `chain=` shares a
+LiteChain instead; `block_time=` (default 0: blocks on demand), `fork=`, `commit_reveal=`
+go to the new chain.
+
 Only public SDK constructor parameters are used (network, substrate, fallback_endpoints,
 archive_endpoints); nothing in the SDK is patched (docs/LITE_CHAIN_SPEC.md §2).
 """
@@ -264,10 +269,34 @@ def _real_client_cls():
     return _real_client
 
 
+CHAIN_OPTIONS = ("block_time", "fork", "commit_reveal")
+
+
+def _in_process(kw: dict[str, Any]) -> tuple[tuple, dict] | None:
+    """(args, kwargs) for a client on an in-process chain, or None if not asked for."""
+    if not kw.pop("in_process", False):
+        for k in ("chain", *CHAIN_OPTIONS):
+            if k in kw:
+                raise TypeError(f"connect(): {k}= goes with in_process=True")
+        return None
+    from .lite.inprocess import InProcessSubstrate
+    from .lite.server import LITE_NETWORK
+
+    chain = kw.pop("chain", None)
+    options = {k: kw.pop(k) for k in CHAIN_OPTIONS if k in kw}
+    if chain is not None and options:
+        raise TypeError(f"connect(): {', '.join(options)} can't go with chain= (it's made)")
+    options.setdefault("block_time", 0)
+    return (LITE_NETWORK,), {**kw, "substrate": InProcessSubstrate(chain, **options)}
+
+
 def connect(network: str | None = None, **kw: Any):
     """An async `bt.Client`; LNL_MODE picks the backend (see the module docstring)."""
-    mode = _mode()
     import bittensor as bt
+
+    if (made := _in_process(kw)) is not None:
+        return bt.Client(*made[0], **made[1])
+    mode = _mode()
 
     args, kwargs = _kwargs(mode, network, kw)
     if mode == "real":
@@ -277,8 +306,11 @@ def connect(network: str | None = None, **kw: Any):
 
 def connect_blocking(network: str | None = None, **kw: Any):
     """A blocking `bt.Subtensor`; LNL_MODE picks the backend (see the module docstring)."""
-    mode = _mode()
     import bittensor as bt
+
+    if (made := _in_process(kw)) is not None:
+        return bt.Subtensor(*made[0], **made[1])
+    mode = _mode()
 
     args, kwargs = _kwargs(mode, network, kw)
     if mode == "real" and managed_link():

@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.3.0 (9 Dec 2026)
+
+Fits your workflow: pytest fixtures, a GitHub Action, every mechanism, and what mainnet's
+epochs say.
+
+- **pytest fixtures:** `lite_chain`, `lite_client` and `dev_wallet` put a Lite chain inside
+  the test process (entry point `pytest11`, no conftest). Blocks come on demand, so two
+  epochs take milliseconds and every run gives the same result. `lite_chain.warp(n)` and
+  `lite_chain.why(uid)` work as `lnl warp` and `lnl why` do. `lnl new subnet` projects get a
+  test that runs the whole subnet this way ([PYTEST.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/PYTEST.md)).
+- **In-process mode:** `localnet_lite.connect(in_process=True)` and `LiteChain`. It runs
+  the same server code as `lnl up` and gives the same result on every scenario, on Linux,
+  Windows and macOS.
+- **A GitHub Action** (`uses: Paulo-byt/localnet-lite@v0.3.0`): your tests and scenarios on
+  Lite, each neuron's incentive, dividends and emission in the job summary with `lnl why`
+  for every zero, and the incentive changes against your base branch on pull requests
+  ([ACTION.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/ACTION.md)). `lnl scenario report` is the same report on the command
+  line.
+- **Every mechanism:** `lnl fork` copies each mechanism of a multi-mechanism subnet, Lite's
+  epoch runs and folds them as the runtime does, and `lnl why --mechanism M` explains one
+  (a combined view without it).
+- **`lnl fork load --sample`:** a mainnet subnet 64 capture ships in the package, so fork,
+  warp and why work right after `pip install`, offline.
+- **Mainnet insights:** `lnl why`'s engine on every neuron of the 133 stored mainnet epochs.
+  81.3% of 34,159 miners earned no incentive, and for 80.3% of those no validator weighted
+  them ([mainnet_insights.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md)).
+- **Real mode:** weight commits are timed after a drand pulse, and not 2 or 3 blocks before
+  an epoch. This fixes the official localnet's "pool marked the extrinsic invalid" flake
+  ([pool_flake.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/pool_flake.md)).
+- `lnl --help` no longer shows `<bool>` beside flags.
+
 ## 0.2.0 (5 Dec 2026)
 
 Fork a real subnet, warp ahead, ask why.

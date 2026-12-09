@@ -1,6 +1,6 @@
 [project]
 name = "localnet-lite"
-version = "0.2.0"
+version = "0.3.0"
 description = "Test Bittensor subnets on a laptop: a lightweight simulated chain, a remote real chain, and a parity check between them."
 readme = "README.md"
 license = "MIT"

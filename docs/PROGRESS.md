@@ -994,3 +994,36 @@ only. A test forbids `--extra-index-url` in both.
 - LIMITATIONS: B17 (in-process, blocks on demand) and L26 (the pool flake, fixed).
 - Nothing left running on the laptop; the `lnl-real` codespace is Shutdown (not used in
   this phase).
+
+## 0.3.0 on PyPI (10 Dec)
+
+- The owner published 0.3.0 to PyPI (publish run 48490405109, from `c87afce`). The run's
+  `tag` job then created `v0.3.0` at that commit, as designed.
+- **Install from the index** with index `pypi` and 0.3.0 (run 48492273946): all 7
+  Python/OS jobs passed first time. Each one also ran `lnl fork load --sample`, `lnl why`,
+  `lnl warp` and `lnl why` from the installed package: 7 OK, none skipped.
+- **The released Action by its tag:** `action-release.yml` uses
+  `Paulo-byt/localnet-lite@v0.3.0` exactly as docs/ACTION.md shows (run 48492613968). It
+  installed 0.3.0 from PyPI, ran a scaffolded subnet's tests and every scenario, and passed on
+  Linux, Windows and macOS.
+
+## After 0.3.0 (10 Dec): a shorter landing page, `lnl --help` in two groups
+
+- **The landing page is a short pitch,** about 550 words:
+  - the hero;
+  - fork, warp and why in three commands;
+  - mainnet insights, with the chart as an image file, so its breakdown is no longer in the
+    page source twice;
+  - "Fits your workflow": pip, pytest and the Action;
+  - a proof strip of 6 linked numbers;
+  - install, with Windows and macOS/Linux side by side;
+  - the footer, with the disclosure.
+- **The rest is one click away:**
+  - the full evidence table, every row kept, and the first-session replay are on `proof.html`;
+  - the Windows wheel's checksum and attestation check are in the QUICKSTART.
+- Checked at phone and desktop widths; the site tests check the page's length, section order
+  and links.
+- **`lnl --help`** lists "Start here" (doctor, up, down, status, top), then "Go further" (fork,
+  warp, why, parity, scenario, new), then a line on Real mode (`lnl up --real`). No command
+  was removed or renamed (tested). The README's command table and the QUICKSTART use the same
+  two groups.

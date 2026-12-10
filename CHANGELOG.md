@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2 (10 Dec 2026)
+
+- **`lnl why` fits your terminal,** down to 80 columns, in every view (`--detail`,
+  `--mechanism`, several mechanisms). Long lines wrap at spaces, never inside a word, and
+  continue indented under themselves. Wide terminals keep them whole. `--json` is unchanged.
+  A miner row now shows its share of the ranks first, then any consensus trim.
+- `lnl fork load` and `lnl status` wrap the same way at narrow widths.
+
 ## 0.3.1 (10 Dec 2026)
 
 A small release: the simple path first.

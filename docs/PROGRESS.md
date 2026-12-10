@@ -1037,3 +1037,18 @@ only. A test forbids `--extra-index-url` in both.
   `lnl warp` and `lnl why` from the installed package: 7 OK, none skipped.
 - The Action snippets in the docs stay on `@v0.3.0`: that tag still works, and 0.3.1
   changes only `lnl --help` and docs.
+
+## 0.3.2 (10 Dec): `lnl why` fits the terminal
+
+- `lnl why` (default, `--detail`, `--mechanism`, and the combined view of several
+  mechanisms) is laid out to the terminal's width, down to 80 columns. Long lines wrap at
+  spaces only, never inside a word or inside a glued phrase such as "-> 5.5% of all ranks",
+  and each continuation is indented under its own line. One column is kept free for Windows
+  consoles. Wide terminals keep lines whole. `--json` is unchanged.
+- A miner row now reads `-> 5.5% of all ranks; consensus trimmed it by 4.6e-06`: the share
+  first, then the trim note, so the row breaks there instead of after the arrow.
+- `lnl fork load` and `lnl status` print through the same layout (`textfit.fit`): bullets
+  get a hanging indent, and commands like `lnl down` never split. `lnl warp`, `lnl top` and
+  `lnl doctor` were checked at 80 columns and already fit.
+- Tests: every view at 80, 100 and 140 columns, with the same words in the same order as the
+  unwrapped text (`tests/test_why_width.py`).

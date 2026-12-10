@@ -70,7 +70,7 @@
   },
   {
     "number": "4,100,022,880 rao",
-    "shows": "Per-epoch emission Lite computes for the owner and the miner in basic.yaml, equal to the official localnet's to the rao (live codespace report; also checked on every push). Yuma consensus and the coinbase are ported from the runtime's source",
+    "shows": "Per-epoch emission Lite computes for the owner and the miner in basic.yaml, equal to the official localnet's to the rao (the smallest unit, a billionth of a token) (live codespace report; also checked on every push). Yuma consensus and the coinbase are ported from the runtime's source",
     "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt#L45",
     "more": [
       {

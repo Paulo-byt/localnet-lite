@@ -129,3 +129,24 @@ def test_html_is_well_formed(tmp_path) -> None:
 
     P().feed(page)
     assert stack == []
+
+
+def test_the_hero_replays_a_real_fork_warp_why_session(tmp_path) -> None:
+    """The hero terminal: demo.ps1 -Fork's commands, recorded on the Windows laptop."""
+    fork = json.loads((ROOT / "site" / "transcript-fork.json").read_text(encoding="utf-8"))
+    assert fork["flow"] == "fork" and fork["os"].startswith("Windows")
+    assert [e["cmd"] for e in fork["entries"]] == load_script("capture_transcript").FORK_COMMANDS
+    assert all(e["exit"] == 0 for e in fork["entries"])
+    text = json.dumps(fork)
+    assert not re.search(r"(?i)\\Users\\|/home/|/Users/", text), "personal path"
+    assert "replays exactly" in text and "Warped 361 blocks" in text
+    page = built(tmp_path)
+    hero = page[: page.index("<h2>")]  # everything above the first section
+    assert "only the waiting is sped up." in hero and fork["commit"] in hero
+    assert 'data-transcript="fork-data"' in hero
+    for button in ("Install (PyPI)", "Quickstart", "GitHub", "Try in GitHub Codespaces"):
+        assert f">{button}</a>" in hero, button
+    assert "LIMITATIONS.md" not in hero  # one click away, in Proof and the footer instead
+    footer = page[page.index("<footer>") :]
+    assert "LIMITATIONS.md" in footer and "Hackathon disclosure" in footer
+    assert "29&nbsp;Nov 2026" in footer and "Claude Code" in footer

@@ -1,7 +1,8 @@
 name: Landing page
 
 # Part D: build the landing page (site/) and deploy it to GitHub Pages.
-# The terminal transcript is the committed site/transcript.json: a real session recorded on
+# The terminal transcripts are the committed site/transcript.json and site/transcript-fork.json
+# (the hero: demo.ps1 -Fork's commands): real sessions recorded on
 # the 7.9 GB Windows test laptop with scripts/capture_transcript.py (the page names the machine
 # and links the commit it was recorded at). It isn't re-recorded here, because a Linux runner
 # with 16 GB and Docker isn't the machine the page is about. Deploying needs GitHub Pages switched on

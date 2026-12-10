@@ -306,7 +306,8 @@ def markdown(s: dict) -> str:
 
 def svg(s: dict) -> str:
     """A static bar: every miner by outcome, readable on light and dark pages."""
-    w, bar_y, bar_h, left = 760, 70, 46, 20
+    # 600 wide, so that the legend stays readable when a phone scales it down
+    w, bar_y, bar_h, left = 600, 72, 46, 20
     width = w - 2 * left
     total = s["miners"]
     parts, x = [], float(left)
@@ -324,20 +325,20 @@ def svg(s: dict) -> str:
             f'<text x="{left + 22}" y="{ly}" class="t">{LABELS[k]}: {v:,} ({pct(v, total)})</text>'
         )
     h = 150 + 24 * len(s["outcomes"]) + 10
-    title = (
-        f"How incentive is distributed on mainnet: {s['miners']:,} miners, "
-        f"{s['subnets']} subnets, {s['captured']['from'][:10]}"
+    title = "How incentive is distributed on mainnet"
+    sub = (
+        f"{s['miners']:,} miners, {s['subnets']} subnets, {s['captured']['from'][:10]}: "
+        "each one's outcome in its latest epoch"
     )
-    sub = "Each miner's outcome in its subnet's latest epoch, by the first cause lnl why gives"
     return (
         "\n".join(
             [
                 f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
-                f'viewBox="0 0 {w} {h}" role="img" aria-label="{title}">',
+                f'viewBox="0 0 {w} {h}" role="img" aria-label="{title}: {sub}">',
                 "<style>.t{font:14px sans-serif;fill:#222}"
                 ".h{font:bold 16px sans-serif;fill:#222}</style>",
                 f'<rect width="{w}" height="{h}" fill="#fff"/>',
-                f'<text x="{left}" y="34" class="h">{title}</text>',
+                f'<text x="{left}" y="32" class="h">{title}</text>',
                 f'<text x="{left}" y="56" class="t">{sub}</text>',
                 *parts,
                 *legend,

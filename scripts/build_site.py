@@ -47,37 +47,36 @@ def evidence_rows(rows: list[dict]) -> str:
     return "\n".join(out)
 
 
+def commit_link(t: dict, text: str) -> str:
+    url = f"https://github.com/Paulo-byt/localnet-lite/commit/{html.escape(t['commit'])}"
+    return f'<a href="{url}">{text}</a>'
+
+
+def fork_caption(t: dict) -> str:
+    """The hero replay's one line; "Real output" links the commit it was recorded at."""
+    machine = html.escape(t["machine"])
+    return f"{commit_link(t, 'Real output')} from {machine}; only the waiting is sped up."
+
+
 def caption(t: dict) -> str:
-    """Where the transcript came from, and what a reader needs to read it right."""
-    commit = (
-        f'commit <a href="https://github.com/Paulo-byt/localnet-lite/commit/'
-        f'{html.escape(t["commit"])}"><code>{html.escape(t["commit"][:7])}</code></a>'
-    )
+    """The first-session replay: where it came from, and what could confuse a reader."""
+    short = f"<code>{html.escape(t['commit'][:7])}</code>"
     if t.get("run_url"):
-        where = (
-            f"recorded by CI on {html.escape(t['os'])} ({commit}, {link(t['run_url'], 'the run')})"
-        )
+        where = f"Recorded by CI on {html.escape(t['os'])}, at commit {commit_link(t, short)}"
+        where += f" ({link(t['run_url'], 'the run')})."
     else:
-        os_ = "" if t["os"] in t["machine"] else f" ({html.escape(t['os'])})"
-        where = f"recorded on {html.escape(t['machine'])}{os_}, at {commit}"
-    out = [f"A real session {where}. Output is as recorded; only the waiting is sped up."]
+        where = f"Recorded on {html.escape(t['machine'])}, at commit {commit_link(t, short)}."
+    out = [where]
     cmds = [e["cmd"] for e in t["entries"]]
-    if any(c.startswith("lnl scenario run") for c in cmds):
+    if any(c.startswith("lnl scenario run") for c in cmds) and "lnl status" in cmds:
         out.append(
-            "<code>lnl scenario run</code> runs on its own temporary chain, so its subnet "
-            "never appears in <code>lnl status</code>."
-        )
-    if "lnl status" in cmds:
-        out.append(
-            "The RSS in <code>lnl status</code> is the chain process alone; a chain, a miner "
-            "and a validator together use about 170&nbsp;MB."
+            "<code>lnl scenario run</code> uses its own temporary chain, so its subnet isn't "
+            "in <code>lnl status</code>, which shows the chain process alone (a chain, a miner "
+            "and a validator together use about 170&nbsp;MB)."
         )
     doctor = next((e["output"] for e in t["entries"] if e["cmd"] == "lnl doctor"), "")
     if re.search(r"Docker\s*[│|]\s*found", doctor):
-        out.append(
-            "Docker happens to be installed on this machine: doctor only reports it, and Lite "
-            "never uses it."
-        )
+        out.append("Docker is installed on this machine, but Lite never uses it.")
     return " ".join(out)
 
 
@@ -85,12 +84,17 @@ def build(out: Path) -> Path:
     page = (SITE / "index.html").read_text(encoding="utf-8")
     t = json.loads((SITE / "transcript.json").read_text(encoding="utf-8"))
     ev = json.loads((SITE / "evidence.json").read_text(encoding="utf-8"))
+    fork = json.loads((SITE / "transcript-fork.json").read_text(encoding="utf-8"))
     data = json.dumps({"entries": t["entries"]}).replace("</", "<\\/")
+    fork_data = json.dumps({"entries": fork["entries"]}).replace("</", "<\\/")
     fills = {
         "<!--TRANSCRIPT-->": transcript_text(t),
         "<!--DATA-->": data,
         "<!--EVIDENCE-->": evidence_rows(ev),
         "<!--CAPTION-->": caption(t),
+        "<!--FORK_TRANSCRIPT-->": transcript_text(fork),
+        "<!--FORK_DATA-->": fork_data,
+        "<!--FORK_CAPTION-->": fork_caption(fork),
         # the mainnet insights chart, inlined: nothing on the page is fetched from elsewhere
         "<!--INSIGHTS_CHART-->": (ROOT / "docs" / "evidence" / "mainnet_insights.svg")
         .read_text(encoding="utf-8")
@@ -108,6 +112,7 @@ def build(out: Path) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(page, encoding="utf-8")
     (out / "transcript.json").write_text(json.dumps(t, indent=2), encoding="utf-8")
+    (out / "transcript-fork.json").write_text(json.dumps(fork, indent=2), encoding="utf-8")
     return out / "index.html"
 
 

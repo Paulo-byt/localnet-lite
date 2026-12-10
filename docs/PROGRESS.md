@@ -1027,3 +1027,13 @@ only. A test forbids `--extra-index-url` in both.
   warp, why, parity, scenario, new), then a line on Real mode (`lnl up --real`). No command
   was removed or renamed (tested). The README's command table and the QUICKSTART use the same
   two groups.
+
+## 0.3.1 on PyPI (10 Dec)
+
+- The owner published 0.3.1 to PyPI (publish run 48498944129, from `aecbfa7`), and the
+  run's `tag` job created `v0.3.1` at that commit.
+- **Install from the index** with index `pypi` and 0.3.1 (run 48502330680): all 7
+  Python/OS jobs passed first time. Each one also ran `lnl fork load --sample`, `lnl why`,
+  `lnl warp` and `lnl why` from the installed package: 7 OK, none skipped.
+- The Action snippets in the docs stay on `@v0.3.0`: that tag still works, and 0.3.1
+  changes only `lnl --help` and docs.

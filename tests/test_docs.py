@@ -254,3 +254,20 @@ def test_ci_covers_every_python_the_package_allows(workflow, job) -> None:
             assert (os_, py) in pairs, (workflow, job, os_, py)
     windows = {py for os_, py in pairs if os_ == "windows-latest"}
     assert windows <= {"3.13"}, windows
+
+
+def test_the_readme_discloses_what_predates_or_isnt_ours() -> None:
+    """The hackathon disclosure: first commit, the ported runtime and its commit, what we use
+    but didn't write with licences, and the AI assistance."""
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    sec = text[text.index("## Hackathon disclosure") : text.index("## License")]
+    for needed in ("e8a1beb", "29 Nov 2026", "27 Nov 2026", "RaoFoundation/subtensor",
+                   "24e1fc7b", "Apache-2.0", "bittensor SDK", "bittensor-core",
+                   "subtensor-localnet", "MIT", "BSD-3-Clause", "Claude Code"):  # fmt: skip
+        assert needed in sec, needed
+    # the README top is the hero the landing page shows (it is the PyPI page)
+    top = text[: text.index("## Quick start")]
+    site = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+    for phrase in ("needs Docker or a Rust build", "133 of 133 subnets, exactly",
+                   "Install (PyPI)", "Try in GitHub Codespaces"):  # fmt: skip
+        assert phrase in top and phrase in site, phrase

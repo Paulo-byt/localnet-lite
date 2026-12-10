@@ -5,9 +5,20 @@
 [![Docs run as written](https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml/badge.svg?event=push)](https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Paulo-byt/localnet-lite)
 
-Test a Bittensor subnet on an ordinary laptop, including 8 GB Windows machines (developed and
-measured on a [7.9 GB Windows 11 laptop](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md)), without Docker and without
-building the Rust chain locally.
+**Test Bittensor subnets on an ordinary laptop.**
+
+Bittensor's local chain needs Docker or a Rust build, and its guides don't cover Windows:
+[on an 8 GB laptop with a browser and editor open, it's out of reach](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/PROPOSAL.md#1-the-problem).
+Localnet Lite runs a chain, a miner and a validator in
+[about 170 MB](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d9-measured-lite-ram-doctors-threshold-2026-11-29-supersedes-d4s-20-gb),
+with no Docker and no Rust. And it matches mainnet:
+[133 of 133 subnets, exactly](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md).
+
+**[Install (PyPI)](https://pypi.org/project/localnet-lite/)** ·
+**[Quickstart](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/QUICKSTART.md)** ·
+**[GitHub](https://github.com/Paulo-byt/localnet-lite)** ·
+**[Try in GitHub Codespaces](https://codespaces.new/Paulo-byt/localnet-lite)** ·
+[Landing page](https://paulo-byt.github.io/localnet-lite/)
 
 **Installing from PyPI:** the plain `pip install localnet-lite` that PyPI shows installs only
 the `lnl` tool, without the bittensor SDK. The full install adds the `[sdk]` extra:
@@ -86,28 +97,18 @@ lnl warp 5000               # every block runs: epochs, emission, immunity; 2 s 
 lnl why 21 --netuid 64      # why uid 21 got its incentive, dividends and emission
 ```
 
-- **[`lnl fork`](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/FORK.md)** starts Lite from one mainnet subnet as it stood at its
-  latest epoch: every neuron as a stand-in with its stake, weights and bonds. Your own miner
-  or validator registers and runs against it. Everything approximated is listed.
-- **[`lnl warp`](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WARP.md)** fast-forwards Lite, and connected miners and validators
-  keep working through it.
-- **[`lnl why`](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WHY.md)** explains in plain words:
-  - which validators weighted a neuron, and with how much stake;
-  - what consensus clipped;
-  - what was dropped, and why;
-  - which bonds paid its dividends.
+- **[`lnl fork`](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/FORK.md)** copies one mainnet subnet onto your laptop: every
+  neuron, with its stake, weights and bonds. Your own miner or validator joins it. Anything
+  approximated is listed.
+- **[`lnl warp`](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WARP.md)** fast-forwards the chain, block by block, while your
+  miner and validator keep running.
+- **[`lnl why`](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WHY.md)** explains, in plain words, why a neuron earned what it
+  did: who weighted it, what consensus cut, and which bonds paid it. It works on Lite, on a
+  fork, and (with `--real`) on an epoch read off a real chain.
 
-  It works on Lite and on a fork, and with `--real` it replays an epoch read off a real chain.
-
-It rests on one measured fact: **every mainnet subnet's latest epoch, 133 of 133, replays
-through Lite's Yuma exactly**: 364,432 of 364,432 stored values, in all four consensus
-variants mainnet runs. One input isn't stored on chain, the epoch's emission budget, so it's
-recovered from the chain's own outputs. 285,908 of the values don't depend on it at all:
-incentive, consensus, bonds, dividends, trust, permits, activity and stake weight. A test shows
-they're unchanged whatever the budget. 35,596 (each miner's paid units) take their total from
-the chain's event, so only their split is checked. 42,928 (emission, and the subnet-level
-values of the 10 two-mechanism subnets) use the recovered budget, so they show consistency
-([how, and why it isn't circular](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md#is-it-circular)).
+All 133 mainnet subnets' latest epochs replay through Lite exactly, including 285,908 values
+Lite computes from the chain's inputs alone
+([the evidence, and why it isn't circular](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md)).
 
 ### Fits your workflow
 
@@ -178,7 +179,7 @@ Each claim links to the run or file that shows it.
 
 | Claim | Evidence |
 |---|---|
-| Lite and the official localnet agree on every field parity compares, in every scenario: steps, Yuma's consensus, incentive, dividends, emission and bonds, every stake to the rao, and every pool, three subnets emitting at once included. Each scenario runs on its own fresh official localnet, 0 expected differences ([staking_gap.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/staking_gap.md), [run 47331475059](https://github.com/Paulo-byt/localnet-lite/actions/runs/47331475059)) | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt) |
+| Lite and the official localnet agree on every field parity compares, in every scenario: steps, Yuma's consensus, incentive, dividends, emission and bonds, every stake to the smallest unit (the rao, a billionth of a token), and every pool, three subnets emitting at once included. Each scenario runs on its own fresh official localnet, 0 expected differences ([staking_gap.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/staking_gap.md), [run 47331475059](https://github.com/Paulo-byt/localnet-lite/actions/runs/47331475059)) | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt) |
 | Every mainnet subnet's latest epoch replays through Lite's Yuma exactly: 133 of 133 subnets, 364,432 of 364,432 stored values, in all four consensus variants mainnet runs (classic Yuma, Yuma3, Yuma3 with liquid alpha, Null), mainnet runtime spec 498. The epoch's emission budget isn't stored on chain and is recovered from the chain's own outputs. 285,908 values are independent of it: incentive, consensus, bonds, dividends, trust, permits, activity and stake weight. 35,596 miner payouts take their total from the chain's event. 42,928 (emission, and two-mechanism subnets' folded values) use it: a consistency check | [mainnet_yuma.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md), [capture run 47485678579](https://github.com/Paulo-byt/localnet-lite/actions/runs/47485678579); every push replays all 133 offline ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)) |
 | `lnl why` on every neuron of the 133 stored mainnet epochs (34,159 miners): when a miner earned no incentive, the usual reason (80.3% of cases) was that no validator weighted it. Aggregate only, with the context the data can't separate (winner-takes-all designs, owner-hotkey burns, idle and new uids). Only values independent of the emission budget are used, and each epoch's replayed incentive is checked against mainnet's first | [mainnet_insights.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md), [per-subnet data](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.json); regenerated offline on every push ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)) |
 | In-process mode (`connect(in_process=True)`, the pytest fixtures) gives exactly the same result as `lnl up`'s chain on every shipped scenario, on Linux, Windows and macOS | [tests/test_inprocess.py](https://github.com/Paulo-byt/localnet-lite/blob/main/tests/test_inprocess.py), every push ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml): sdk jobs) |
@@ -188,7 +189,7 @@ Each claim links to the run or file that shows it.
 | `lnl warp`: a warp leaves exactly the state the same blocks made one by one would; a client is answered within 1 s throughout a long warp | [tests/test_warp.py](https://github.com/Paulo-byt/localnet-lite/blob/main/tests/test_warp.py) |
 | Real mode works end to end on a live codespace: node ready in about 80 s warm and 130 s cold; the `gh` forwarder uses about 40 MB on the laptop | [live run, 1 Dec](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/real_mode_live_2026-12-01.md), [first run, 30 Nov](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/real_mode_live_2026-11-30.md) |
 | Neuron registration through a remote link was fixed after a root-cause investigation: 0 of 20 landed before; 15 of 15 since, all on the first attempt, in the permanent CI test through a 300 ms-RTT proxy (30 Nov to 2 Dec) | [investigation](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/registration_investigation.md), [every CI run](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/remote_link_ci_history.md) |
-| Chain + miner + validator together use about 170 MB of RAM; the chain process alone (the RSS `lnl status` shows) peaks at about 30–46 MB | [DECISIONS.md D9](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md), re-measured on 9 Dec after Phase 8D (7 runs on the laptop): 170.1 to 170.8 MB, unchanged; no process left behind in any run |
+| Chain + miner + validator together use about 170 MB of RAM; the chain process alone (the memory `lnl status` shows) peaks at about 30–46 MB | [DECISIONS.md D9](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md), re-measured on 9 Dec after Phase 8D (7 runs on the laptop): 170.1 to 170.8 MB, unchanged; no process left behind in any run |
 | Every scenario, and a freshly scaffolded subnet's, runs end to end on Lite on Windows with the real SDK (7 of 7) | [CI: sdk-windows, 4 Dec](https://github.com/Paulo-byt/localnet-lite/actions/runs/47337527199/job/145056600790) |
 | The miner and validator run natively on Windows (for development) | [CI: sdk-windows](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml) |
 | A Windows build of `bittensor-core`, built in CI from the official sdist, with checksums and a provenance attestation | [release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5), [windows-wheel.yml](https://github.com/Paulo-byt/localnet-lite/blob/main/.github/workflows/windows-wheel.yml) |
@@ -264,6 +265,41 @@ uv run ruff format --check .
 ```
 
 Repository rules for contributors (and for AI assistants) are in [CLAUDE.md](https://github.com/Paulo-byt/localnet-lite/blob/main/CLAUDE.md).
+
+## Hackathon disclosure
+
+**Built during the hackathon.** The repository's first commit is `e8a1beb`, on 29 Nov 2026,
+after the hackathon started on 27 Nov 2026. Every file's history starts then or later, and no
+third-party code is copied into the repository. So nothing here predates the hackathon.
+
+**Ported, not invented.** Lite's Yuma epoch, emission, subnet pools, registration, weights and
+commit-reveal rules, and related chain logic are ported to Python from the official subtensor
+runtime source: `RaoFoundation/subtensor` at commit `24e1fc7b` (Apache-2.0). Mainnet's
+runtime (spec 498, commit `d0263cbc3f`) runs the same epoch code
+([D12](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d12-yuma-consensus-and-the-coinbase-ported-from-the-runtime-2026-12-01),
+[D24](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d24-mainnet-runs-the-same-epoch-code-lites-yuma-replays-it-2026-12-05)).
+Our work is the port, its tests, the parity checks against the official localnet, the mainnet
+replay checks, and the tool around it: the CLI, Real mode, fork, warp and why, the pytest
+fixtures, the GitHub Action and the Windows wheel build.
+
+**Used, not written** (each unmodified, under its own licence):
+
+| What | Licence | How we use it |
+|---|---|---|
+| bittensor SDK | Apache-2.0 | A dependency; the version is pinned in one place, the `sdk` extra in [pyproject.toml](https://github.com/Paulo-byt/localnet-lite/blob/main/pyproject.toml) |
+| bittensor-core (the SDK's native part) | Apache-2.0 | Its PyPI sdist, compiled for Windows in our CI ([windows-wheel.yml](https://github.com/Paulo-byt/localnet-lite/blob/main/.github/workflows/windows-wheel.yml)) and published with checksums and an attestation |
+| Official subtensor localnet image (`ghcr.io/raofoundation/subtensor-localnet`, pinned by digest) | Apache-2.0 | Real mode and CI's parity checks |
+| subtensor's `FakeSubstrate` test harness | Apache-2.0 | Fetched by CI at the same commit and checked by SHA-256, not copied in |
+| typer, rich, pydantic, PyYAML | MIT | Dependencies |
+| psutil | BSD-3-Clause | Dependency |
+| Desearch (subnet 22), Numinous, the bittensor subnet template | MIT | CI fetches them at pinned commits and runs their code on Lite, to check compatibility; not copied in |
+| drand quicknet beacon | (a public service) | Commit-reveal reads its pulses, as the real chain does |
+| Mainnet data | (public chain state) | Read-only captures of 133 subnets, the test fixtures |
+
+Tooling: uv, GitHub Actions (each pinned by commit SHA) and GitHub Codespaces.
+
+**AI assistance.** Built with AI coding assistance (Claude Code), with every change tested in
+CI.
 
 ## License
 

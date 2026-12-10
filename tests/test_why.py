@@ -73,7 +73,10 @@ def test_a_clipped_weight_and_zero_incentive(two_validators) -> None:
     assert w["clipped_to"] == 0.0 and m3["as_miner"]["clipped"] == 1
     assert m3["zero"]["incentive"].startswith("consensus for it is 0")
     text = why.render(m3)
-    assert "consensus cut it to 0.0000" in text and "Incentive is 0: consensus for it is 0" in text
+    assert (
+        "consensus cut it to 0.0000" in text
+        and "Incentive is 0 because consensus for it is 0" in text
+    )
 
     m2 = c.op_why(net, 2)
     assert m2["incentive_u16"] == 65535  # m3's rank is 0, so all of it is m2's

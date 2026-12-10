@@ -101,3 +101,66 @@ def test_fit_wraps_at_spaces_and_never_splits_a_glued_phrase() -> None:
     first, rest = bullet.splitlines()
     assert first.startswith("  - ") and rest.startswith("      ")  # hanging indent
     assert fit(line, None) == line.replace(NB, " ")  # no width: lines left as they are
+
+
+REASONS = {
+    "incentive": [
+        "no validator with a permit gave it any weight",
+        "consensus for it is 0: validators holding more than 50% of the active stake gave it no "
+        "weight, so every weight it got was clipped to 0",
+        "every weight it was given was dropped before consensus (from validators without a permit)",
+        "only validators with no active stake weighted it (inactive, or no stake counted)",
+        "its rank rounds to 0 at u16 precision",
+    ],
+    "dividends": [
+        "it has no validator permit, so it holds no bonds",
+        "it is inactive: it last set weights at block 8085461, more than 5000 blocks (the "
+        "activity cutoff) before the epoch",
+        "none of its stake counts (below the stake threshold)",
+        "it holds no bonds yet (no weights kept on any miner)",
+        "its bonds are on miners whose incentive is 0",
+        "Null consensus pays dividends by stake, and it has none",
+    ],
+}
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_every_zero_reason_reads_as_one_sentence(width: int) -> None:
+    """Each reason `lnl why` can give, in its text view: "<X> is 0 because <reason>.", with
+    at most one colon, laid out to the width. --json keeps the reason's own words."""
+    base = forked("sn64")[0].op_why(64, 1)  # a validator: both reasons get printed
+    base["as_validator"]["permit"] = True
+    cases = [("incentive", r) for r in REASONS["incentive"]]
+    cases += [("dividends", r) for r in REASONS["dividends"]]
+    cases.append(
+        (
+            "incentive",
+            "Null consensus: only the highest-stake neuron (uid 0) sets incentive, and it gave "
+            "this neuron no weight",
+        )
+    )
+    for kind, reason in cases:
+        r = json.loads(json.dumps(base))
+        r["zero"] = {kind: reason}
+        if kind == "incentive":
+            r["as_miner"]["weighted_by"] = []
+            r["as_miner"]["dropped"] = []
+            r["as_validator"]["permit"] = False
+            r["dividends_u16"] = 0
+        flat = why.render(r)
+        head = "Incentive is 0 because " if kind == "incentive" else "Dividends are 0 because "
+        (sentence,) = [line.strip() for line in flat.splitlines() if head in line]
+        assert sentence.count(":") <= 1, sentence  # never "is 0: ...: ..."
+        if reason.startswith("Null consensus: only "):
+            assert sentence == head + "under Null consensus only " + reason[21:] + "."
+        else:
+            assert sentence == head + reason + "."
+        text = why.render(r, width=width)
+        assert max(len(line) for line in text.splitlines()) < width
+        assert text.split() == flat.split()
+
+
+def test_json_keeps_each_reason_word_for_word() -> None:
+    """--json is unchanged: the reasons in `zero` are _zero_reasons' own words."""
+    r = forked("sn64")[0].op_why(64, 21)
+    assert r["zero"]["dividends"].startswith("it is inactive: it last set weights at block ")

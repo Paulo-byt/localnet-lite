@@ -56,8 +56,8 @@ Why uid 21 (5EUtk2...ri6a) on subnet 64 got what it got, epoch at block 9653803
   Its incentive is its share of all ranks: 0.2449.
 
   As a validator: inactive, validator permit, 0.0% of the active stake, trust 0.000.
-  Dividends are 0: it is inactive: it last set weights at block 8085461, more than 5000 blocks (the
-      activity cutoff) before the epoch.
+  Dividends are 0 because it is inactive: it last set weights at block 8085461, more than 5000
+      blocks (the activity cutoff) before the epoch.
 ```
 
 And a validator, uid 1 on the same subnet, after `lnl warp`:

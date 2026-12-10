@@ -208,6 +208,24 @@ def _zero_reasons(inp, t, out, uid, miner, validator) -> dict:
     return reasons
 
 
+# How the text view says these (the --json reasons stay as _zero_reasons words them)
+_DROPPED = {
+    "permit": "weights from validators without a permit",
+    "self": "self-weights",
+    "outdated": "weights set before it last registered",
+    "commit": "weights committed before it last registered",
+}
+_NO_EFFECT = {"inactive": "it is inactive", "no stake counted": "none of its stake counts"}
+
+
+def _because(reason: str) -> str:
+    """A --json reason as the clause after "Incentive is 0 because" (no second colon)."""
+    null = "Null consensus: only "
+    if reason.startswith(null):
+        return "under Null consensus only " + reason[len(null) :]
+    return reason
+
+
 _DROP = {
     "permit": "from validators without a permit",
     "self": "self-weights",
@@ -278,11 +296,11 @@ def render(r: dict, detail: bool = False, width: int | None = None) -> str:
     if r.get("mechanism") is not None:
         share = r.get("mechanism_share")
         part = f", {_pct(share)} of the subnet's emission" if share is not None else ""
-        lines.insert(2, f"  Mechanism {r['mechanism']}{part}; the subnet folds its mechanisms.")
+        lines.insert(2, f"  Mechanism {r['mechanism']}{part}; the subnet combines its mechanisms.")
     m, v, zero = r["as_miner"], r["as_validator"], r["zero"]
     if r["consensus_type"] == "Null":
-        lines += ["", f"  Null consensus: uid {r['null_winner']}, the highest stake, alone sets "
-                  "incentive; dividends follow stake."]  # fmt: skip
+        lines += ["", f"  Null consensus: uid {r['null_winner']}, which has the highest stake, "
+                  "alone sets incentive; dividends follow stake."]  # fmt: skip
 
     # miner
     head = len(lines)
@@ -296,7 +314,7 @@ def render(r: dict, detail: bool = False, width: int | None = None) -> str:
         rows = m["weighted_by"] if detail else m["weighted_by"][:SHOW]
         for w in rows:
             kept = _cut(w["weight"], w["clipped_to"])
-            note = f"  ({w['no_effect']}: no effect)" if w["no_effect"] else ""
+            note = f"  (no effect: {_NO_EFFECT[w['no_effect']]})" if w["no_effect"] else ""
             lines.append(
                 f"    uid {w['validator']:<4} stake {_pct(w['stake_share']):>6}   "
                 f"weight {w['weight']:.4f}   ->{NB}{_pct(w['share_of_ranks'])} of all ranks"
@@ -310,10 +328,10 @@ def render(r: dict, detail: bool = False, width: int | None = None) -> str:
         for d in m["dropped"]:
             by.setdefault(d["reason"], []).append(str(d["validator"]))
         for reason, uids in by.items():
-            lines.append(f"    Dropped: weights {_DROP[reason]}: uid {', '.join(uids)}")
+            lines.append(f"    Dropped {_DROPPED[reason]}: uid {', '.join(uids)}")
     is_validator = v["permit"] or r["dividends_u16"] > 0
     if "incentive" in zero and (m["weighted_by"] or m["dropped"] or not is_validator):
-        lines.append(f"  Incentive is 0: {zero['incentive']}.")
+        lines.append(f"  Incentive is 0 because {_because(zero['incentive'])}.")
     elif m["weighted_by"]:
         lines.append(f"  Its incentive is its share of all ranks: {r['incentive']:.4f}.")
 
@@ -323,7 +341,7 @@ def render(r: dict, detail: bool = False, width: int | None = None) -> str:
     # validator
     if not is_validator and v["new_permit"]:
         lines.append(
-            "  It now holds a validator permit (its stake is among the top), from the next epoch."
+            "  It holds a validator permit from the next epoch (its stake is among the top)."
         )
     if is_validator:
         lines.append("")
@@ -349,7 +367,7 @@ def render(r: dict, detail: bool = False, width: int | None = None) -> str:
                     "    (Yuma3: that sum times its active stake, normalized over validators.)"
                 )
     if "dividends" in zero and (v["permit"] or r["incentive_u16"] == 0):
-        lines.append(f"  Dividends are 0: {zero['dividends']}.")
+        lines.append(f"  Dividends are 0 because {_because(zero['dividends'])}.")
 
     if detail:
         lines += [

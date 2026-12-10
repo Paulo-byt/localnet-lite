@@ -89,8 +89,8 @@ it:
 
 ```text
   As a miner: 1 validator weighted it; consensus cut 1 of those weights.
-    uid 120  stake  38.5%   weight 1.0000 -> cut to 0.0000 (consensus)   -> 0.0% of all ranks
-  Incentive is 0: consensus for it is 0: validators holding more than 50% of the active stake gave it no weight, so every weight it got was clipped to 0.
+    uid 120  stake  38.5%   weight 1.0000   -> 0.0% of all ranks; consensus cut it to 0.0000
+  Incentive is 0 because consensus for it is 0: validators holding more than 50% of the active stake gave it no weight, so every weight it got was clipped to 0.
 ```
 
 ## Limits

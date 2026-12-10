@@ -4,51 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Localnet Lite: test Bittensor subnets on an ordinary laptop</title>
-<meta name="description" content="A local Bittensor chain that fits on an 8 GB laptop, Windows included, with no Docker and no Rust. CI checks it against the official localnet on every push.">
+<meta name="description" content="A local Bittensor chain that fits on an 8 GB laptop, Windows included, with no Docker and no Rust. It replays all 133 mainnet subnets' latest epochs exactly.">
 <style>
-  :root { --fg: #1b1f24; --muted: #57606a; --bg: #ffffff; --panel: #f6f8fa; --line: #d0d7de;
-          --accent: #0b5cad; --term-bg: #0d1117; --term-fg: #e6edf3; --term-dim: #8b949e; --ok: #3fb950; }
-  @media (prefers-color-scheme: dark) {
-    :root { --fg: #e6edf3; --muted: #9da7b3; --bg: #0d1117; --panel: #161b22; --line: #30363d;
-            --accent: #58a6ff; --term-bg: #010409; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-         color: var(--fg); background: var(--bg); }
-  a { color: var(--accent); }
-  a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .skip { position: absolute; left: -999px; }
-  .skip:focus { left: 1rem; top: 1rem; background: var(--bg); padding: .5rem; }
-  main { max-width: 56rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-  h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.15; margin: .2rem 0 .6rem; }
-  h2 { font-size: 1.3rem; margin: 2.5rem 0 .75rem; }
-  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 1.25rem; }
-  .links { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
-  .links a { display: inline-block; padding: .45rem .9rem; border: 1px solid var(--line);
-             border-radius: .4rem; text-decoration: none; background: var(--panel); }
-  figure { margin: 1.75rem 0 0; }
-  .chart { overflow-x: auto; }
-  .chart svg { max-width: 100%; min-width: 480px; height: auto; }  /* legible on a phone */
-  .term { background: var(--term-bg); color: var(--term-fg); border-radius: .5rem;
-          padding: 1rem 1.1rem; overflow-x: auto; min-height: 18rem; max-height: 32rem;
-          font: 13px/1.45 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
-          white-space: pre; margin: 0; }
-  .term .p { color: var(--ok); }
-  .term .d { color: var(--term-dim); }
-  figcaption { font-size: .875rem; color: var(--muted); margin-top: .5rem; }
-  figcaption button { font: inherit; color: var(--accent); background: none; border: 0;
-                      padding: 0; cursor: pointer; text-decoration: underline; }
-  pre.code { background: var(--panel); border: 1px solid var(--line); border-radius: .4rem;
-             padding: .75rem 1rem; overflow-x: auto; font: 14px/1.5 ui-monospace, Consolas, monospace; }
-  pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
-  code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; }
-  table { border-collapse: collapse; width: 100%; font-size: .95rem; }
-  th, td { text-align: left; vertical-align: top; padding: .55rem .5rem; border-bottom: 1px solid var(--line); }
-  th { font-weight: 600; }
-  td.n { white-space: nowrap; font-weight: 600; }
-  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden;
-                     clip: rect(0 0 0 0); white-space: nowrap; }
-  footer { color: var(--muted); font-size: .875rem; margin-top: 3rem; }
+<!--STYLE-->
 </style>
 </head>
 <body>
@@ -78,105 +36,73 @@
   </figure>
 
   <h2>Fork a real subnet, warp ahead, ask why</h2>
-  <pre class="code wrap">lnl fork --netuid 64        # mainnet subnet 64 on your laptop (read-only capture, then offline)
-lnl warp 5000               # every block runs: epochs, emission, immunity
-lnl why 21 --netuid 64      # why uid 21 got its incentive, dividends and emission</pre>
-  <p><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/FORK.md"><code>lnl fork</code></a> copies one mainnet subnet onto your
-    laptop: every neuron, with its stake, weights and bonds. Your own miner or validator
-    joins it. Anything approximated is listed.</p>
-  <p><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WARP.md"><code>lnl warp</code></a> fast-forwards the chain, block by
-    block, while your miner and validator keep running.</p>
-  <p><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WHY.md"><code>lnl why</code></a> explains, in plain words, why a neuron
-    earned what it did: who weighted it, what consensus cut, and which bonds paid it.</p>
-  <p>All 133 mainnet subnets' latest epochs replay through Lite exactly, including 285,908
-    values Lite computes from the chain's inputs alone
-    (<a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md">the evidence, and why it isn't circular</a>).</p>
+  <pre class="code">lnl fork --netuid 64        # copy mainnet subnet 64 onto your laptop
+lnl warp 5000               # fast-forward 5,000 blocks, every block run
+lnl why 21 --netuid 64      # why uid 21 earned what it did</pre>
+  <p>The capture is read-only and taken once; after that it all runs offline, and anything
+    approximated is listed. Your own miner or validator can join the copy.
+    <code>lnl why</code> says who weighted a neuron, what consensus cut, and which bonds paid it
+    (<a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/FORK.md">fork</a>, <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WARP.md">warp</a>,
+    <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WHY.md">why</a>).</p>
 
   <h2>How incentive is distributed on mainnet</h2>
   <p><strong>When a mainnet miner earned no incentive, the usual reason (80.3% of cases) was
-    that no validator weighted it at all.</strong> That's the first thing <code>lnl why</code>
-    shows for a miner, and the first thing to check on your own subnet.</p>
-  <p>We ran <code>lnl why</code> on every neuron of 133 subnets: 34,159 miners, captured on
-    5&nbsp;Dec 2026. Many subnets pay only their top miners, or send weight to the owner to
-    burn emission, by design. Idle and new miners count among the zeros too.
-    <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md">All findings, aggregate only</a>.</p>
-  <figure class="chart"><!--INSIGHTS_CHART--></figure>
+    that no validator weighted it at all.</strong> It's the first thing to check on your own
+    subnet.</p>
+  <figure class="chart"><img src="mainnet-insights.svg" width="600" height="304"
+    alt="A bar of all 34,159 mainnet miners in their subnets' latest epochs: 18.7% earned incentive, and most of the rest had no weight from any validator."></figure>
+  <p>Many subnets pay only their top miners, or send weight to the owner to burn emission, by
+    design, and idle or new miners count among the zeros too.
+    <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md">All six findings, aggregate only</a>.</p>
 
   <h2>Fits your workflow</h2>
-  <p><strong>pytest.</strong> Fixtures put a Lite chain inside your test, with no
-    <code>lnl up</code>. Blocks come on demand, so two epochs take milliseconds
-    (<a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/PYTEST.md">PYTEST.md</a>; <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/tests/test_inprocess.py">same results
-    as <code>lnl up</code></a> on Linux, Windows and macOS).</p>
-  <pre class="code">def test_my_miner_earns(lite_chain, lite_client, dev_wallet):
-    ...                              # a subnet, a miner, weights
-    lite_chain.warp(20)              # two epochs
-    assert lite_client.subnets.metagraph(net).neurons[1].incentive == 1.0
-    print(lite_chain.why(1, net))    # why it earned what it did</pre>
-  <p><strong>GitHub Actions.</strong> Your tests and scenarios on Lite, each neuron's
-    incentive in the job summary, and what changed on every pull request
-    (<a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/ACTION.md">ACTION.md</a>).</p>
-  <pre class="code">- uses: Paulo-byt/localnet-lite@v0.3.0
+  <div class="stack">
+    <div><h3>pip</h3>
+      <p>The <code>lnl</code> tool, and one line in your code:
+        <code>localnet_lite.connect()</code>.</p>
+      <pre class="code">pip install "localnet-lite[sdk]"</pre></div>
+    <div><h3>pytest (<a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/PYTEST.md">fixtures</a>)</h3>
+      <p>A chain inside your test. Two epochs take milliseconds.</p>
+      <pre class="code">def test_miner(lite_chain, lite_client):
+    lite_chain.warp(20)       # two epochs
+    print(lite_chain.why(1))</pre></div>
+    <div><h3>GitHub Actions (<a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/ACTION.md">incentive diffs on PRs</a>)</h3>
+      <p>Each neuron's incentive in the job summary, and what a pull request changed.</p>
+      <pre class="code">- uses: Paulo-byt/localnet-lite@v0.3.0
   with:
-    test-command: python -m pytest
-    scenarios: scenarios/*.yaml</pre>
-
-  <h2>Install</h2>
-  <p>You need <a href="https://docs.astral.sh/uv/">uv</a> (it installs Python 3.13 for you).
-    Install it as a package, in a new folder. macOS and Linux:</p>
-  <pre class="code wrap">uv venv --python 3.13
-uv pip install "localnet-lite[sdk]" --only-binary bittensor-core
-uv run lnl up</pre>
-  <p>Windows (PowerShell) adds this project's attested <code>bittensor-core</code> wheel
-    (below) to the same install:</p>
-  <pre class="code wrap">uv venv --python 3.13
-uv pip install "localnet-lite[sdk]" --only-binary bittensor-core `
-  --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
-uv run lnl up</pre>
-  <p>It installs from PyPI. <code>--only-binary bittensor-core</code> means nothing is ever
-    compiled. To work on Localnet Lite itself, clone it instead (that needs git):</p>
-  <pre class="code">git clone https://github.com/Paulo-byt/localnet-lite
-cd localnet-lite
-uv run lnl up</pre>
-  <p>Then follow the <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/QUICKSTART.md">5-minute
-    quickstart</a>, which creates your own subnet and runs its miner and validator. CI runs it
-    as written on Windows, macOS and Linux, installing a wheel built from the commit under
-    test.</p>
-
-  <h2>A first session, start to finish</h2>
-  <figure class="replay" data-transcript="transcript-data" data-autoplay="visible">
-    <pre class="term anim" aria-hidden="true" hidden></pre>
-    <pre class="term static" tabindex="0" aria-label="Terminal transcript of a first session"><!--TRANSCRIPT--></pre>
-    <figcaption><!--CAPTION--> <button type="button" class="replay-btn" hidden>Replay</button></figcaption>
-  </figure>
-
-  <h2>Windows build of <code>bittensor-core</code></h2>
-  <p>Upstream ships no Windows wheel for the SDK's native part. This project builds one in CI
-    from the official PyPI sdist and publishes it with checksums and a build-provenance
-    attestation.</p>
-  <pre class="code wrap">bittensor_core-0.1.14-cp310-abi3-win_amd64.whl
-SHA256 33af82f5ef739b00d0e7e8bfb81a459ea18802247722f3ad8bf4d4add68690d9
-
-gh attestation verify `
-  bittensor_core-0.1.14-cp310-abi3-win_amd64.whl `
-  --repo Paulo-byt/localnet-lite `
-  --signer-workflow `
-  Paulo-byt/localnet-lite/.github/workflows/windows-wheel.yml</pre>
-  <p>(PowerShell: each line ending in a backtick continues on the next.)</p>
-  <p><a href="https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5">Download the wheel and SHA256SUMS</a></p>
+    scenarios: scenarios/*.yaml</pre></div>
+  </div>
 
   <h2>Proof</h2>
-  <p>Every number links to its evidence.
-    <a href="https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml">CI
-    checks Lite against the official localnet on every push</a>.</p>
-  <table>
-    <thead><tr><th scope="col">Number</th><th scope="col">What it shows</th></tr></thead>
-    <tbody>
-<!--EVIDENCE-->
-    </tbody>
-  </table>
+  <ul class="strip">
+    <li><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md"><b>133/133</b><span>mainnet subnets replay exactly</span></a></li>
+    <li><a href="https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml"><b>0</b><span>differences from the official localnet, every scenario, every push</span></a></li>
+    <li><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d9-measured-lite-ram-doctors-threshold-2026-11-29-supersedes-d4s-20-gb"><b>~170&nbsp;MB</b><span>chain, miner and validator together</span></a></li>
+    <li><a href="https://github.com/Paulo-byt/localnet-lite/actions/runs/48492273946"><b>7/7</b><span>PyPI installs pass on Linux, macOS and Windows</span></a></li>
+    <li><a href="https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml"><b>3 OSes</b><span>tested in CI on every push</span></a></li>
+    <li><a href="https://github.com/Paulo-byt/localnet-lite/actions/runs/48416118311"><b>60&nbsp;min</b><span>soak on Windows, memory flat</span></a></li>
+  </ul>
+  <p>Need the real chain? Real mode runs the official localnet in a GitHub Codespace, and
+    <code>lnl parity</code> compares the two. <a href="proof.html">All the evidence</a>, every
+    number linked to its run or file.</p>
 
-  <p>What Lite doesn't do, or does differently from the real chain, each with its status
-    and evidence: <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/LIMITATIONS.md">Limitations</a>.</p>
+  <h2>Install</h2>
+  <p>You need <a href="https://docs.astral.sh/uv/">uv</a> (it installs Python 3.13). In a new
+    folder:</p>
+  <div class="cols">
+    <div><h3>Windows (PowerShell)</h3>
+      <pre class="code wrap">uv venv --python 3.13
+uv pip install "localnet-lite[sdk]" --only-binary bittensor-core `
+  --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
+uv run lnl up</pre></div>
+    <div><h3>macOS and Linux</h3>
+      <pre class="code wrap">uv venv --python 3.13
+uv pip install "localnet-lite[sdk]" --only-binary bittensor-core
+uv run lnl up</pre></div>
+  </div>
+  <p>Nothing is compiled. Then the <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/QUICKSTART.md">5-minute quickstart</a>
+    (it also shows how to verify the Windows wheel). To work on Localnet Lite itself:
+    <code>git clone https://github.com/Paulo-byt/localnet-lite</code>.</p>
 
   <footer>
     <p><strong>Hackathon disclosure.</strong> Every commit here was made during the hackathon
@@ -184,76 +110,16 @@ gh attestation verify `
       runtime (Apache-2.0); we use the bittensor SDK and the official localnet image unchanged.
       Built with AI coding assistance (Claude Code), every change tested in CI.
       <a href="https://github.com/Paulo-byt/localnet-lite#hackathon-disclosure">Full disclosure</a>.</p>
-    <p>MIT licensed. No trackers, no external fonts or scripts on this page.
-      <a href="https://github.com/Paulo-byt/localnet-lite">Source on GitHub</a> &middot;
-      <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/LIMITATIONS.md">Limitations</a>.</p>
+    <p><a href="proof.html">All the evidence</a> &middot;
+      <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/LIMITATIONS.md">Limitations</a> &middot;
+      <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/QUICKSTART.md">Docs</a> &middot;
+      <a href="https://github.com/Paulo-byt/localnet-lite">GitHub</a> &middot; MIT licensed. No trackers, no external fonts or
+      scripts on this page.</p>
   </footer>
 </main>
-<script id="transcript-data" type="application/json"><!--DATA--></script>
 <script id="fork-data" type="application/json"><!--FORK_DATA--></script>
 <script>
-(function () {
-  // Each figure.replay replays a recorded transcript: commands typed, output as recorded,
-  // only the waiting sped up. Without JavaScript, or with reduced motion, the static
-  // transcript shows instead.
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  function setup(fig) {
-    var data = JSON.parse(document.getElementById(fig.dataset.transcript).textContent);
-    var anim = fig.querySelector(".anim");
-    var stat = fig.querySelector(".static");
-    var replay = fig.querySelector(".replay-btn");
-    anim.hidden = false;
-    stat.className += " visually-hidden";
-    replay.hidden = false;
-    var timer = null;
-    function line(text, cls) {
-      var span = document.createElement("span");
-      if (cls) span.className = cls;
-      span.textContent = text;
-      anim.appendChild(span);
-    }
-    function play() {
-      clearTimeout(timer);
-      anim.textContent = "";
-      var steps = [];
-      data.entries.forEach(function (e) {
-        steps.push({ t: "type", text: e.cmd });
-        steps.push({ t: "wait", ms: Math.min(1200, 250 + e.seconds * 40) });
-        e.output.split("\n").forEach(function (l) { steps.push({ t: "out", text: l }); });
-      });
-      var i = 0;
-      function next() {
-        if (i >= steps.length) return;
-        var s = steps[i++];
-        if (s.t === "type") {
-          line("$ ", "p");
-          var k = 0;
-          (function typeChar() {
-            if (k < s.text.length) { line(s.text[k++]); timer = setTimeout(typeChar, 28); }
-            else { line("\n"); timer = setTimeout(next, 150); }
-          })();
-        } else if (s.t === "wait") {
-          timer = setTimeout(next, s.ms);
-        } else {
-          line(s.text + "\n");
-          anim.scrollTop = anim.scrollHeight;
-          timer = setTimeout(next, 18);
-        }
-      }
-      next();
-    }
-    replay.addEventListener("click", play);
-    if (fig.dataset.autoplay === "visible" && "IntersectionObserver" in window) {
-      var seen = new IntersectionObserver(function (entries) {
-        if (entries[0].isIntersecting) { seen.disconnect(); play(); }
-      });
-      seen.observe(fig);
-    } else {
-      play();
-    }
-  }
-  Array.prototype.forEach.call(document.querySelectorAll("figure.replay"), setup);
-})();
+<!--SCRIPT-->
 </script>
 </body>
 </html>

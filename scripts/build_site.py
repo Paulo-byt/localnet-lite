@@ -80,8 +80,13 @@ def caption(t: dict) -> str:
     return " ".join(out)
 
 
+PAGES = ("index.html", "proof.html")  # the pitch, and the full evidence one click away
+CHART = ROOT / "docs" / "evidence" / "mainnet_insights.svg"
+
+
 def build(out: Path) -> Path:
-    page = (SITE / "index.html").read_text(encoding="utf-8")
+    """Both pages, with the shared style and script inlined and the chart copied beside
+    them (nothing is fetched from elsewhere). Returns the landing page's path."""
     t = json.loads((SITE / "transcript.json").read_text(encoding="utf-8"))
     ev = json.loads((SITE / "evidence.json").read_text(encoding="utf-8"))
     fork = json.loads((SITE / "transcript-fork.json").read_text(encoding="utf-8"))
@@ -95,22 +100,24 @@ def build(out: Path) -> Path:
         "<!--FORK_TRANSCRIPT-->": transcript_text(fork),
         "<!--FORK_DATA-->": fork_data,
         "<!--FORK_CAPTION-->": fork_caption(fork),
-        # the mainnet insights chart, inlined: nothing on the page is fetched from elsewhere
-        "<!--INSIGHTS_CHART-->": (ROOT / "docs" / "evidence" / "mainnet_insights.svg")
-        .read_text(encoding="utf-8")
-        .strip(),
+        "<!--STYLE-->": (SITE / "style.css").read_text(encoding="utf-8").rstrip(),
+        "<!--SCRIPT-->": (SITE / "replay.js").read_text(encoding="utf-8").rstrip(),
     }
-    for key, value in fills.items():
-        page = page.replace(key, value)
-    left = re.findall(r"<!--[A-Z_]+-->", page)
-    if left:
-        raise SystemExit(f"unfilled placeholders: {left}")
-    if re.search(
-        r"<script[^>]+src=|<link[^>]+stylesheet|@import|@font-face|fonts\.googleapis", page
-    ):
-        raise SystemExit("external script, stylesheet or font in the page")
     out.mkdir(parents=True, exist_ok=True)
-    (out / "index.html").write_text(page, encoding="utf-8")
+    for name in PAGES:
+        page = (SITE / name).read_text(encoding="utf-8")
+        for key, value in fills.items():
+            page = page.replace(key, value)
+        left = re.findall(r"<!--[A-Z_]+-->", page)
+        if left:
+            raise SystemExit(f"{name}: unfilled placeholders: {left}")
+        if re.search(
+            r"<script[^>]+src=|<link[^>]+stylesheet|@import|@font-face|fonts\.googleapis", page
+        ):
+            raise SystemExit(f"{name}: external script, stylesheet or font in the page")
+        (out / name).write_text(page, encoding="utf-8")
+    # the chart as a real image beside the pages (the page's alt text sums it up once)
+    (out / "mainnet-insights.svg").write_text(CHART.read_text(encoding="utf-8"), "utf-8")
     (out / "transcript.json").write_text(json.dumps(t, indent=2), encoding="utf-8")
     (out / "transcript-fork.json").write_text(json.dumps(fork, indent=2), encoding="utf-8")
     return out / "index.html"

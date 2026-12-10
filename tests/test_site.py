@@ -16,7 +16,20 @@ _spec.loader.exec_module(build_site)
 
 
 def built(tmp_path) -> str:
+    """The landing page, built (proof.html is built beside it)."""
     return build_site.build(tmp_path / "_site").read_text(encoding="utf-8")
+
+
+def proof(tmp_path) -> str:
+    build_site.build(tmp_path / "_site")
+    return (tmp_path / "_site" / "proof.html").read_text(encoding="utf-8")
+
+
+def visible_words(page: str) -> int:
+    """Words a reader sees in <main>, the code blocks included, the terminal replays not."""
+    body = page[page.index("<main") : page.index("</main>")]
+    body = re.sub(r'<pre class="term[^"]*"[^>]*>.*?</pre>', "", body, flags=re.S)
+    return len(html.unescape(re.sub(r"<[^>]+>", " ", body)).split())
 
 
 def load_script(name: str):
@@ -44,24 +57,26 @@ def test_transcript_is_a_real_windows_session_with_no_personal_paths() -> None:
 
 
 def test_caption_names_the_machine_and_explains_what_could_confuse(tmp_path) -> None:
-    page = built(tmp_path)
+    page = proof(tmp_path)  # the first-session replay lives on the evidence page
     t = transcript()
     assert t["machine"] in page and t["commit"][:7] in page
     assert "its own temporary chain" in page  # scenario netuid vs lnl status
     assert "chain process alone" in page and "about 170&nbsp;MB" in page  # RSS labels
 
 
-def test_long_commands_wrap_instead_of_scrolling(tmp_path) -> None:
+def test_install_is_compact_and_the_wheel_details_live_in_the_quickstart(tmp_path) -> None:
     page = built(tmp_path)
     blocks = re.findall(r'<pre class="code wrap">(.*?)</pre>', page, re.S)
-    (block,) = [b for b in blocks if "gh attestation verify `" in b]
-    assert max(len(line) for line in block.splitlines()) <= 72
-    assert len(blocks) == 4  # and the two install blocks (URLs that can't break) and fork/warp/why
+    assert len(blocks) == 2  # Windows and macOS/Linux, side by side (their URLs can't break)
     assert "pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }" in page
+    assert "gh attestation verify" not in page and "33af82f5" not in page
+    quick = (ROOT / "docs" / "QUICKSTART.md").read_text(encoding="utf-8")
+    assert "33af82f5ef739b00d0e7e8bfb81a459ea18802247722f3ad8bf4d4add68690d9" in quick
+    assert "gh attestation verify" in quick and "windows-wheel.yml" in quick
 
 
 def test_page_has_no_external_scripts_styles_fonts_or_trackers(tmp_path) -> None:
-    page = built(tmp_path)
+    page = built(tmp_path) + proof(tmp_path)
     assert not re.search(r"<script[^>]+src=", page)
     assert not re.search(r"<link[^>]+(stylesheet|preconnect|font)", page)
     assert "@import" not in page and "@font-face" not in page
@@ -71,25 +86,47 @@ def test_page_has_no_external_scripts_styles_fonts_or_trackers(tmp_path) -> None
 
 def test_page_content(tmp_path) -> None:
     page = built(tmp_path)
-    t = json.loads((ROOT / "site" / "transcript.json").read_text(encoding="utf-8"))
-    for e in t["entries"]:  # readable without JavaScript
-        assert f'<span class="p">$ </span>{e["cmd"]}' in page
-    assert t["commit"][:7] in page
     for needed in (
         "git clone https://github.com/Paulo-byt/localnet-lite",
         "uv run lnl up",
         'uv pip install "localnet-lite[sdk]" --only-binary bittensor-core',
         "releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5",
-        "33af82f5ef739b00d0e7e8bfb81a459ea18802247722f3ad8bf4d4add68690d9",
-        "gh attestation verify",
         "docs/LIMITATIONS.md",
         "https://codespaces.new/Paulo-byt/localnet-lite",
         "https://github.com/Paulo-byt/localnet-lite",
         'name="viewport"',
         '<html lang="en">',
         "prefers-reduced-motion",
+        'href="proof.html"',
     ):
         assert needed in page, needed
+    t = transcript()
+    evidence = proof(tmp_path)
+    for e in t["entries"]:  # readable without JavaScript
+        assert f'<span class="p">$ </span>{e["cmd"]}' in evidence
+    assert t["commit"][:7] in evidence
+
+
+def test_the_landing_page_is_a_short_pitch_in_order(tmp_path) -> None:
+    page = built(tmp_path)
+    words = visible_words(page)
+    assert 450 <= words <= 850, words
+    heads = re.findall(r"<h2>(.*?)</h2>", page)
+    assert heads == [
+        "Fork a real subnet, warp ahead, ask why",
+        "How incentive is distributed on mainnet",
+        "Fits your workflow",
+        "Proof",
+        "Install",
+    ]
+    strip = page[page.index('<ul class="strip">') :]
+    strip = strip[: strip.index("</ul>")]
+    links = re.findall(r'<li><a href="(https://[^"]+)"><b>', strip)
+    assert 5 <= len(links) <= 6, links
+    # the insights chart is a real image beside the page, and its breakdown isn't repeated
+    assert '<img src="mainnet-insights.svg"' in page and "22,291" not in page
+    assert (tmp_path / "_site" / "mainnet-insights.svg").read_text("utf-8").startswith("<svg")
+    assert "<table>" not in page  # the full evidence table is one click away
 
 
 def test_every_evidence_number_links_to_its_proof(tmp_path) -> None:
@@ -97,24 +134,22 @@ def test_every_evidence_number_links_to_its_proof(tmp_path) -> None:
     own = ("https://github.com/Paulo-byt/", "https://pypi.org/project/localnet-lite/")
     assert rows and all(r["link"].startswith(own) for r in rows)
     assert any(r["link"] == "https://pypi.org/project/localnet-lite/" for r in rows)
-    page = built(tmp_path)
+    page = proof(tmp_path)  # every row of the full table, on its own page
     for r in rows:
         for url in [r["link"]] + [m["link"] for m in r.get("more", [])]:
             assert f'href="{url}"' in page
+    assert "real-mode.yml" in page
+    landing = built(tmp_path)
     for needed in ("real-mode.yml", "#1-the-problem", "#d9-measured-lite-ram"):
-        assert needed in page, needed  # the lede's claims link to their proof
-
-
-def test_wheel_sha_matches_the_quickstart() -> None:
-    page = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
-    sha = re.search(r"SHA256 ([0-9a-f]{64})", page).group(1)
-    assert "bittensor_core-0.1.14-cp310-abi3-win_amd64.whl" in page
-    # the quickstart checks the downloaded wheel against SHA256SUMS; the page shows the value
-    assert len(sha) == 64
+        assert needed in landing, needed  # the hero's claims link to their proof
 
 
 def test_html_is_well_formed(tmp_path) -> None:
-    page = built(tmp_path)
+    for page in (built(tmp_path), proof(tmp_path)):
+        check_well_formed(page)
+
+
+def check_well_formed(page: str) -> None:
     void = {"meta", "link", "br", "img", "input", "hr"}
     stack: list[str] = []
 

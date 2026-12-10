@@ -31,6 +31,23 @@ uv pip install "localnet-lite[sdk]" --only-binary bittensor-core `
 If PowerShell says running scripts is disabled, run
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again.
 
+**Verify the Windows wheel (optional).** Upstream ships no Windows wheel for the SDK's native
+part, so this project builds one in CI from the official PyPI sdist, unmodified, and
+publishes it with checksums and a build-provenance attestation
+([release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5),
+[windows-wheel.yml](https://github.com/Paulo-byt/localnet-lite/blob/main/.github/workflows/windows-wheel.yml)).
+To check a downloaded copy (each line ending in a backtick continues on the next):
+
+```powershell
+# bittensor_core-0.1.14-cp310-abi3-win_amd64.whl
+# SHA256 33af82f5ef739b00d0e7e8bfb81a459ea18802247722f3ad8bf4d4add68690d9
+gh attestation verify `
+  bittensor_core-0.1.14-cp310-abi3-win_amd64.whl `
+  --repo Paulo-byt/localnet-lite `
+  --signer-workflow `
+  Paulo-byt/localnet-lite/.github/workflows/windows-wheel.yml
+```
+
 **2. Check the machine.** `lnl doctor` reports RAM, ports and Python, and recommends a mode:
 Lite (it uses about 170 MB), Lite but close apps first (under 0.7 GB free), or Real (less free
 than Lite itself uses).
@@ -218,6 +235,15 @@ def test_my_subnet(lite_chain, lite_client, dev_wallet):
 ```
 
 See [PYTEST.md](PYTEST.md).
+
+## The commands, in two groups
+
+`lnl --help` lists them the same way, so the simple path comes first.
+
+- **Start here:** `lnl doctor`, `lnl up`, `lnl down`, `lnl status`, `lnl top`: check the
+  machine, run the chain, see what it's doing.
+- **Go further:** `lnl fork`, `lnl warp`, `lnl why`, `lnl parity`, `lnl scenario`,
+  `lnl new subnet`, and Real mode (`lnl up --real` / `lnl down --real`).
 
 ## Next
 

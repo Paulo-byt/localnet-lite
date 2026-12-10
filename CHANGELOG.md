@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.3 (10 Dec 2026)
+
+Wording only: `lnl why` says each reason as one sentence. `--json` is unchanged.
+
+- "Dividends are 0: it is inactive: it last set weights at block ..." now reads "Dividends are
+  0 because it is inactive: it last set weights at block ...", and every other reason follows
+  the same pattern ("Incentive is 0 because ...", "Dividends are 0 because ...").
+- Under Null consensus: "Incentive is 0 because under Null consensus only the highest-stake
+  neuron (uid N) sets incentive, ...".
+- Dropped weights: "Dropped weights from validators without a permit: uid N" (it was
+  "Dropped: weights from validators without a permit: uid N").
+- A weight that counts for nothing: "(no effect: it is inactive)" (it was "(inactive: no
+  effect)").
+- A new permit: "It holds a validator permit from the next epoch (its stake is among the
+  top)."
+
 ## 0.3.2 (10 Dec 2026)
 
 - **`lnl why` fits your terminal,** down to 80 columns, in every view (`--detail`,

@@ -1052,3 +1052,28 @@ only. A test forbids `--extra-index-url` in both.
   `lnl doctor` were checked at 80 columns and already fit.
 - Tests: every view at 80, 100 and 140 columns, with the same words in the same order as the
   unwrapped text (`tests/test_why_width.py`).
+
+## 0.3.3 (10 Dec): `lnl why` says each reason as one sentence
+
+Wording only; the meaning is the same and `--json` is unchanged (its `zero` reasons keep
+their words; only the text view introduces them differently). Every sentence that changed:
+
+| Before | After |
+|---|---|
+| `Dividends are 0: <reason>.` (e.g. "Dividends are 0: it is inactive: it last set weights at block 8085461, ...") | `Dividends are 0 because <reason>.` ("Dividends are 0 because it is inactive: it last set weights at block 8085461, ...") |
+| `Incentive is 0: <reason>.` (e.g. "Incentive is 0: consensus for it is 0: validators holding more than 50% ...") | `Incentive is 0 because <reason>.` ("Incentive is 0 because consensus for it is 0: validators holding more than 50% ...") |
+| "Incentive is 0: Null consensus: only the highest-stake neuron (uid N) sets incentive, and it gave this neuron no weight." | "Incentive is 0 because under Null consensus only the highest-stake neuron (uid N) sets incentive, and it gave this neuron no weight." |
+| "Dropped: weights from validators without a permit: uid N" (and "set before it last registered", "committed before it last registered") | "Dropped weights from validators without a permit: uid N" ("Dropped weights set before it last registered: uid N", ...) |
+| "Dropped: weights self-weights: uid N" | "Dropped self-weights: uid N" |
+| "(inactive: no effect)", "(no stake counted: no effect)" | "(no effect: it is inactive)", "(no effect: none of its stake counts)" |
+| "It now holds a validator permit (its stake is among the top), from the next epoch." | "It holds a validator permit from the next epoch (its stake is among the top)." |
+| "Null consensus: uid N, the highest stake, alone sets incentive; dividends follow stake." | "Null consensus: uid N, which has the highest stake, alone sets incentive; dividends follow stake." |
+| "Mechanism M, X% of the subnet's emission; the subnet folds its mechanisms." | "Mechanism M, X% of the subnet's emission; the subnet combines its mechanisms." |
+
+- Checked on a real example of every reason branch in the 133 mainnet epochs (inactive, no
+  permit, no bonds, bonds on zero-incentive miners, Null consensus, weights dropped, clipped to
+  0, no weight at all, rounding to 0). The two branches mainnet doesn't reach ("only validators
+  with no active stake weighted it", "none of its stake counts") are covered by a test that
+  renders every reason, at 80, 100 and 140 columns, with at most one colon per sentence.
+- WHY.md's example is regenerated from real output at 100 columns. FORK.md's example had
+  also kept 0.3.2's old row format; both lines are updated.

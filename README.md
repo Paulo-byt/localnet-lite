@@ -160,18 +160,30 @@ beacon pulses to reveal them. Offline, `lnl status` says the beacon can't be rea
 many commits are waiting; as on the chain, a weight commit not revealed by the end of its
 reveal epoch is dropped. Commit-reveal is off by default on Lite.
 
+### Commands
+
+`lnl --help` shows them in the same two groups.
+
+**Start here**
+
 | Command | |
 |---|---|
 | `lnl doctor` | Checks RAM, ports and Python, and recommends Lite or Real mode |
-| `lnl up` / `lnl down` / `lnl status` / `lnl top` | Starts, stops, inspects and watches the Lite chain |
-| `lnl up --real` / `lnl down --real` | Real mode in one GitHub Codespace ([REAL_MODE.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/REAL_MODE.md)) |
-| `lnl scenario run <file>` | Runs a scenario ([scenarios/](https://github.com/Paulo-byt/localnet-lite/tree/main/scenarios)) on a private Lite chain |
-| `lnl parity <file>` | Runs it on Lite and Real, and reports matches and differences |
-| `lnl new subnet <name>` | Scaffolds a ready-to-run subnet project from the reference subnet |
+| `lnl up` / `lnl down` | Starts and stops the Lite chain |
+| `lnl status` / `lnl top` | Shows the chain, its subnets and memory; `top` watches it live |
+
+**Go further**
+
+| Command | |
+|---|---|
 | `lnl fork --netuid N` / `lnl fork load FILE` / `lnl fork save FILE` | A mainnet subnet on Lite ([FORK.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/FORK.md)) |
 | `lnl warp <blocks>` | Fast-forwards Lite; every block runs ([WARP.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WARP.md)) |
 | `lnl why <uid>` | Why a neuron got its incentive, dividends and emission ([WHY.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/WHY.md)) |
+| `lnl parity <file>` | Runs a scenario on Lite and Real, and reports matches and differences |
+| `lnl scenario run <file>` | Runs a scenario ([scenarios/](https://github.com/Paulo-byt/localnet-lite/tree/main/scenarios)) on a private Lite chain |
 | `lnl scenario report <files>` | Each neuron's incentive, dividends and emission per scenario, with `lnl why` for every zero, and a diff against a base report (the GitHub Action's report) |
+| `lnl new subnet <name>` | Scaffolds a ready-to-run subnet project from the reference subnet |
+| `lnl up --real` / `lnl down --real` | Real mode: the official localnet in one GitHub Codespace ([REAL_MODE.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/REAL_MODE.md)) |
 
 ## Proof
 

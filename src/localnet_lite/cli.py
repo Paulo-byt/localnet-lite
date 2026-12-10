@@ -7,6 +7,7 @@ from typing import Annotated
 import typer
 from rich.console import Console
 from rich.table import Table
+from typer.core import TyperGroup
 
 from localnet_lite import __version__
 
@@ -40,9 +41,27 @@ class _Lnl(typer.Typer):
             raise SystemExit(1) from None
 
 
+# `lnl --help` in two groups, so a newcomer sees the simple path first (README, QUICKSTART)
+START = "Start here"
+FURTHER = "Go further"
+ORDER = ["doctor", "up", "down", "status", "top"]  # start here
+ORDER += ["fork", "warp", "why", "parity", "scenario", "new"]  # go further
+
+
+class _Ordered(TyperGroup):
+    """The help lists commands in ORDER (the start-here path first), not by definition."""
+
+    def list_commands(self, ctx: object) -> list[str]:
+        names = list(self.commands)
+        return [n for n in ORDER if n in names] + [n for n in names if n not in ORDER]
+
+
 app = _Lnl(
     name="lnl",
     help="Localnet Lite: test Bittensor subnets on a laptop.",
+    epilog="Real mode, the official localnet in a GitHub Codespace: lnl up --real, then "
+    "lnl down --real when you're done.",
+    cls=_Ordered,
     no_args_is_help=True,
     add_completion=False,
 )
@@ -79,7 +98,7 @@ def main(
             raise typer.Exit(1)
 
 
-@app.command()
+@app.command(rich_help_panel=START)
 def doctor() -> None:
     """Check this machine and recommend Lite or Real mode."""
     from localnet_lite.doctor import GIB, run_checks
@@ -160,7 +179,7 @@ def _up_real(port: int) -> None:
     )
 
 
-@app.command()
+@app.command(rich_help_panel=START)
 def up(
     block_time: Annotated[
         float | None,
@@ -202,7 +221,7 @@ def up(
     )
 
 
-@app.command()
+@app.command(rich_help_panel=START)
 def down(
     real_mode: Annotated[
         bool,
@@ -236,7 +255,7 @@ def down(
 
 
 new_app = typer.Typer(help="Create a new project from a template.", no_args_is_help=True)
-app.add_typer(new_app, name="new")
+app.add_typer(new_app, name="new", rich_help_panel=FURTHER)
 
 
 @new_app.command("subnet")
@@ -274,7 +293,7 @@ def new_subnet(
 
 
 scenario_app = typer.Typer(help="Scenario files (scenarios/*.yaml).", no_args_is_help=True)
-app.add_typer(scenario_app, name="scenario")
+app.add_typer(scenario_app, name="scenario", rich_help_panel=FURTHER)
 
 
 def _load_scenario(path: str):
@@ -404,7 +423,7 @@ def scenario_report(
         raise typer.Exit(1)
 
 
-@app.command()
+@app.command(rich_help_panel=FURTHER)
 def parity(
     file: Annotated[str, typer.Argument(help="A scenario YAML file.")],
     real_endpoint: Annotated[
@@ -471,7 +490,7 @@ def parity(
         raise typer.Exit(1)
 
 
-@app.command()
+@app.command(rich_help_panel=START)
 def top(
     interval: Annotated[float, typer.Option(help="Seconds between refreshes.")] = 1.0,
     once: Annotated[bool, typer.Option(help="Print one frame and exit.")] = False,
@@ -507,7 +526,7 @@ def top(
     console.print("lnl top stopped.")
 
 
-@app.command()
+@app.command(rich_help_panel=START)
 def status() -> None:
     """Show whether the Lite chain is running, and its block, subnets and memory."""
     from localnet_lite.lite import service
@@ -528,7 +547,7 @@ def status() -> None:
         console.print(f"[yellow]{s['drand']}[/]")
 
 
-@app.command()
+@app.command(rich_help_panel=FURTHER)
 def why(
     uid: Annotated[int, typer.Argument(help="The neuron's uid.")],
     netuid: Annotated[
@@ -651,7 +670,7 @@ def _why_real(
     )  # fmt: skip
 
 
-@app.command()
+@app.command(rich_help_panel=FURTHER)
 def warp(
     blocks: Annotated[int, typer.Argument(help="How many blocks to fast-forward.")],
     real_mode: Annotated[
@@ -694,7 +713,7 @@ fork_app = typer.Typer(
     help="A mainnet subnet on your laptop: capture it read-only, run it on Lite.",
     invoke_without_command=True,
 )
-app.add_typer(fork_app, name="fork")
+app.add_typer(fork_app, name="fork", rich_help_panel=FURTHER)
 CommitReveal = Annotated[
     str,
     typer.Option(

@@ -39,3 +39,19 @@ def test_no_bool_metavar_in_any_help() -> None:
         assert "<bool>" not in plain(r.output), path
     why = plain(runner.invoke(app, ["why", "--help"], env=ENV).output)
     assert "<int>" in why and "--detail" in why  # value options keep their type
+
+
+def test_help_shows_the_simple_path_first() -> None:
+    """`lnl --help` in two groups: "Start here" (doctor, up, down, status, top) and "Go
+    further" (the rest), each in that order; no command removed or renamed."""
+    out = plain(CliRunner().invoke(app, ["--help"], env=ENV).output).replace("│", "|")
+    start, further = out.index("Start here"), out.index("Go further")
+    assert start < further
+    names = re.findall(r"^\| (\w+)\s", out, re.M)
+    assert names == ["doctor", "up", "down", "status", "top",
+                     "fork", "warp", "why", "parity", "scenario", "new"]  # fmt: skip
+    for name in ("doctor", "up", "down", "status", "top"):
+        assert start < out.index(f"| {name} ") < further, name
+    assert "lnl up --real" in out  # Real mode has no command of its own
+    root = typer.main.get_command(app)
+    assert set(root.commands) == set(names)  # nothing removed or renamed

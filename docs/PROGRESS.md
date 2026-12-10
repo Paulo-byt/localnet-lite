@@ -1077,3 +1077,32 @@ their words; only the text view introduces them differently). Every sentence tha
   renders every reason, at 80, 100 and 140 columns, with at most one colon per sentence.
 - WHY.md's example is regenerated from real output at 100 columns. FORK.md's example had
   also kept 0.3.2's old row format; both lines are updated.
+
+## 0.3.3: CI, the replay, and why it isn't on TestPyPI yet (10 Dec)
+
+- **Release commit `413818a`:** CI, Real mode and parity, Fresh user (push), Landing page,
+  Soak and macOS passed on the first attempt. The macOS workflow
+  ([run 48614680078](https://github.com/Paulo-byt/localnet-lite/actions/runs/48614680078)) ran this commit's macOS suite (3.13), SDK suite
+  (3.13), documented commands and pip 3.13 install, all passed.
+- **Action on `413818a`** ([run 48614680068](https://github.com/Paulo-byt/localnet-lite/actions/runs/48614680068)): its macOS job got no runner
+  on attempts 1 to 3, then got one on attempt 4 (about an hour later) and passed. The run is
+  green.
+- **Landing page:** the hero replay was re-recorded at `413818a` on the laptop and
+  committed as `272573f`; every workflow on `272573f` is green, and Pages deployed it
+  ([run 48632712573](https://github.com/Paulo-byt/localnet-lite/actions/runs/48632712573)). The live page shows the new width and wording.
+  proof.html shows no `lnl why` output.
+- **macOS jobs that never got a runner (GitHub capacity), not passed:**
+  - Publish to PyPI (TestPyPI), `full-ci / sdk-extra (macos-latest, 3.13)`
+    ([run 48632634480](https://github.com/Paulo-byt/localnet-lite/actions/runs/48632634480)), on both attempts, an hour apart: no runner (GitHub
+    capacity), covered by macOS workflow run 48614680078 on the same commit. Because the
+    publish workflow builds only after every job passes, nothing was built or uploaded:
+    **0.3.3 is not on TestPyPI**, and the install check was not run.
+  - Nightly Fresh user, `install (macos-latest, uv, 3.13)`
+    ([run 48621018766](https://github.com/Paulo-byt/localnet-lite/actions/runs/48621018766)), attempts 1 to 3: no runner (GitHub capacity). The
+    macOS workflow doesn't run this job; the same job on the same commit passed in the
+    publish run above (attempt 2).
+  - Nightly CI #149, `test (macos-latest, 3.11)` ([run 48611889635](https://github.com/Paulo-byt/localnet-lite/actions/runs/48611889635)), on
+    the previous commit `5266099`, attempts 1 to 3: no runner (GitHub capacity). The same
+    job passed on `413818a` in the publish run above (attempt 2).
+- GitHub's status page showed Actions as operational throughout. No workflow was changed to
+  skip or bypass macOS.

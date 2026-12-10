@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1 (10 Dec 2026)
+
+A small release: the simple path first.
+
+- **`lnl --help` in two groups:** "Start here" (`doctor`, `up`, `down`, `status`, `top`),
+  then "Go further" (`fork`, `warp`, `why`, `parity`, `scenario`, `new`), and a line on Real
+  mode (`lnl up --real`). No command was removed or renamed.
+- The README and the QUICKSTART list the commands in the same two groups. The QUICKSTART
+  shows how to verify the Windows `bittensor-core` wheel (checksum and build attestation).
+
 ## 0.3.0 (9 Dec 2026)
 
 Fits your workflow: pytest fixtures, a GitHub Action, every mechanism, and how incentive is

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from localnet_lite.lite import fixed as fx
 from localnet_lite.lite import yuma
+from localnet_lite.textfit import NB, fit
 
 ONE = 1 << 32
 RAO = 10**9
@@ -245,8 +246,8 @@ def _cut(weight: float, kept: float | None) -> str:
     if kept is None:
         return ""
     if weight - kept >= 0.00005:
-        return f" -> cut to {kept:.4f} (consensus)"
-    return f" -> trimmed by {weight - kept:.1e} (consensus)"
+        return f"; consensus cut it to {kept:.4f}"
+    return f"; consensus trimmed it by {weight - kept:.1e}"
 
 
 def _pct(x: float) -> str:
@@ -257,8 +258,9 @@ def _alpha(rao: int) -> str:
     return f"{rao / RAO:,.3f} alpha"
 
 
-def render(r: dict, detail: bool = False) -> str:
-    """`lnl why`'s text: short by default (readable on camera), every step with `detail`."""
+def render(r: dict, detail: bool = False, width: int | None = None) -> str:
+    """`lnl why`'s text: short by default (readable on camera), every step with `detail`,
+    laid out for a terminal `width` columns wide (None: unwrapped)."""
     who = f"uid {r['uid']}" + (f" ({_short(r['hotkey'])})" if r["hotkey"] else "")
     lines = [
         f"Why {who} on subnet {r['netuid']} got what it got, epoch at block {r['epoch_block']}",
@@ -297,7 +299,8 @@ def render(r: dict, detail: bool = False) -> str:
             note = f"  ({w['no_effect']}: no effect)" if w["no_effect"] else ""
             lines.append(
                 f"    uid {w['validator']:<4} stake {_pct(w['stake_share']):>6}   "
-                f"weight {w['weight']:.4f}{kept}   -> {_pct(w['share_of_ranks'])} of all ranks"
+                f"weight {w['weight']:.4f}   ->{NB}{_pct(w['share_of_ranks'])} of all ranks"
+                + kept
                 + note
             )
         if not detail and len(m["weighted_by"]) > SHOW:
@@ -337,7 +340,7 @@ def render(r: dict, detail: bool = False) -> str:
             for b in bonds:
                 lines.append(
                     f"      miner uid {b['miner']:<4} bond share {_pct(b['bond_share']):>6} x "
-                    f"incentive {b['miner_incentive']:.4f} -> {b['earns']:.5f}"
+                    f"incentive {b['miner_incentive']:.4f} ->{NB}{b['earns']:.5f}"
                 )
             if not detail and len(v["bonds"]) > SHOW:
                 lines.append(f"      ... {len(v['bonds']) - SHOW} more (--detail)")
@@ -361,7 +364,7 @@ def render(r: dict, detail: bool = False) -> str:
         verdict = "matches" if c["all_equal"] else "DIFFERS from"
         parts = ", ".join(f"{k} {x['equal']}/{x['of']}" for k, x in c["fields"].items())
         lines += ["", f"  This replay {verdict} what the chain stored ({parts})."]
-    return "\n".join(lines)
+    return fit("\n".join(lines), width)
 
 
 def explain_mechanisms(
@@ -416,8 +419,9 @@ def explain_mechanisms(
     }
 
 
-def render_mechanisms(r: dict) -> str:
-    """The combined view: each mechanism's part, and what they add up to."""
+def render_mechanisms(r: dict, width: int | None = None) -> str:
+    """The combined view: each mechanism's part, and what they add up to, laid out for a
+    terminal `width` columns wide (None: unwrapped)."""
     who = f"uid {r['uid']}" + (f" ({_short(r['hotkey'])})" if r["hotkey"] else "")
     lines = [
         f"Why {who} on subnet {r['netuid']} got what it got, epoch at block {r['epoch_block']}",
@@ -443,4 +447,4 @@ def render_mechanisms(r: dict) -> str:
         "is below what was paid).",
         f"  One mechanism in full: lnl why {r['uid']} --netuid {r['netuid']} --mechanism M",
     ]
-    return "\n".join(lines)
+    return fit("\n".join(lines), width)

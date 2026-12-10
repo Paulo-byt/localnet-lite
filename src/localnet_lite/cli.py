@@ -67,6 +67,21 @@ app = _Lnl(
 )
 
 
+def _columns() -> int:
+    """The terminal's width (COLUMNS when set, as in tests and CI), for text printed as is."""
+    import shutil
+
+    return shutil.get_terminal_size(fallback=(100, 24)).columns
+
+
+def _say(console: Console, text: str, style: str | None = None) -> None:
+    """Print plain text laid out to the terminal (textfit.fit): wrapped at spaces, never at
+    an NB space, continuations indented. Rich's own wrapping is off, so nothing re-breaks it."""
+    from localnet_lite.textfit import fit
+
+    console.print(fit(text, _columns()), style=style, markup=False, highlight=False, soft_wrap=True)
+
+
 def _version_callback(value: bool) -> None:
     if value:
         typer.echo(f"lnl {__version__}")
@@ -536,13 +551,17 @@ def status() -> None:
     if s is None:
         console.print("Lite chain is not running. Start it with: lnl up")
         raise typer.Exit(1)
-    console.print(f"[green]running[/] pid {s['pid']} at {s['address']} ({s['network']})")
-    console.print(
+    from localnet_lite.textfit import NB
+
+    _say(console, f"running pid {s['pid']} at {s['address']} ({s['network']})", "green")
+    _say(
+        console,
         f"block {s['head']}  subnets {s['subnets']}  neurons {s['neurons']}  "
-        f"uptime {s['uptime_s']} s  RSS {s['rss_mb']} MB (peak {s['peak_rss_mb']} MB)"
+        f"uptime {s['uptime_s']}{NB}s  memory{NB}(RSS){NB}{s['rss_mb']}{NB}MB "
+        f"(peak{NB}{s['peak_rss_mb']}{NB}MB)",
     )
     if s.get("fork"):
-        console.print(f"{s['fork']} (lnl fork; docs/FORK.md)")
+        _say(console, f"{s['fork']} (lnl fork; docs/FORK.md)")
     if s.get("drand"):
         console.print(f"[yellow]{s['drand']}[/]")
 
@@ -605,9 +624,9 @@ def why(
     if json_out:
         print(json.dumps(result, indent=1))
     elif "mechanisms" in result:
-        print(why_mod.render_mechanisms(result))
+        print(why_mod.render_mechanisms(result, width=_columns()))
     else:
-        print(why_mod.render(result, detail=detail))
+        print(why_mod.render(result, detail=detail, width=_columns()))
 
 
 def _why_real(
@@ -736,26 +755,35 @@ def _start_fork(path, commit_reveal: str, block_time: float | None) -> None:
     d = _state_dir()
     run, seconds = service.up(d, block_time, fork=path, fork_commit_reveal=commit_reveal)
     info = service.call(run, "fork_info")
+    from localnet_lite.textfit import NB
+
     console = Console()
-    console.print(
-        f"[green]Forked mainnet subnet {info['netuid']}[/] ({info['neurons']} neurons, "
-        f"{info['variant']}) at block {info['block']:,}, captured {info['captured_at']}."
+    net = info["netuid"]
+    _say(
+        console,
+        f"Forked mainnet subnet {net} ({info['neurons']} neurons, {info['variant']}) at block "
+        f"{info['block']:,}, captured {info['captured_at']}.",
+        "green",
     )
-    console.print(
-        f"Lite chain up at {run.host}:{run.port} in {seconds:.1f} s; it runs offline from here. "
-        "Stop it with: lnl down"
+    _say(
+        console,
+        f"Lite chain up at {run.host}:{run.port} in {seconds:.1f}{NB}s; it runs offline from "
+        f"here. Stop it with: lnl{NB}down",
     )
-    replay = "replays exactly" if info["replay_exact"] else "[red]does NOT replay exactly[/]"
-    console.print(
-        f"Mainnet's last epoch {replay} on Lite's Yuma. Ask about any neuron: "
-        f"lnl why <uid> --netuid {info['netuid']}"
+    exact = info["replay_exact"]
+    _say(
+        console,
+        f"Mainnet's last epoch {'replays exactly' if exact else 'does NOT replay exactly'} on "
+        f"Lite's Yuma. Ask about any neuron: lnl{NB}why{NB}<uid>{NB}--netuid{NB}{net}",
+        None if exact else "red",
     )
-    console.print("Approximated (docs/FORK.md):")
+    _say(console, "Approximated (docs/FORK.md):")
     for note in info["approximations"]:
-        console.print(f"  - {note}")
-    console.print(
-        f"Your own miner or validator: {service.env_hint(run)} LNL_NETUID={info['netuid']} with a "
-        "dev key; registering replaces the lowest-emission stand-in whose immunity has ended."
+        _say(console, f"  - {note}")
+    _say(
+        console,
+        f"Your own miner or validator: {service.env_hint(run)} LNL_NETUID={net} with a dev key; "
+        "registering replaces the lowest-emission stand-in whose immunity has ended.",
     )
 
 

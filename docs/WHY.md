@@ -36,25 +36,28 @@ Without `--netuid`, it explains the newest subnet that has run an epoch.
 ## An example
 
 Subnet 64 forked from mainnet (`lnl fork load tests/fixtures/mainnet/sn64.json.gz`).
-Miner uid 21, in mainnet's epoch at block 9,653,803:
+Miner uid 21, in mainnet's epoch at block 9,653,803, in a 100-column terminal (`lnl why` lays
+its text out to the terminal's width; `--json` is unchanged):
 
 ```text
 Why uid 21 (5EUtk2...ri6a) on subnet 64 got what it got, epoch at block 9653803
-  mainnet's epoch at block 9653803 (captured 2026-12-05T06:08:19Z), replayed through Lite's Yuma: the replay matches what mainnet stored
+  mainnet's epoch at block 9653803 (captured 2026-12-05T06:08:19Z), replayed through Lite's Yuma:
+      the replay matches what mainnet stored
 
   Incentive 0.2449   Dividends 0.0000   Emission 36.153 alpha (12.2% of the epoch's 295.202 alpha)
 
   As a miner: 14 validators weighted it; consensus cut 6 of those weights.
     uid 252  stake  28.3%   weight 0.2450   -> 6.9% of all ranks
     uid 1    stake  28.3%   weight 0.2449   -> 6.9% of all ranks
-    uid 59   stake  22.6%   weight 0.2450 -> trimmed by 4.6e-06 (consensus)   -> 5.5% of all ranks
+    uid 59   stake  22.6%   weight 0.2450   -> 5.5% of all ranks; consensus trimmed it by 4.6e-06
     uid 46   stake   8.9%   weight 0.2449   -> 2.2% of all ranks
-    uid 61   stake   7.7%   weight 0.2450 -> trimmed by 3.7e-06 (consensus)   -> 1.9% of all ranks
+    uid 61   stake   7.7%   weight 0.2450   -> 1.9% of all ranks; consensus trimmed it by 3.7e-06
     ... 9 more (--detail)
   Its incentive is its share of all ranks: 0.2449.
 
   As a validator: inactive, validator permit, 0.0% of the active stake, trust 0.000.
-  Dividends are 0: it is inactive: it last set weights at block 8085461, more than 5000 blocks (the activity cutoff) before the epoch.
+  Dividends are 0: it is inactive: it last set weights at block 8085461, more than 5000 blocks (the
+      activity cutoff) before the epoch.
 ```
 
 And a validator, uid 1 on the same subnet, after `lnl warp`:

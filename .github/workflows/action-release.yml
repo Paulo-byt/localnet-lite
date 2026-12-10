@@ -1,0 +1,45 @@
+# The published GitHub Action, used exactly as docs/ACTION.md tells a project to:
+# `uses: Paulo-byt/localnet-lite@v0.3.0`, which installs localnet-lite 0.3.0 from PyPI (on
+# Windows, bittensor-core from this repository's attested wheel releases). On Linux, Windows
+# and macOS: a subnet made with lnl new subnet and its pytest tests, and every scenario.
+# Manual: run it after each release (action-test.yml checks the action on every push).
+name: Action (released)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # the tag itself, as a project types it (the release this checks); tests/test_workflows.py
+      # allows this one line to name a tag instead of a commit SHA
+      - id: lnl
+        uses: Paulo-byt/localnet-lite@v0.3.0
+        with:
+          test-command: >-
+            python -m pip install --quiet pytest &&
+            lnl new subnet demo-subnet --dir "$RUNNER_TEMP" &&
+            cd "$RUNNER_TEMP/demo-subnet" &&
+            python -m pytest -q -p no:cacheprovider
+          scenarios: scenarios/*.yaml
+          report-name: localnet-lite-report-${{ matrix.os }}
+      - name: The installed version is the release, and the report is complete
+        shell: bash
+        env:
+          REPORT: ${{ steps.lnl.outputs.report }}
+        run: |
+          lnl --version | grep -x "lnl 0.3.0"
+          python -c "import json,sys; r=json.load(open(sys.argv[1])); assert r['passed'] and r['localnet_lite'] == '0.3.0' and len(r['scenarios']) >= 6, r" "$REPORT"

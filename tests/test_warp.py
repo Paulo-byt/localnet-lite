@@ -145,9 +145,10 @@ def test_progress_and_chunks() -> None:
 
 
 def test_connected_clients_keep_working_during_a_warp(tmp_path) -> None:
-    """A real lnl-state: while a warp runs (sized to take at least 1.5 s on this machine),
+    """A real lnl-state: while a warp runs (sized to take about 3 s on this machine),
     another client is answered within a second each time, and its transactions land at
-    blocks inside the warp."""
+    blocks inside the warp. (Sized for 1.5 s, a macOS runner once finished it with only 2
+    probes made, run 48485640901: the size is a timing estimate, so it has room to spare.)"""
     run, _ = service.up(tmp_path, block_time=0.5)
     try:
 
@@ -157,7 +158,7 @@ def test_connected_clients_keep_working_during_a_warp(tmp_path) -> None:
         t0 = time.perf_counter()
         warp.run(call, 2000)
         per_block = (time.perf_counter() - t0) / 2000
-        blocks = max(20000, int(1.5 / per_block))
+        blocks = max(40000, int(3.0 / per_block))
         result: dict = {}
         t = threading.Thread(target=lambda: result.update(s=warp.run(call, blocks)))
         t.start()

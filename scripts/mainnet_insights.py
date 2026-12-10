@@ -1,4 +1,4 @@
-"""Why mainnet miners earned what they did: the why engine on every neuron of every subnet
+"""How incentive is distributed on mainnet: the why engine on every neuron of every subnet
 and mechanism in the 133 stored mainnet epochs (tests/fixtures/mainnet), offline.
 
     python scripts/mainnet_insights.py --summary     # the headline and findings
@@ -43,7 +43,7 @@ LABELS = {
     "earned": "earned incentive",
     "no_weight": "no permitted validator weighted it",
     "null_consensus": "Null consensus: only the top-stake neuron's weights count",
-    "dropped": "every weight it got was dropped (set before it registered, etc.)",
+    "dropped": "every weight it got was dropped by the epoch's rules",
     "clipped_to_zero": "weighted, but consensus clipped every weight to 0",
     "inactive_validators": "weighted only by validators with no active stake",
     "rounds_to_zero": "weighted, but its share rounds to 0 (u16)",
@@ -185,19 +185,26 @@ def findings(s: dict) -> list[str]:
     own = s["owner_at_least_half"]
     d = s["dropped_by"]
     return [
-        f"**{pct(z, m)} of miners earned no incentive** ({z:,} of {m:,} uids without a "
-        f"validator permit). For {nw:,} of them ({pct(nw, z)} of the zeros), the first "
-        "cause is that no validator with a permit gave them any weight at all.",
-        f"**One uid took at least half of the incentive in {top50} of {n} epochs** "
-        f"({pct(top50, n)}), and at least 90% in {top90}. The median epoch paid incentive "
-        f"to {s['median_uids_with_incentive']:g} of its {s['median_uids']:g} uids.",
-        f"**In {own} of {n} epochs ({pct(own, n)}), the subnet owner's own hotkey took at "
-        "least half of the incentive:** validators weighted the owner's uid. It got some "
-        f"incentive in {s['owner_any']}.",
-        f"**Consensus clipping touches most earners:** {pct(clip, earned)} of the miners "
-        f"that earned ({clip:,} of {earned:,}) had at least one validator's weight on them "
-        f"cut down to consensus. {o.get('clipped_to_zero', 0):,} were clipped all the way "
-        "to 0.",
+        f"**Why a miner earned nothing:** for {nw:,} of the {z:,} miners with zero incentive "
+        f"({pct(nw, z)}), the first cause is that no validator with a permit weighted them. "
+        "That is what `lnl why` shows for a single miner, and the first thing to check when "
+        "a miner on your own subnet earns nothing.",
+        f"**How incentive is spread:** {earned:,} of {m:,} miners ({pct(earned, m)}) earned "
+        f"incentive in their subnet's latest epoch, and {z:,} ({pct(z, m)}) earned none. The "
+        "count includes idle and newly registered uids, and many subnets pay only their top "
+        "miners by design (winner-takes-all), so a high share of zeros is often intended.",
+        f"**Concentration:** in {top50} of {n} epochs ({pct(top50, n)}), one uid received at "
+        f"least half of the incentive, and in {top90} at least 90%. The median epoch paid "
+        f"incentive to {s['median_uids_with_incentive']:g} of its {s['median_uids']:g} uids. "
+        "In a winner-takes-all design, that is the intended outcome.",
+        f"**The owner's hotkey:** in {own} of {n} epochs ({pct(own, n)}), at least half of "
+        "the incentive went to the uid holding the subnet owner's hotkey, and some went to "
+        f"it in {s['owner_any']}. Subnets often weight the owner's hotkey on purpose, to burn "
+        "or recycle emission when there is no useful work to pay for. This data can't tell "
+        "burning apart from other reasons, and it implies no wrongdoing.",
+        f"**Consensus clipping is routine:** {pct(clip, earned)} of the miners that earned "
+        f"({clip:,} of {earned:,}) had at least one validator's weight on them reduced to "
+        f"consensus; {o.get('clipped_to_zero', 0):,} were reduced to 0.",
         f"**The epoch's rules account for the other zeros:** {o.get('null_consensus', 0):,} "
         "under Null consensus (only the top-stake neuron's weights count); "
         f"{o.get('dropped', 0):,} whose every weight was dropped ({d.get('no_permit', 0):,} "
@@ -210,15 +217,27 @@ def findings(s: dict) -> list[str]:
 def headline(s: dict) -> str:
     nw = pct(s["outcomes"].get("no_weight", 0), s["zero_incentive"])
     return (
-        f"{pct(s['zero_incentive'], s['miners'])} of mainnet miners earned no incentive in "
-        f"their subnet's latest epoch; for {nw} of them, no validator weighted them at all"
+        f"When a mainnet miner earned no incentive, the usual reason ({nw} of cases) was "
+        "that no validator weighted it at all: the first cause `lnl why` shows for a miner"
     )
+
+
+CONTEXT = [
+    "- **Winner-takes-all is a common design.** Many subnets pay only their top miners, so "
+    "a high share of zero-incentive uids, or a few uids paid per epoch, can be exactly what "
+    "the subnet intends.",
+    "- **Owner-hotkey weight is often a burn.** Many subnets direct weight to the owner's "
+    "hotkey on purpose, to burn or recycle emission when there is no useful work to pay "
+    "for. This data can't tell that apart from other reasons, and implies no wrongdoing.",
+    "- **Idle and newly registered uids count among the zeros.** A uid that has just "
+    "registered, or doesn't serve, earns nothing until a validator weights it.",
+]
 
 
 def markdown(s: dict) -> str:
     n, m = s["epochs"], s["miners"]
     lines = [
-        "# Why mainnet miners earned what they did",
+        "# How incentive is distributed on mainnet",
         "",
         f"**{headline(s)}.**",
         "",
@@ -227,9 +246,16 @@ def markdown(s: dict) -> str:
         f"subnets have a second mechanism), {m:,} miners. Each subnet's latest epoch, "
         f"blocks {s['epoch_blocks']['from']:,} to {s['epoch_blocks']['to']:,}, captured "
         f"read-only on {s['captured']['from'][:10]} between {s['captured']['from'][11:16]} "
-        f"and {s['captured']['to'][11:16]} UTC.",
+        f"and {s['captured']['to'][11:16]} UTC. Everything here is aggregate: no subnet is "
+        "named.",
         "",
         "Reproduce (offline, from the stored epochs): `" + REPRO + "`",
+        "",
+        "## Read the numbers with this context",
+        "",
+        "The data can't separate these, and each one changes what a number means:",
+        "",
+        *CONTEXT,
         "",
         "![Miners by outcome](mainnet_insights.svg)",
         "",
@@ -260,17 +286,18 @@ def markdown(s: dict) -> str:
         "- **A miner** is a uid without a validator permit in that epoch. A miner with zero "
         "incentive is counted under the first cause `lnl why` gives, in the epoch's order.",
         "- **The owner** is the uid holding the subnet owner's hotkey at capture.",
-        "- **Per-subnet detail** (each epoch's counts, top uid and owner shares) is in "
-        "[mainnet_insights.json](mainnet_insights.json); this page is aggregate only.",
+        "- **Per-epoch counts** (outcomes, top-uid and owner shares), for reproducing these "
+        "totals, are in [mainnet_insights.json](mainnet_insights.json); this page is "
+        "aggregate only.",
         "",
         "## What this data can't show",
         "",
         "- **One epoch per subnet,** all captured within about 35 minutes: a snapshot, not "
         "a trend. A miner with zero incentive here may earn in the next epoch.",
         "- **Why validators weighted as they did.** Their scoring is off-chain. A miner no "
-        "validator weighted may be offline, new, failing the task, or simply not chosen.",
+        "validator weighted may be offline, new, not yet scored, or simply not chosen.",
         "- **Intent behind owner weights.** The data shows the owner's hotkey received the "
-        "incentive, not why validators chose it.",
+        "incentive, not why: burning or recycling emission is a common reason.",
         "- **Money.** Emission amounts depend on the epoch's budget, which isn't stored on "
         "chain; they are left out.",
     ]
@@ -298,9 +325,10 @@ def svg(s: dict) -> str:
         )
     h = 150 + 24 * len(s["outcomes"]) + 10
     title = (
-        f"{s['miners']:,} mainnet miners ({s['subnets']} subnets, {s['epochs']} epochs, "
-        f"{s['captured']['from'][:10]}), by outcome"
+        f"How incentive is distributed on mainnet: {s['miners']:,} miners, "
+        f"{s['subnets']} subnets, {s['captured']['from'][:10]}"
     )
+    sub = "Each miner's outcome in its subnet's latest epoch, by the first cause lnl why gives"
     return (
         "\n".join(
             [
@@ -310,7 +338,7 @@ def svg(s: dict) -> str:
                 ".h{font:bold 16px sans-serif;fill:#222}</style>",
                 f'<rect width="{w}" height="{h}" fill="#fff"/>',
                 f'<text x="{left}" y="34" class="h">{title}</text>',
-                f'<text x="{left}" y="56" class="t">{headline(s)}.</text>',
+                f'<text x="{left}" y="56" class="t">{sub}</text>',
                 *parts,
                 *legend,
                 "</svg>",
@@ -347,14 +375,17 @@ def main() -> int:
             return 1
         print("mainnet insights: the committed files are what the stored epochs give")
     if a.summary or not (a.write or a.check):
-        print(headline(s) + ".")
+        print(headline(s).replace("`", "") + ".")
         print(
             f"({s['subnets']} subnets, {s['epochs']} epochs, {s['miners']:,} miners; blocks "
             f"{s['epoch_blocks']['from']:,} to {s['epoch_blocks']['to']:,}, captured "
             f"{s['captured']['from'][:10]})"
         )
         for i, f in enumerate(findings(s), 1):
-            print(f"{i}. {f.replace('**', '')}")
+            print(f"{i}. {f.replace('**', '').replace('`', '')}")
+        print("Context the data can't separate:")
+        for c in CONTEXT:
+            print("  " + c.replace("- ", "", 1).replace("**", ""))
     return 0
 
 

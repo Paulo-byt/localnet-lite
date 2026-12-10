@@ -2,8 +2,8 @@
 
 ## 0.3.0 (9 Dec 2026)
 
-Fits your workflow: pytest fixtures, a GitHub Action, every mechanism, and what mainnet's
-epochs say.
+Fits your workflow: pytest fixtures, a GitHub Action, every mechanism, and how incentive is
+distributed on mainnet.
 
 - **pytest fixtures:** `lite_chain`, `lite_client` and `dev_wallet` put a Lite chain inside
   the test process (entry point `pytest11`, no conftest). Blocks come on demand, so two
@@ -23,9 +23,11 @@ epochs say.
   (a combined view without it).
 - **`lnl fork load --sample`:** a mainnet subnet 64 capture ships in the package, so fork,
   warp and why work right after `pip install`, offline.
-- **Mainnet insights:** `lnl why`'s engine on every neuron of the 133 stored mainnet epochs.
-  81.3% of 34,159 miners earned no incentive, and for 80.3% of those no validator weighted
-  them ([mainnet_insights.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md)).
+- **How incentive is distributed on mainnet:** `lnl why`'s engine on every neuron of the
+  133 stored mainnet epochs. When a miner earned no incentive, the usual reason (80.3% of
+  cases) was that no validator weighted it at all. Aggregate only, with the context the data
+  can't separate: winner-takes-all designs, owner-hotkey burns, idle and new uids
+  ([mainnet_insights.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md)).
 - **Real mode:** weight commits are timed after a drand pulse, and not 2 or 3 blocks before
   an epoch. This fixes the official localnet's "pool marked the extrinsic invalid" flake
   ([pool_flake.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/pool_flake.md)).

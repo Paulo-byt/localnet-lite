@@ -139,15 +139,19 @@ values of the 10 two-mechanism subnets) use the recovered budget, so they show c
       scenarios: scenarios/*.yaml
   ```
 
-### What mainnet's epochs say
+### How incentive is distributed on mainnet
 
-`lnl why`'s engine, run on every neuron of the 133 stored mainnet epochs: **81.3% of mainnet
-miners earned no incentive in their subnet's latest epoch; for 80.3% of them, no validator
-weighted them at all** (34,159 miners, 5 Dec 2026). Five findings, what the data can't show,
-and the command that reproduces them offline:
-[mainnet_insights.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md).
+`lnl why`'s engine, run on every neuron of the 133 stored mainnet epochs (34,159 miners,
+5 Dec 2026). **When a mainnet miner earned no incentive, the usual reason (80.3% of cases)
+was that no validator weighted it at all**: the first cause `lnl why` shows for a miner, and
+the first thing to check on your own subnet. Across all miners, 18.7% earned incentive in
+their subnet's latest epoch. Read that with the context the data can't separate: many
+subnets pay only their top miners by design, many direct weight to the owner's hotkey to
+burn or recycle emission, and idle or newly registered uids count among the zeros. Six
+findings, all aggregate, with what the data can't show and the command that reproduces them
+offline: [mainnet_insights.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md).
 
-![Mainnet miners by outcome](https://raw.githubusercontent.com/Paulo-byt/localnet-lite/main/docs/evidence/mainnet_insights.svg)
+![How incentive is distributed on mainnet](https://raw.githubusercontent.com/Paulo-byt/localnet-lite/main/docs/evidence/mainnet_insights.svg)
 
 **Network:** once installed, Lite needs no network, unless a subnet turns commit-reveal
 weights (or timelocked commitments) on. Then, as the real chain does, it fetches drand
@@ -176,7 +180,7 @@ Each claim links to the run or file that shows it.
 |---|---|
 | Lite and the official localnet agree on every field parity compares, in every scenario: steps, Yuma's consensus, incentive, dividends, emission and bonds, every stake to the rao, and every pool, three subnets emitting at once included. Each scenario runs on its own fresh official localnet, 0 expected differences ([staking_gap.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/staking_gap.md), [run 47331475059](https://github.com/Paulo-byt/localnet-lite/actions/runs/47331475059)) | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt) |
 | Every mainnet subnet's latest epoch replays through Lite's Yuma exactly: 133 of 133 subnets, 364,432 of 364,432 stored values, in all four consensus variants mainnet runs (classic Yuma, Yuma3, Yuma3 with liquid alpha, Null), mainnet runtime spec 498. The epoch's emission budget isn't stored on chain and is recovered from the chain's own outputs. 285,908 values are independent of it: incentive, consensus, bonds, dividends, trust, permits, activity and stake weight. 35,596 miner payouts take their total from the chain's event. 42,928 (emission, and two-mechanism subnets' folded values) use it: a consistency check | [mainnet_yuma.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md), [capture run 47485678579](https://github.com/Paulo-byt/localnet-lite/actions/runs/47485678579); every push replays all 133 offline ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)) |
-| `lnl why` on every neuron of the 133 stored mainnet epochs: 81.3% of 34,159 miners earned no incentive in their subnet's latest epoch, and for 80.3% of those no validator gave them any weight. Only values independent of the emission budget are used, and each epoch's replayed incentive is checked against mainnet's first | [mainnet_insights.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md), [per-subnet data](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.json); regenerated offline on every push ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)) |
+| `lnl why` on every neuron of the 133 stored mainnet epochs (34,159 miners): when a miner earned no incentive, the usual reason (80.3% of cases) was that no validator weighted it. Aggregate only, with the context the data can't separate (winner-takes-all designs, owner-hotkey burns, idle and new uids). Only values independent of the emission budget are used, and each epoch's replayed incentive is checked against mainnet's first | [mainnet_insights.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md), [per-subnet data](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.json); regenerated offline on every push ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)) |
 | In-process mode (`connect(in_process=True)`, the pytest fixtures) gives exactly the same result as `lnl up`'s chain on every shipped scenario, on Linux, Windows and macOS | [tests/test_inprocess.py](https://github.com/Paulo-byt/localnet-lite/blob/main/tests/test_inprocess.py), every push ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml): sdk jobs) |
 | The GitHub Action runs a scaffolded subnet's tests and every scenario on Linux, Windows and macOS, with a per-neuron report, and on a pull request the incentive changes against main | [a pull request's job summary](https://github.com/Paulo-byt/localnet-lite/actions/runs/48408039989), [Action workflow](https://github.com/Paulo-byt/localnet-lite/actions/workflows/action-test.yml), [ACTION.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/ACTION.md) |
 | `lnl fork` runs a stored mainnet subnet offline; the reference miner and validator register on it, set weights, and `lnl why` explains the result, on Linux, macOS and Windows | [CI: tools/fork_check.py](https://github.com/Paulo-byt/localnet-lite/blob/main/tools/fork_check.py), every push |

@@ -99,12 +99,16 @@ lnl why 21 --netuid 64      # why uid 21 got its incentive, dividends and emissi
     The 42,928 that use it (emission, and two-mechanism subnets' folded values) are a
     consistency check (<a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md#is-it-circular">why it isn't circular</a>).</p>
 
-  <h2>What mainnet's epochs say</h2>
-  <p><strong>81.3% of mainnet miners earned no incentive in their subnet's latest epoch; for
-    80.3% of them, no validator weighted them at all.</strong> That is <code>lnl why</code>'s
-    engine run on every neuron of the 133 stored epochs: 34,159 miners, captured read-only on
-    5 Dec 2026. <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md">Five findings, what the data
-    can't show, and the command that reproduces them offline</a>.</p>
+  <h2>How incentive is distributed on mainnet</h2>
+  <p><strong>When a mainnet miner earned no incentive, the usual reason (80.3% of cases) was
+    that no validator weighted it at all</strong>: the first cause <code>lnl why</code>
+    shows for a miner, and the first thing to check on your own subnet. That is
+    <code>lnl why</code>'s engine run on every neuron of the 133 stored epochs: 34,159
+    miners, captured read-only on 5 Dec 2026. Read it with the context the data can't
+    separate: many subnets pay only their top miners by design, many direct weight to the
+    owner's hotkey to burn or recycle emission, and idle or newly registered uids count
+    among the zeros. <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md">The findings, all
+    aggregate, and the command that reproduces them offline</a>.</p>
   <figure class="chart"><!--INSIGHTS_CHART--></figure>
 
   <h2>Fits your workflow</h2>

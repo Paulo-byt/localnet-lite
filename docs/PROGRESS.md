@@ -939,8 +939,10 @@ only. A test forbids `--extra-index-url` in both.
   mechanism in the 133 stored epochs: 143 epochs and 34,159 miners. A miner is a uid
   without a validator permit. Each epoch's replayed incentive is checked equal to mainnet's
   before it is used. Only values independent of the budget are used.
-- **Headline:** 81.3% of mainnet miners earned no incentive in their subnet's latest epoch.
-  For 80.3% of them, no validator weighted them at all.
+- **Headline:** when a mainnet miner earned no incentive, the usual reason (80.3% of
+  cases) was that no validator weighted it at all. Reframed on 10 Dec, numbers unchanged:
+  neutral wording, with the context the data can't separate (winner-takes-all designs,
+  owner-hotkey burns, idle and new uids) stated next to the numbers.
 - **Findings** (blocks 9,651,329 to 9,653,969, captured 5 Dec 2026):
   - one uid took at least half of the incentive in 94 of 143 epochs;
   - the owner's own hotkey took at least half in 43;
@@ -955,7 +957,7 @@ only. A test forbids `--extra-index-url` in both.
 ## Phase 8D, Part E (9 Dec): README and landing page
 
 - README: **Fits your workflow** (pip, the pytest fixtures, the Action, each with a short
-  snippet and a link), **What mainnet's epochs say** (the headline and the chart), three new
+  snippet and a link), **How incentive is distributed on mainnet** (the headline and the chart), three new
   Proof rows (insights, in-process equals server, the Action) and `lnl scenario report` in
   the command table. Fork, warp and why stay first.
 - Landing page: the same two sections. The chart is inlined from the SVG, so nothing is

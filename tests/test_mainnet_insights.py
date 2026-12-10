@@ -53,10 +53,12 @@ def test_the_summary_adds_up() -> None:
     assert (s["owner_at_least_half"], s["owner_any"]) == (1, 1)
     assert s["captured"] == {"from": "2026-12-05T06:01:00Z", "to": "2026-12-05T06:02:00Z"}
     text = insights.markdown(s)
-    assert "70.0% of mainnet miners earned no incentive" in text
+    assert "the usual reason (71.4% of cases)" in text  # 5 of the 7 zeros had no weight
+    assert "winner-takes-all" in text and "burn" in text and "newly registered" in text
+    assert "wrongdoing" in text  # the owner-hotkey finding says the data can't judge intent
     assert "What this data can't show" in text and insights.REPRO in text
     assert "netuid" not in text  # aggregate only: per-subnet detail is in the JSON
-    assert insights.svg(s).startswith("<svg") and "70.0%" in insights.svg(s)
+    assert insights.svg(s).startswith("<svg") and "How incentive is distributed" in insights.svg(s)
 
 
 def test_the_committed_insights_are_consistent() -> None:

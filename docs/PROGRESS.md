@@ -1106,3 +1106,16 @@ their words; only the text view introduces them differently). Every sentence tha
     job passed on `413818a` in the publish run above (attempt 2).
 - GitHub's status page showed Actions as operational throughout. No workflow was changed to
   skip or bypass macOS.
+
+## 0.3.3 on TestPyPI (11 Dec)
+
+- A new TestPyPI publish from `4d387f7`, whose package is identical to `413818a` (since
+  then only `docs/PROGRESS.md` and `site/transcript-fork.json` changed):
+  [run 48671246428](https://github.com/Paulo-byt/localnet-lite/actions/runs/48671246428). On attempt 1, `full-fresh-user / install
+  (macos-latest, uv, 3.13)` got no runner (GitHub capacity). About an hour later only the
+  failed jobs were re-run (attempt 2): that job got a runner and passed, every job passed,
+  and the wheel and sdist were uploaded. The `tag` job was skipped, as it is for TestPyPI.
+- **Install from the index** (TestPyPI, 0.3.3, [run 48735555036](https://github.com/Paulo-byt/localnet-lite/actions/runs/48735555036)): 7 of 7
+  passed on the first attempt. Each one also ran `lnl fork load --sample`, `lnl why`,
+  `lnl warp` and `lnl why` from the installed package: 7 OK, none skipped.
+- Stopped before the real PyPI.

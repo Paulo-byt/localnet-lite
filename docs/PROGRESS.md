@@ -1138,3 +1138,38 @@ their words; only the text view introduces them differently). Every sentence tha
 - **Install from the index** (PyPI, 0.3.3, [run 49638113914](https://github.com/Paulo-byt/localnet-lite/actions/runs/49638113914)): 7 of 7 passed
   on the first attempt, macOS included. Each one also ran `lnl fork load --sample`, `lnl
   why`, `lnl warp` and `lnl why` from the installed package: 7 OK, none skipped.
+
+## 0.3.4 (15 Dec): no console window on Windows
+
+- **Found** while recording the demo video: on Windows, after a QUICKSTART install into a
+  venv, `lnl up` opened an empty `python.exe` console window with its own taskbar button.
+- **Reproduced** in a real Windows Terminal window with 0.3.3 from PyPI, counting the visible
+  top-level windows (EnumWindows) before `lnl up`, after it, and after `lnl down`:
+
+  | Install | 0.3.3 | 0.3.4 (the fix) |
+  |---|---|---|
+  | new venv, `python -m venv` + pip | 12 → **13** → 12 (a `ConsoleWindowClass` window titled `...\venv\Scripts\python.exe`) | 12 → 12 → 12 |
+  | new venv, `uv venv` + `uv pip` | 12 → **13** → 12 (the same window) | 12 → 12 → 12 |
+  | the global interpreter (uv's managed CPython 3.13, no venv) | 12 → 12 → 12 | 12 → 12 → 12 |
+
+- **Cause:** the chain (`lnl up`, `lnl fork load`) and Real mode's `gh` forwarder were
+  started with DETACHED_PROCESS, so with no console. In a venv, `sys.executable` is the venv's
+  `python.exe` redirector, which starts the real interpreter as a child (traced: `lnl.exe` →
+  venv `python.exe` → base `python.exe` → a new `conhost.exe`). A console program started
+  by a process with no console gets a brand-new console, and that console is the window. The
+  global interpreter has no redirector, which is why it showed no window even with 0.3.3.
+- **Fix** (`winproc.py`): every process `lnl` starts uses CREATE_NO_WINDOW and its own
+  process group (and the forwarder still breaks away from the parent's job where allowed).
+  The process gets a console with no window, inherited by its children. Short helpers (`gh`
+  calls, doctor's `python` check) get CREATE_NO_WINDOW too. Linux and macOS are unchanged.
+  The examples, tools and `demo.ps1` already shared their caller's console (`-NoNewWindow`)
+  and needed nothing.
+- **Behaviour kept:** started from a Windows Terminal window that then closed, the chain was
+  still running 23 s later; `lnl status` and `lnl top` saw it, its log was written, and
+  `lnl down` stopped it with nothing left behind.
+- **Tests:** `tests/test_winproc.py` checks the flags of every spawn and that no module
+  uses DETACHED_PROCESS. `tools/windows_window_check.py` runs on CI's Windows job: a control
+  with the old flags must open a window (or the check fails as inconclusive), then `lnl
+  up`/`status`/`down`, the fork, warp and why flow, and the reference subnet's chain, miner
+  and validator must open none. On the laptop the control opened one window and every step
+  opened none.

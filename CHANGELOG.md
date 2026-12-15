@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.4 (15 Dec 2026)
+
+- **Windows: no more empty `python.exe` window.** In a virtual environment (as QUICKSTART
+  installs it), `lnl up` and `lnl fork load` opened an empty console window with its own
+  taskbar button until `lnl down`. Every process `lnl` starts now uses CREATE_NO_WINDOW
+  instead of DETACHED_PROCESS, so nothing is shown. The chain still keeps running after its
+  terminal closes, and `lnl down` and `lnl top` work as before. Linux and macOS are
+  unchanged ([LIMITATIONS L27](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/LIMITATIONS.md)).
+
 ## 0.3.3 (10 Dec 2026)
 
 Wording only: `lnl why` says each reason as one sentence. `--json` is unchanged.

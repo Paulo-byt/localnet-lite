@@ -17,6 +17,7 @@ from enum import StrEnum
 
 import psutil
 
+from localnet_lite import winproc
 from localnet_lite.pyversion import FIX, this_python, windows_python_error
 
 GIB = 1024**3
@@ -179,6 +180,7 @@ def path_python_version() -> tuple[int, int] | None:
             text=True,
             timeout=5,
             stdin=subprocess.DEVNULL,
+            **winproc.foreground(),
         ).stdout.split()
         return int(out[0]), int(out[1])
     except (OSError, subprocess.SubprocessError, ValueError, IndexError):

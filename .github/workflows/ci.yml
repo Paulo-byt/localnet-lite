@@ -224,6 +224,12 @@ jobs:
         run: |
           set -o pipefail
           { echo "## In-process against server mode on windows-latest"; uv run python tools/inprocess_bench.py; } | tee -a "$GITHUB_STEP_SUMMARY"
+      # LIMITATIONS L27: nothing lnl starts opens a console window (a control with the old
+      # DETACHED_PROCESS flags must open one, or the check fails as inconclusive)
+      - name: No console window from lnl up, the fork flow or the reference subnet
+        run: |
+          set -o pipefail
+          { echo "## Console windows on windows-latest"; echo '```'; uv run python tools/windows_window_check.py --json windows.json; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Spike 2 (docs/SPIKE.md): what the v11 SDK can do without a chain, and its memory cost.
   sdk-mock-probe:

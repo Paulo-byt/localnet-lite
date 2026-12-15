@@ -31,6 +31,8 @@ from pathlib import Path
 
 import psutil
 
+from localnet_lite import winproc
+
 DEFAULT_REPO = "Paulo-byt/localnet-lite"
 DISPLAY_NAME = "lnl-real"  # how `lnl up --real` recognises its own codespace
 IDLE_TIMEOUT = "30m"
@@ -132,6 +134,7 @@ def make_gh(
                     errors="replace",
                     timeout=timeout,
                     stdin=subprocess.DEVNULL,
+                    **winproc.foreground(),
                 )
             except subprocess.TimeoutExpired:
                 if attempt < retries:
@@ -300,15 +303,16 @@ def spawn_detached(cmd: list[str], log: Path) -> int:
     its own session (POSIX), or no console, its own process group and, where the parent's
     job allows it, out of the parent's Windows job (so closing that job can't kill it)."""
     kwargs: dict = {"stdin": subprocess.DEVNULL, "close_fds": True}
-    if sys.platform != "win32":
-        kwargs["start_new_session"] = True
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "ab") as f:
         if sys.platform != "win32":
+            kwargs.update(winproc.background())
             return subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, **kwargs).pid
-        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+        # its own process group and a console with no window (winproc: not DETACHED_PROCESS,
+        # whose console-less process makes any console child open a visible window)
+        flags = winproc.BACKGROUND_FLAGS
         try:
-            breakaway = flags | subprocess.CREATE_BREAKAWAY_FROM_JOB
+            breakaway = flags | winproc.CREATE_BREAKAWAY_FROM_JOB
             return subprocess.Popen(
                 cmd, stdout=f, stderr=subprocess.STDOUT, creationflags=breakaway, **kwargs
             ).pid

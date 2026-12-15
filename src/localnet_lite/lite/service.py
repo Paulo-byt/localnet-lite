@@ -19,6 +19,7 @@ from pathlib import Path
 
 import psutil
 
+from .. import winproc
 from . import wire
 
 
@@ -107,10 +108,8 @@ def up(
         "stdin": subprocess.DEVNULL,
         "close_fds": True,
     }
-    if sys.platform == "win32":
-        kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
-    else:
-        kwargs["start_new_session"] = True
+    # its own process group and a console with no window (Windows), or its own session
+    kwargs.update(winproc.background())
     t0, spawned_at = time.perf_counter(), time.time()
     proc = subprocess.Popen(cmd, **kwargs)
     log.close()

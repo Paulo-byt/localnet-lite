@@ -1119,3 +1119,22 @@ their words; only the text view introduces them differently). Every sentence tha
   passed on the first attempt. Each one also ran `lnl fork load --sample`, `lnl why`,
   `lnl warp` and `lnl why` from the installed package: 7 OK, none skipped.
 - Stopped before the real PyPI.
+
+## 0.3.3 on PyPI (11 to 15 Dec)
+
+- The owner published 0.3.3 to PyPI from `d8eee38` ([run 48740427716](https://github.com/Paulo-byt/localnet-lite/actions/runs/48740427716)),
+  whose package is identical to the release commit `413818a`. It took 3 attempts:
+  - attempts 1 and 2 (11 Dec) failed in the `publish` job while signing the attestations.
+    Sigstore's transparency log answered `500 Internal Server Error` for
+    `https://rekor.sigstore.dev/api/v1/log/entries` (Rekor's incident that day), before
+    anything was uploaded;
+  - attempt 3 published the wheel and sdist, and its `tag` job created `v0.3.3` at
+    `d8eee38`.
+- **pypi.org** lists 0.3.3 as the latest version. Both files carry provenance (PyPI's
+  Integrity API: one attestation bundle each), published from `Paulo-byt/localnet-lite`'s
+  `publish-pypi.yml` through the `pypi` environment.
+- **No GitHub release** is made for package versions: the publish workflow creates only the
+  tag. The repository's one release is the Windows `bittensor-core` wheel.
+- **Install from the index** (PyPI, 0.3.3, [run 49638113914](https://github.com/Paulo-byt/localnet-lite/actions/runs/49638113914)): 7 of 7 passed
+  on the first attempt, macOS included. Each one also ran `lnl fork load --sample`, `lnl
+  why`, `lnl warp` and `lnl why` from the installed package: 7 OK, none skipped.

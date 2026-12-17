@@ -1173,3 +1173,33 @@ their words; only the text view introduces them differently). Every sentence tha
   up`/`status`/`down`, the fork, warp and why flow, and the reference subnet's chain, miner
   and validator must open none. On the laptop the control opened one window and every step
   opened none.
+
+## 0.3.4 on TestPyPI (16 to 17 Dec)
+
+- **Release commit `769551d`:** CI ([run 49662431127](https://github.com/Paulo-byt/localnet-lite/actions/runs/49662431127)), Real mode and
+  parity, Fresh user, Landing page, Soak and macOS
+  ([run 49662431167](https://github.com/Paulo-byt/localnet-lite/actions/runs/49662431167)) passed on the first attempt. Action
+  ([run 49662431213](https://github.com/Paulo-byt/localnet-lite/actions/runs/49662431213)): its macOS job got no runner on attempts 1 and 2
+  and passed on attempt 3.
+- **The window check on CI** (CI's Windows job,
+  [job 152964380588](https://github.com/Paulo-byt/localnet-lite/actions/runs/49662431127/job/152964380588)): the control opened 1 window; `lnl
+  up`/`status`/`down`, the fork, warp and why flow, and the reference subnet opened 0.
+- **Nightly CI on `769551d`** ([run 49669080278](https://github.com/Paulo-byt/localnet-lite/actions/runs/49669080278)): `sdk-extra (macos-latest,
+  3.11)` got no runner (GitHub capacity) on all 4 attempts, an hour or more apart; every
+  other job passed. The macOS workflow runs only 3.13, so it didn't cover this job. The same
+  job on the same commit passed in the publish run below
+  ([job 153900560128](https://github.com/Paulo-byt/localnet-lite/actions/runs/49917513502/job/153900560128)).
+- **Publish to PyPI** (TestPyPI, [run 49917513502](https://github.com/Paulo-byt/localnet-lite/actions/runs/49917513502)): on attempt 1, four
+  macOS jobs got no runner (`sdk-extra` and `test` on 3.11, `install` pip and pip-git on
+  3.13), so nothing was built. An hour later only the failed jobs were re-run (attempt 2):
+  every job passed, and the wheel and sdist were uploaded. The `tag` job was skipped, as it
+  is for TestPyPI.
+- **Install from the index** (TestPyPI, 0.3.4, [run 49989698301](https://github.com/Paulo-byt/localnet-lite/actions/runs/49989698301)): 7 of 7
+  passed on the first attempt, macOS included. Each one also ran `lnl fork load --sample`,
+  `lnl why`, `lnl warp` and `lnl why` from the installed package: 7 OK, none skipped.
+- **The laptop check, again, with the TestPyPI wheel** (its sha256 matches TestPyPI's),
+  each in a new Windows Terminal window, visible top-level windows before `lnl up`, after it,
+  and after `lnl down`: new venv with pip 9 → 9 → 9, new venv with uv 9 → 9 → 9, the global
+  interpreter 9 → 9 → 9, with no server left. (Fewer windows were open on the desktop than
+  on 15 Dec, hence 9 rather than 12.)
+- Stopped before the real PyPI.

@@ -1203,3 +1203,19 @@ their words; only the text view introduces them differently). Every sentence tha
   interpreter 9 → 9 → 9, with no server left. (Fewer windows were open on the desktop than
   on 15 Dec, hence 9 rather than 12.)
 - Stopped before the real PyPI.
+
+## 0.3.4 on PyPI (17 Dec)
+
+- The owner published 0.3.4 to PyPI from `fe56330` ([run 49994181605](https://github.com/Paulo-byt/localnet-lite/actions/runs/49994181605)),
+  whose package is identical to the release commit `769551d` (only `docs/PROGRESS.md`
+  changed). Every job passed on the first attempt, macOS included, and the `tag` job created
+  `v0.3.4` at `fe56330`.
+- **pypi.org** lists 0.3.4 as the latest version. Both files carry provenance (PyPI's
+  Integrity API: one attestation bundle each), published from `Paulo-byt/localnet-lite`'s
+  `publish-pypi.yml` through the `pypi` environment. The wheel's sha256 (`5dce234a...`) is the
+  same as the TestPyPI wheel used for the laptop window check above.
+- **No GitHub release** is made for package versions: the publish workflow creates only the
+  tag.
+- **Install from the index** (PyPI, 0.3.4, [run 49997069336](https://github.com/Paulo-byt/localnet-lite/actions/runs/49997069336)): 7 of 7 passed
+  on the first attempt, macOS included. Each one also ran `lnl fork load --sample`, `lnl
+  why`, `lnl warp` and `lnl why` from the installed package: 7 OK, none skipped.

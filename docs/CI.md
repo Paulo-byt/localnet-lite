@@ -2,9 +2,11 @@
 
 Every push to `main` runs seven workflows: **CI**, **Real mode and parity**, **Fresh user**,
 **macOS** (CI's and Fresh user's macOS jobs), **Action** (the GitHub Action used as a
-project would, on 3 OSes), **Landing page** and **Soak (Lite, Windows)**. Three manual ones
-run on demand: **Mainnet capture**, **Install from the index** and **Pool flake diagnosis**.
-The README badges show CI, Real mode and parity, and Fresh user, for push runs.
+project would, on 3 OSes), **Landing page** and **Soak (Lite, Windows)**. Nightly, CI and
+Fresh user run their full matrices, and **Upstream watch** tests against the newest upstream
+releases ([below](#upstream-watch-the-newest-sdk-and-localnet-image-nightly)). Three manual
+ones run on demand: **Mainnet capture**, **Install from the index** and **Pool flake
+diagnosis**. The README badges show CI, Real mode and parity, and Fresh user, for push runs.
 
 ## macOS: an essential set on every push, in a workflow of its own; everything nightly
 
@@ -46,6 +48,38 @@ So the badges show real failures only: CI's and Fresh user's push runs have no m
 and the badges count push runs, not the nightly ones. A real macOS failure turns the
 **macOS** run red. If GitHub still has no macOS runner after the re-run, the macOS run is
 red too, and its gate's summary says "no real failures" and names the jobs that never ran.
+
+## Upstream watch: the newest SDK and localnet image, nightly
+
+`.github/workflows/upstream-watch.yml` runs every night at 04:41 UTC, and on demand, on Linux
+and Windows only. It tests Localnet Lite against what's newest upstream, without changing
+anything: the newest releases are installed over our pin inside the run, and nothing is
+committed, tagged, attested or published. It replaced the weekly Latest-SDK drift job and
+keeps its chain-call trace check.
+
+| Job | What it checks |
+|---|---|
+| `resolve` | The newest bittensor and bittensor-core on PyPI (no pre-releases), the newest official localnet image tag (`vNNN`) and its digest, mainnet's runtime spec version (one read-only call), and our pins (`tools/upstream.py`) |
+| `suite (ubuntu-latest)`, `suite (windows-latest)` | The full test suite with the newest bittensor and bittensor-core |
+| `core-wheel` | Builds the newest bittensor-core's Windows wheel from its PyPI sdist (sha256 checked against PyPI), with the same steps as the release build (`.github/actions/build-core-wheel`), when no build of that version is cached. It's a workflow artifact only, and the Windows suite uses it. It is never attested or released: only `windows-wheel.yml` does that, by hand |
+| `parity / ...` | Real mode and parity's jobs (every scenario, the probes, the remote link) on the newest localnet image with the newest SDK |
+| `mainnet / capture` | A read-only replay sample: one mainnet subnet per epoch branch in the newest committed capture (`tests/fixtures/mainnet-2026-12-25`, about 14), captured fresh and replayed through Lite's Yuma with the fold of mainnet's current runtime ([D27](DECISIONS.md#d27-the-emission-fold-across-mechanisms-follows-the-captures-runtime-2026-12-25)); any difference, or any value it can't compare, fails it |
+| `trace` | The newest SDK's chain calls against the stored trace, on the image that trace was captured on, so only the SDK varies |
+| `report` | Opens or updates the one issue (below) |
+
+**How to read its issue.** When a job really fails (a job GitHub never ran doesn't count, as
+[above](#a-job-github-never-ran-is-not-a-failure-a-job-that-failed-is)), `report` opens one
+issue titled **"Upstream watch: <what broke>"**, for example "Upstream watch: test suite,
+parity". If one is already open, it comments on it with the new run and retitles it. Each
+comment lists the newest versions next to our pins, the image tag and digest, mainnet's spec
+version, every failed job with its failed steps, and the run link. When a later run passes,
+it comments "passed again"; a maintainer closes the issue. Its only write permission is
+`issues: write`, on the `report` job.
+
+**Expected failures until the pin moves.** Until the `sdk` extra pins the newest bittensor
+and bittensor-core (and Real mode's baseline is the newest image), `suite` and `parity` fail
+on the newest releases. That's expected: the open issue tracks it in public until the pin
+moves.
 
 ## The pool flake on the official localnet
 

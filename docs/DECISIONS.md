@@ -830,7 +830,8 @@ only 0.1.14 has our attested Windows wheel (readiness C1).
 **Decision.** The `sdk` extra pins `bittensor-core==0.1.14` next to `bittensor==11.3.7`, so
 every OS installs the version CI tests. The bittensor SDK pin itself is unchanged.
 
-**Watching for new versions.** The weekly drift job runs `tools/core_drift.py`: it reads the
+**Watching for new versions.** The weekly drift job (nightly Upstream watch from 25 Dec;
+docs/CI.md) runs `tools/core_drift.py`: it reads the
 pin from the installed metadata, compares it with PyPI's latest, and warns when a newer one
 is out, saying whether it has a Windows wheel. Moving the pin needs a new entry here, and on
 Windows a new attested wheel release.

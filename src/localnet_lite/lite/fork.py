@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import pool
+from . import mechanisms, pool
 
 # Each approximation in one line (what `lnl fork` prints) and in full (docs/FORK.md).
 SHORT = {
@@ -53,7 +53,15 @@ APPROXIMATIONS = {
 }
 
 
-def _runtime_note(spec: int, lite_spec: int) -> str:
+def _runtime_note(spec: int, lite_spec: int, mechanism_count: int = 1) -> str:
+    if mechanism_count > 1 and not mechanisms.emission_summed(spec):
+        return (
+            f"Runtime: mainnet spec {spec}, Lite's port is from spec {lite_spec}; their epoch "
+            f"code is identical (DECISIONS.md D24), but runtime {spec} weighted each uid's "
+            "emission across mechanisms by its budget share, and Lite's own epochs sum it, as "
+            f"runtimes from {mechanisms.EMISSION_SUM_SPEC} on do (D27). The captured epoch is "
+            "explained with its own runtime's fold."
+        )
     if spec == lite_spec:
         return f"Runtime: mainnet spec {spec}, the same version Lite's port was taken from."
     return (
@@ -183,17 +191,24 @@ def load(chain, fx: dict, *, commit_reveal: bool | None = None) -> dict:
             f"mainnet's epoch at block {block} (captured {fx['captured_at']}), replayed "
             f"through Lite's Yuma: {verdict}",
             weights,
+            # how that runtime folded each uid's emission across mechanisms (D27)
+            mechanisms.emission_summed(fx["spec_version"]),
         )
     )
     applies = [k for k in APPROXIMATIONS if k != "commits" or p["commit_reveal"]]
     spec, lite_spec = int(fx["spec_version"]), int(chain.d.spec_version)
     notes = [SHORT[k] for k in applies]
-    notes.append(
-        f"runtime {spec} vs Lite's {lite_spec}: identical epoch code (D24)"
-        if spec != lite_spec
-        else f"runtime {spec}, as Lite's port"
-    )
-    long = [APPROXIMATIONS[k] for k in applies] + [_runtime_note(spec, lite_spec)]
+    if p["mechanisms"] > 1 and not mechanisms.emission_summed(spec):
+        notes.append(
+            f"runtime {spec} vs Lite's {lite_spec}: identical epoch code, but runtime {spec} "
+            "weighted each uid's emission across mechanisms by budget share; Lite's epochs "
+            f"sum it, as runtimes from {mechanisms.EMISSION_SUM_SPEC} do (D27)"
+        )
+    elif spec != lite_spec:
+        notes.append(f"runtime {spec} vs Lite's {lite_spec}: identical epoch code (D24)")
+    else:
+        notes.append(f"runtime {spec}, as Lite's port")
+    long = [APPROXIMATIONS[k] for k in applies] + [_runtime_note(spec, lite_spec, p["mechanisms"])]
     info = {
         "netuid": netuid,
         "block": block,

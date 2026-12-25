@@ -1,6 +1,7 @@
 """Mainnet accuracy (Phase 8C, C4): every stored mainnet epoch replays through Lite's Yuma and
 matches what mainnet stored, value for value. Offline: the fixtures were captured read-only by
-.github/workflows/mainnet-capture.yml (tests/fixtures/mainnet/capture.json says when)."""
+.github/workflows/mainnet-capture.yml, on 5 Dec 2026 (runtime 498, tests/fixtures/mainnet) and
+on 25 Dec 2026 (runtime 602, tests/fixtures/mainnet-2026-12-25); each capture.json says when."""
 
 from __future__ import annotations
 
@@ -21,14 +22,25 @@ tool = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tool)
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "mainnet"
-PATHS = sorted(FIXTURES.glob("sn*.json.gz"), key=lambda p: int(p.name[2:].split(".")[0]))
+CAPTURES = [FIXTURES, FIXTURES.parent / "mainnet-2026-12-25"]
+
+
+def _paths(folder: Path) -> list[Path]:
+    return sorted(folder.glob("sn*.json.gz"), key=lambda p: int(p.name[2:].split(".")[0]))
+
+
+PATHS = [p for c in CAPTURES for p in _paths(c)]
+
+
+def _id(p: Path) -> str:
+    return f"{p.parent.name}/{p.name.split('.')[0]}"
 
 
 def load(path: Path) -> dict:
     return json.loads(gzip.decompress(path.read_bytes()))
 
 
-@pytest.mark.parametrize("path", PATHS, ids=lambda p: p.name.split(".")[0])
+@pytest.mark.parametrize("path", PATHS, ids=_id)
 def test_the_epoch_replays_exactly(path: Path) -> None:
     fx = load(path)
     rep = replay.compare(fx)
@@ -39,15 +51,17 @@ def test_the_epoch_replays_exactly(path: Path) -> None:
     assert rep.budget is not None and (rep.budget > 0 or not any(fx["outputs"]["emission"]))
 
 
-def test_the_capture_covers_mainnet() -> None:
+@pytest.mark.parametrize("folder", CAPTURES, ids=lambda f: f.name)
+def test_the_capture_covers_mainnet(folder: Path) -> None:
     """At least 30 subnets (the brief's minimum; the capture took every one), every
     consensus variant mainnet runs, compact, and dated with block and runtime version."""
-    meta = json.loads((FIXTURES / "capture.json").read_text(encoding="utf-8"))
-    assert len(PATHS) >= 30 and len(PATHS) == meta["captured"] and not meta["failed"]
-    total = sum(p.stat().st_size for p in FIXTURES.iterdir())
+    meta = json.loads((folder / "capture.json").read_text(encoding="utf-8"))
+    paths = _paths(folder)
+    assert len(paths) >= 30 and len(paths) == meta["captured"] and not meta["failed"]
+    total = sum(p.stat().st_size for p in folder.iterdir())
     assert total < 20 * 1024 * 1024, total
     variants = collections.Counter()
-    for p in PATHS:
+    for p in paths:
         fx = load(p)
         assert fx["format"] == 1 and fx["spec_version"] == meta["spec_version"]
         assert fx["captured_at"] and fx["epoch_block"] > 0
@@ -81,7 +95,7 @@ def _sample() -> list[Path]:
     return chosen
 
 
-@pytest.mark.parametrize("path", _sample(), ids=lambda p: p.name.split(".")[0])
+@pytest.mark.parametrize("path", _sample(), ids=_id)
 def test_the_independent_values_do_not_depend_on_the_budget(path: Path) -> None:
     """The budget is recovered from the chain's stored emissions, so a reviewer may ask if
     the comparison is circular. Most of it can't be: run the same epoch with a budget of 1

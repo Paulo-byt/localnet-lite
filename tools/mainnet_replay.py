@@ -1,6 +1,7 @@
 """Replay stored mainnet epochs through Lite's Yuma, offline, and print the result as a table.
 
-    python tools/mainnet_replay.py [DIR]          # default tests/fixtures/mainnet
+    python tools/mainnet_replay.py [DIR]          # default tests/fixtures/mainnet (5 Dec 2026);
+                                                  # tests/fixtures/mainnet-2026-12-25 too
     python tools/mainnet_replay.py --summary FILE # a capture run's summary.json, as a table
 
 Exit status 1 when any fixture's replay differs from what mainnet stored. CI runs it on
@@ -108,12 +109,13 @@ def table(rows: list[dict], failed: list[dict] | None = None) -> str:
         "|---|---|---|---|---|---|",
     ]
     for r in rows:
-        result = (
-            "exact"
-            if r["exact"]
-            else "DIFFERS: "
-            + "; ".join(f"{k} {e}/{c}" for k, (e, c) in r["fields"].items() if e != c)
-        )
+        differs = "; ".join(f"{k} {e}/{c}" for k, (e, c) in r["fields"].items() if e != c)
+        if r["exact"]:
+            result = "exact"
+        elif differs:
+            result = "DIFFERS: " + differs
+        else:  # nothing differs, but some values could not be compared
+            result = "NOT COMPARED: " + "; ".join(r.get("notes") or [])
         mech = f" ({r['mechanisms']} mechanisms)" if r.get("mechanisms", 1) > 1 else ""
         out.append(
             f"| {r['netuid']} | {r['epoch_block']} | {r['variant']}{mech} | {r['n']} | "

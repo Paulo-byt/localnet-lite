@@ -23,7 +23,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from localnet_lite.lite import yuma
-from localnet_lite.lite.mechanisms import fold, split_emissions, sub_weights
+from localnet_lite.lite.mechanisms import (
+    emission_summed,
+    fold,
+    fold_emission,
+    split_emissions,
+    sub_weights,
+)
 
 U16_MAX = 65535
 
@@ -54,10 +60,13 @@ class Report:
     fields: dict[str, FieldResult] = field(default_factory=dict)
     budget: int | None = None  # the recovered whole budget (rao), single mechanism
     notes: list[str] = field(default_factory=list)
+    # False when stored values could not be compared at all (no budget reproduces the
+    # emissions through the fold): such an epoch is not counted as exact
+    complete: bool = True
 
     @property
     def exact(self) -> bool:
-        return all(f.exact for f in self.fields.values())
+        return self.complete and all(f.exact for f in self.fields.values())
 
 
 def variant(fx_: dict) -> str:
@@ -242,9 +251,11 @@ def compare(fixture: dict) -> Report:
 def solve_folds(
     fixture: dict, outs, traces, skip: set[int]
 ) -> tuple[list[int], list[int], int] | None:
-    """Several mechanisms (epoch_per_mechanism_with_budgets): the subnet-level outputs are
-    each mechanism's, weighted by its share of the epoch's budget and folded in order. The
-    whole budget is recovered as the one integer for which the fold reproduces every stored
+    """Several mechanisms (epoch_per_mechanism_with_budgets): the subnet-level u16 outputs
+    are each mechanism's, weighted by its share of the epoch's budget and folded in order;
+    each uid's emission is the mechanisms' sum from spec 499, and weighted the same way
+    before it (mechanisms.fold_emission, picked by the capture's spec version). The whole
+    budget is recovered as the one integer for which that fold reproduces every stored
     emission (Yuma); for Null, the validators' budget per mechanism likewise.
     Returns (each mechanism's weight in the fold, the folded emission, the budget) or None."""
     p, n = fixture["params"], fixture["neurons"]["n"]
@@ -255,20 +266,22 @@ def solve_folds(
     events = [m["outputs"].get("server_emission") or [0] * n for m in fixture["mechs"]]
     if p["consensus"] != "Null":
         norms = [t.norm_combined for t in traces]
-        # Each mechanism's emission is share x its budget (split_emissions(T)), and the fold
-        # weights it again by budget / T: the stored emissions sum to about T x sum(w^2),
-        # less truncation (one per uid and mechanism, and shares summing to just under 1).
-        # So T is searched around sum / sum(w^2), wide enough for both.
+        # Each mechanism's emission is share x its budget (split_emissions(T)). Summed (spec
+        # 499 on), the stored emissions add up to about T; weighted (before), the fold weights
+        # each again by budget / T, so they add up to about T x sum(w^2). Either way less
+        # truncation (one per uid and mechanism, and shares summing to just under 1), so T
+        # is searched around sum / sum(w^2) (or around sum), wide enough for both.
+        summed = emission_summed(fixture.get("spec_version"))
         stored_sum = sum(stored[u] for u in keep)
         probe = split_emissions(10**18, split, k)
-        w2 = sum((s * s) for s in probe) / 10**36  # sum of squared budget fractions
+        w2 = 1.0 if summed else sum((s * s) for s in probe) / 10**36
         centre = int(stored_sum / w2) if w2 else stored_sum
         width = int((2 * n * k + 64) / max(w2, 1e-9)) + centre // 10**8 + 64
         for total in range(max(stored_sum, centre - width), centre + width + 1):
             subs = split_emissions(total, split, k)
             ws = sub_weights(subs, total)
             per = [[(norms[m][u] * subs[m]) >> 32 for u in range(n)] for m in range(k)]
-            folded = fold(per, ws, None)
+            folded = fold_emission(per, ws, summed)
             if all(folded[u] == stored[u] for u in keep):
                 return ws, folded, total
         return None
@@ -298,6 +311,7 @@ def _compare_folds(rep: Report, fixture: dict, outs, traces, skip: set[int]) -> 
     solved = solve_folds(fixture, outs, traces, skip)
     if solved is None:
         rep.notes.append("no budget reproduces every stored emission through the fold")
+        rep.complete = False
         return
     weights, emission, rep.budget = solved
     for name, values, cap in (

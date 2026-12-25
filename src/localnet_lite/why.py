@@ -394,9 +394,12 @@ def explain_mechanisms(
     block: int,
     source: str,
     hotkeys: list[str] | None = None,
+    emission_summed: bool = True,
 ) -> dict:
     """A subnet with several mechanisms: each mechanism's result for `uid`, its share of the
-    epoch's emission, and the subnet-level values those fold into (mechanism.rs)."""
+    epoch's emission, and the subnet-level values those fold into (mechanism.rs). The
+    emission is summed across mechanisms on runtimes from spec 499, and Lite's chain; pass
+    `emission_summed=False` for an epoch from an older runtime (mechanisms.fold_emission)."""
     from localnet_lite.lite import mechanisms
 
     outs = [yuma.epoch(inp) for inp in inps]
@@ -421,9 +424,12 @@ def explain_mechanisms(
     combined = {
         "dividends": fold16("dividends")[uid] / 65535,
         "consensus": fold16("consensus")[uid] / 65535,
-        "emission_rao": mechanisms.fold([o.combined_emission for o in outs], weights, None)[uid],
+        "emission_rao": mechanisms.fold_emission(
+            [o.combined_emission for o in outs], weights, emission_summed
+        )[uid],
         "miner_emission_rao": sum(o.server_emission[uid] for o in outs),
         "validator_emission_rao": sum(o.validator_emission[uid] for o in outs),
+        "emission_summed": emission_summed,
     }
     hk = hotkeys or [""] * n
     return {
@@ -455,14 +461,20 @@ def render_mechanisms(r: dict, width: int | None = None) -> str:
             f"emission {_alpha(m['emission_rao'])}"
         )
     c = r["combined"]
+    # from runtime 499 the stored emission is the mechanisms' sum; before, it was weighted
+    # by each mechanism's share a second time (lite/mechanisms.py, D27)
+    stored = (
+        "dividends weighted by each mechanism's share; emission the mechanisms' added up"
+        if c.get("emission_summed", True)
+        else "each mechanism's value weighted by its share; runtimes before spec 499 weighted "
+        "each mechanism's emission by its share a second time, so it is below what was paid"
+    )
     lines += [
         "",
         f"  Paid this epoch: as a miner {_alpha(c['miner_emission_rao'])}, as a validator "
         f"{_alpha(c['validator_emission_rao'])} (the mechanisms' payments added up).",
         f"  As the chain stores it: dividends {c['dividends']:.4f}, emission "
-        f"{_alpha(c['emission_rao'])} (each mechanism's value weighted by its share; the "
-        "stored emission weights each mechanism's emission by its share a second time, so it "
-        "is below what was paid).",
+        f"{_alpha(c['emission_rao'])} ({stored}).",
         f"  One mechanism in full: lnl why {r['uid']} --netuid {r['netuid']} --mechanism M",
     ]
     return fit("\n".join(lines), width)

@@ -674,9 +674,12 @@ def _why_real(
         "and replayed through Lite's Yuma"
     )
     if len(inps) > 1 and mechanism is None and weights:
+        from localnet_lite.lite.mechanisms import emission_summed
+
         return why_mod.explain_mechanisms(
             inps, weights, uid, netuid=fx["netuid"], block=b,
             hotkeys=fx["neurons"]["hotkeys"], source=source,
+            emission_summed=emission_summed(fx.get("spec_version")),
         )  # fmt: skip
     m = int(mechanism or 0)
     if not 0 <= m < len(inps):

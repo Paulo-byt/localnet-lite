@@ -1,17 +1,25 @@
 """Several mechanisms on one subnet: the budget split and the fold, as the runtime does them.
 
-Source: subtensor 24e1fc7b, pallets/subtensor/src/subnets/mechanism.rs
-(`split_emissions`, `epoch_per_mechanism_with_budgets`, `weighted_acc_u16`,
-`weighted_acc_alpha`). Each mechanism runs its own epoch on its share of the budget; the
-subnet-level values are each mechanism's, weighted by its share of the budget (U64F64) and
-added up in mechanism order, truncated at every step. Used by Lite's epoch (lite/state.py)
-and by the mainnet replay (replay.py).
+Source: subtensor 24e1fc7b and v602, pallets/subtensor/src/subnets/mechanism.rs
+(`split_emissions`, `epoch_per_mechanism_with_budgets`, `weighted_acc_u16`). Each mechanism
+runs its own epoch on its share of the budget. The subnet-level u16 values (consensus,
+dividends, validator trust, stake weight) are each mechanism's, weighted by its share of the
+budget (U64F64) and added up in mechanism order, truncated at every step.
+
+Each uid's stored emission changed at runtime spec 499 (`fold_emission`, DECISIONS.md D27):
+before it, the mechanisms' emissions were weighted the same way (`weighted_acc_alpha`); from
+499 on they are summed (RaoFoundation/subtensor 5b97d152, "fix: sum stored emission across
+subnet mechanisms", released in v499). Lite's own chain sums, as current runtimes do; the
+mainnet replay picks the fold by the capture's spec version. Used by Lite's epoch
+(lite/state.py), the mainnet replay (replay.py) and `lnl why` (why.py).
 """
 
 from __future__ import annotations
 
 U16_MAX = 65535
 ONE_U64F64 = 1 << 64
+# The first runtime spec whose per-uid emission is the mechanisms' plain sum (5b97d152)
+EMISSION_SUM_SPEC = 499
 
 
 def split_emissions(alpha: int, split: list[int] | None, count: int) -> list[int]:
@@ -45,6 +53,20 @@ def fold(values: list[list[int]], weights: list[int], cap: int | None) -> list[i
     for vals, w in zip(values, weights, strict=True):
         out = [acc(a, v, w, cap) for a, v in zip(out, vals, strict=True)]
     return out
+
+
+def emission_summed(spec_version: int | None) -> bool:
+    """Whether a runtime of this spec sums the mechanisms' emissions (499 and later), rather
+    than weighting them by budget share. None (Lite's own chain) means the current runtime."""
+    return spec_version is None or int(spec_version) >= EMISSION_SUM_SPEC
+
+
+def fold_emission(values: list[list[int]], weights: list[int], summed: bool) -> list[int]:
+    """Each uid's subnet-level emission from each mechanism's: their plain sum (spec 499 on),
+    or, before it, weighted by budget share like the u16 values (`weighted_acc_alpha`)."""
+    if summed:
+        return [sum(col) for col in zip(*values, strict=True)]
+    return fold(values, weights, None)
 
 
 def mechanism_of(index: int) -> tuple[int, int]:

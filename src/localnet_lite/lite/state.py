@@ -1535,7 +1535,9 @@ class Chain:
                 f"no epoch of subnet {netuid} at block {block} is kept; Lite keeps the last "
                 f"{EPOCH_LOG}: blocks {', '.join(map(str, blocks))}"
             )
-        at, inps, hotkeys, source, weights = found[-1]
+        # a forked mainnet epoch also says how its runtime folded emission (D27); Lite's own
+        # epochs sum it
+        at, inps, hotkeys, source, weights, *fold_mode = found[-1]
         if mechanism is not None and not 0 <= int(mechanism) < len(inps):
             raise ValueError(
                 f"subnet {netuid} has no mechanism {mechanism} (it has {len(inps)}: "
@@ -1544,7 +1546,7 @@ class Chain:
         if len(inps) > 1 and mechanism is None:
             return why.explain_mechanisms(
                 inps, weights, int(uid), netuid=int(netuid), block=at, hotkeys=hotkeys,
-                source=source,
+                source=source, emission_summed=fold_mode[0] if fold_mode else True,
             )  # fmt: skip
         m = int(mechanism or 0)
         r = why.explain(
@@ -1803,9 +1805,10 @@ class Chain:
 
 # -- pure helpers (mirroring the pallet's, tested directly) ---------------------------------
 def _folded(outs: list[yuma.EpochOutput], weights: list[int]) -> yuma.EpochOutput:
-    """The subnet-level output of several mechanisms' epochs (mechanism.rs): u16 values and
-    combined emission weighted by each mechanism's budget share; paid emissions summed;
-    active and permits ORed. Incentive stays per mechanism."""
+    """The subnet-level output of several mechanisms' epochs (mechanism.rs): u16 values
+    weighted by each mechanism's budget share; combined and paid emissions summed, as
+    runtimes from spec 499 do (mechanisms.fold_emission); active and permits ORed.
+    Incentive stays per mechanism."""
     n = len(outs[0].active)
     fold16 = lambda name: mechanisms.fold([getattr(o, name) for o in outs], weights, U16_MAX)  # noqa: E731
     return yuma.EpochOutput(
@@ -1817,7 +1820,9 @@ def _folded(outs: list[yuma.EpochOutput], weights: list[int]) -> yuma.EpochOutpu
         validator_trust=fold16("validator_trust"),
         server_emission=[sum(o.server_emission[u] for o in outs) for u in range(n)],
         validator_emission=[sum(o.validator_emission[u] for o in outs) for u in range(n)],
-        combined_emission=mechanisms.fold([o.combined_emission for o in outs], weights, None),
+        combined_emission=mechanisms.fold_emission(
+            [o.combined_emission for o in outs], weights, summed=True
+        ),
         stake_weight=fold16("stake_weight"),
     )
 

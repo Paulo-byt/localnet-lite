@@ -268,6 +268,8 @@ def test_the_readme_discloses_what_predates_or_isnt_ours() -> None:
     # the README top is the hero the landing page shows (it is the PyPI page)
     top = text[: text.index("## Quick start")]
     site = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
-    for phrase in ("needs Docker or a Rust build", "133 of 133 subnets, exactly",
+    for phrase in ("needs Docker or a Rust build",
+                   "143 of 143 subnets, exactly (25 Dec 2026, spec 602)",
+                   "133 of 133 on 5 Dec 2026, spec 498",
                    "Install (PyPI)", "Try in GitHub Codespaces"):  # fmt: skip
         assert phrase in top and phrase in site, phrase

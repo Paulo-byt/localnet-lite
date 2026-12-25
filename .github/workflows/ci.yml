@@ -73,11 +73,15 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
-      # Phase 8C, C4: every stored mainnet epoch replayed offline (pytest checks each one on
-      # every OS; this writes the table to the job summary)
-      - name: Mainnet epochs replayed through Lite's Yuma
+      # Phase 8C, C4: every stored mainnet epoch replayed offline, both captures (pytest
+      # checks each one on every OS; this writes the tables to the job summary)
+      - name: Mainnet epochs replayed through Lite's Yuma (25 Dec 2026, runtime 602)
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
-        run: uv run python tools/mainnet_replay.py >> "$GITHUB_STEP_SUMMARY"
+        run: uv run python tools/mainnet_replay.py tests/fixtures/mainnet-2026-12-25 >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Mainnet epochs replayed through Lite's Yuma (5 Dec 2026, runtime 498)
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: uv run python tools/mainnet_replay.py tests/fixtures/mainnet >> "$GITHUB_STEP_SUMMARY"
         shell: bash
       # Phase 8D, Part D: the insights regenerated offline from the stored epochs; the
       # committed docs/evidence/mainnet_insights.{md,json,svg} must be exactly what it makes

@@ -86,10 +86,14 @@ class Report:
     expected: list[Finding] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     steps: list[dict] = field(default_factory=list)
+    # each side that stopped with an error or failed its setup: the scenario didn't run in
+    # full, so even with no differences it is not parity (both sides can stop at the same
+    # step for unrelated reasons)
+    stopped: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
-        return not self.differences
+        return not self.differences and not self.stopped
 
     def to_dict(self) -> dict:
         def rows(xs: list[Finding]) -> list[dict]:
@@ -100,6 +104,7 @@ class Report:
             "lite_endpoint": self.lite_endpoint,
             "real_endpoint": self.real_endpoint,
             "ok": self.ok,
+            "stopped": self.stopped,
             "steps": self.steps,
             "matches": rows(self.matches),
             "differences": rows(self.differences),
@@ -150,9 +155,12 @@ def compare(lite: dict, real: dict) -> Report:
     for side, run in (("Lite", lite), ("Real", real)):
         if run.get("fatal"):
             rep.notes.append(f"{side} stopped with an error: {run['fatal']}")
+            rep.stopped.append(side)
         for s in run.get("setup") or []:
             if not s.get("ok"):
                 rep.notes.append(f"{side} setup failed: {s['what']}: {s.get('error')}")
+                if side not in rep.stopped:
+                    rep.stopped.append(side)
     if real.get("setup"):
         rep.notes.append(
             "Real-only setup (not compared): " + "; ".join(s["what"] for s in real["setup"])
@@ -335,7 +343,13 @@ def render(rep: Report) -> str:
         "",
         f"Result: {len(rep.matches)} matching, {len(rep.differences)} differing, "
         f"{len(rep.expected)} expected differences -> "
-        + ("PARITY" if rep.ok else "DIFFERENCES FOUND"),
+        + (
+            "PARITY"
+            if rep.ok
+            else "DIFFERENCES FOUND"
+            if rep.differences
+            else f"NOT RUN IN FULL ({' and '.join(rep.stopped)} stopped)"
+        ),
     ]
     return "\n".join(out)
 

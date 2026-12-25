@@ -249,6 +249,30 @@ def test_a_side_that_stopped_early() -> None:
     assert any("Real stopped with an error" in n for n in rep.notes)
 
 
+def test_both_sides_stopping_at_the_same_step_is_not_parity() -> None:
+    """Upstream watch, 25 Dec 2026: on the newest SDK both sides stopped at step 2 for
+    different reasons, nothing differed, and the report said PARITY. A run that didn't
+    finish is never parity."""
+    lite, real = run("lite"), run("real")
+    for side, err in ((lite, "AttributeError: no reserve_nonce_pair"), (real, "ValueError: x")):
+        side["steps"] = side["steps"][:1]
+        side["fatal"] = err
+        side["observed"] = {}
+    rep = parity.compare(lite, real)
+    assert not rep.differences and not rep.ok and rep.stopped == ["Lite", "Real"]
+    text = parity.render(rep)
+    assert "PARITY" not in text.splitlines()[-1]
+    assert text.splitlines()[-1].endswith("NOT RUN IN FULL (Lite and Real stopped)")
+    assert rep.to_dict()["ok"] is False
+
+
+def test_a_failed_setup_is_not_parity() -> None:
+    lite, real = run("lite"), run("real")
+    real["setup"] = [{"what": "fund owner", "ok": False, "error": "no block"}]
+    rep = parity.compare(lite, real)
+    assert not rep.ok and rep.stopped == ["Real"]
+
+
 def test_report_round_trips_to_json(tmp_path) -> None:
     rep = parity.compare(run("lite"), run("real"))
     out = tmp_path / "parity.json"

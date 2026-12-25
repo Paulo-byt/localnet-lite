@@ -1219,3 +1219,27 @@ their words; only the text view introduces them differently). Every sentence tha
 - **Install from the index** (PyPI, 0.3.4, [run 49997069336](https://github.com/Paulo-byt/localnet-lite/actions/runs/49997069336)): 7 of 7 passed
   on the first attempt, macOS included. Each one also ran `lnl fork load --sample`, `lnl
   why`, `lnl warp` and `lnl why` from the installed package: 7 OK, none skipped.
+
+## 0.4.0, step 1: mainnet on spec 602, and the emission fold (25 Dec)
+
+- **Capture** ([run 51749335865](https://github.com/Paulo-byt/localnet-lite/actions/runs/51749335865),
+  read-only, 25 Dec 2026, 07:42 to 08:21 UTC, chain head 9,798,341, runtime spec 602):
+  143 of 143 subnets captured. The run's own replay reported 142 of 143. Subnet 70 differed
+  by 1 in 7 subnet-level u16 values, and on subnets 68, 89, 93 and 107 the subnet-level values
+  went uncompared because no budget fit the fold.
+- **Cause:** RaoFoundation/subtensor 5b97d152 (release v499). From spec 499, a two-mechanism
+  subnet's per-uid emission is the mechanisms' sum, not weighted by budget share. The fold now
+  follows the capture's runtime version, and Lite's own chain sums (D27).
+- **Offline replay with the fix:**
+  - 25 Dec (spec 602): 143 of 143, 387,071 of 387,071 values. 303,825 are independent of the
+    budget, 37,957 take their total from the event, and 45,289 use the recovered budget. The
+    run's 382,339 counted only the 4,732 values fewer that it could compare.
+  - 5 Dec (spec 498): 133 of 133, 364,432 values, 285,908 independent, unchanged.
+- **Fixtures:** the 25 Dec capture is kept in `tests/fixtures/mainnet-2026-12-25/`, beside the
+  5 Dec one. CI replays both on every push.
+- **The replay's verdict:** an epoch whose values couldn't all be compared is no longer
+  counted as exact.
+- **Docs:** evidence, D24 (update) and D27, README, site, FORK, WHY, LIMITATIONS L25 and
+  LITE_CHAIN_SPEC now lead with the 25 Dec result and keep 5 Dec as dated history. The
+  insights page stays on the 5 Dec capture and says so.
+

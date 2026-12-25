@@ -12,7 +12,8 @@ Bittensor's local chain needs Docker or a Rust build, and its guides don't cover
 Localnet Lite runs a chain, a miner and a validator in
 [about 170 MB](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d9-measured-lite-ram-doctors-threshold-2026-11-29-supersedes-d4s-20-gb),
 with no Docker and no Rust. And it matches mainnet:
-[133 of 133 subnets, exactly](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md).
+[143 of 143 subnets, exactly (25 Dec 2026, spec 602)](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md)
+([133 of 133 on 5 Dec 2026, spec 498](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md#5-dec-2026-runtime-498-133-of-133)).
 
 **[Install (PyPI)](https://pypi.org/project/localnet-lite/)** ·
 **[Quickstart](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/QUICKSTART.md)** ·
@@ -106,9 +107,10 @@ lnl why 21 --netuid 64      # why uid 21 got its incentive, dividends and emissi
   did: who weighted it, what consensus cut, and which bonds paid it. It works on Lite, on a
   fork, and (with `--real`) on an epoch read off a real chain.
 
-All 133 mainnet subnets' latest epochs replay through Lite exactly, including 285,908 values
-Lite computes from the chain's inputs alone
-([the evidence, and why it isn't circular](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md)).
+All 143 mainnet subnets' latest epochs (25 Dec 2026, runtime spec 602) replay through Lite
+exactly, including 303,825 values Lite computes from the chain's inputs alone; so did all 133
+on 5 Dec 2026 (spec 498)
+([the evidence for both, and why it isn't circular](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md)).
 
 ### Fits your workflow
 
@@ -192,7 +194,7 @@ Each claim links to the run or file that shows it.
 | Claim | Evidence |
 |---|---|
 | Lite and the official localnet agree on every field parity compares, in every scenario: steps, Yuma's consensus, incentive, dividends, emission and bonds, every stake to the smallest unit (the rao, a billionth of a token), and every pool, three subnets emitting at once included. Each scenario runs on its own fresh official localnet, 0 expected differences ([staking_gap.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/staking_gap.md), [run 47331475059](https://github.com/Paulo-byt/localnet-lite/actions/runs/47331475059)) | Every push: [Real mode and parity](https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml) (official image at the captured digest). Live codespace: [parity report](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/parity_live_basic.txt) |
-| Every mainnet subnet's latest epoch replays through Lite's Yuma exactly: 133 of 133 subnets, 364,432 of 364,432 stored values, in all four consensus variants mainnet runs (classic Yuma, Yuma3, Yuma3 with liquid alpha, Null), mainnet runtime spec 498. The epoch's emission budget isn't stored on chain and is recovered from the chain's own outputs. 285,908 values are independent of it: incentive, consensus, bonds, dividends, trust, permits, activity and stake weight. 35,596 miner payouts take their total from the chain's event. 42,928 (emission, and two-mechanism subnets' folded values) use it: a consistency check | [mainnet_yuma.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md), [capture run 47485678579](https://github.com/Paulo-byt/localnet-lite/actions/runs/47485678579); every push replays all 133 offline ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)) |
+| Every mainnet subnet's latest epoch replays through Lite's Yuma exactly: 143 of 143 subnets, 387,071 of 387,071 stored values, on 25 Dec 2026, mainnet runtime spec 602, in all four consensus variants mainnet runs (classic Yuma, Yuma3, Yuma3 with liquid alpha, Null). The epoch's emission budget isn't stored on chain and is recovered from the chain's own outputs. 303,825 values are independent of it: incentive, consensus, bonds, dividends, trust, permits, activity and stake weight. 37,957 miner payouts take their total from the chain's event. 45,289 (emission, and two-mechanism subnets' folded values) use it: a consistency check. The 5 Dec 2026 capture (spec 498) still replays 133 of 133 (364,432 values, 285,908 independent): from spec 499 a two-mechanism subnet's emission is summed, not weighted, and the replay follows each capture's runtime ([D27](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d27-the-emission-fold-across-mechanisms-follows-the-captures-runtime-2026-12-25)) | [mainnet_yuma.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md), capture runs [51749335865](https://github.com/Paulo-byt/localnet-lite/actions/runs/51749335865) (25 Dec) and [47485678579](https://github.com/Paulo-byt/localnet-lite/actions/runs/47485678579) (5 Dec); every push replays both offline ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)) |
 | `lnl why` on every neuron of the 133 stored mainnet epochs (34,159 miners): when a miner earned no incentive, the usual reason (80.3% of cases) was that no validator weighted it. Aggregate only, with the context the data can't separate (winner-takes-all designs, owner-hotkey burns, idle and new uids). Only values independent of the emission budget are used, and each epoch's replayed incentive is checked against mainnet's first | [mainnet_insights.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.md), [per-subnet data](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_insights.json); regenerated offline on every push ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml)) |
 | In-process mode (`connect(in_process=True)`, the pytest fixtures) gives exactly the same result as `lnl up`'s chain on every shipped scenario, on Linux, Windows and macOS | [tests/test_inprocess.py](https://github.com/Paulo-byt/localnet-lite/blob/main/tests/test_inprocess.py), every push ([CI](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml): sdk jobs) |
 | The GitHub Action runs a scaffolded subnet's tests and every scenario on Linux, Windows and macOS, with a per-neuron report, and on a pull request the incentive changes against main | [a pull request's job summary](https://github.com/Paulo-byt/localnet-lite/actions/runs/48408039989), [Action workflow](https://github.com/Paulo-byt/localnet-lite/actions/workflows/action-test.yml), [ACTION.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/ACTION.md) |
@@ -287,9 +289,11 @@ third-party code is copied into the repository. So nothing here predates the hac
 **Ported, not invented.** Lite's Yuma epoch, emission, subnet pools, registration, weights and
 commit-reveal rules, and related chain logic are ported to Python from the official subtensor
 runtime source: `RaoFoundation/subtensor` at commit `24e1fc7b` (Apache-2.0). Mainnet's
-runtime (spec 498, commit `d0263cbc3f`) runs the same epoch code
+runtime (spec 602 on 25 Dec 2026) runs the same epoch code, except that from spec 499 a
+subnet with several mechanisms sums each uid's emission across them, which Lite follows
 ([D12](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d12-yuma-consensus-and-the-coinbase-ported-from-the-runtime-2026-12-01),
-[D24](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d24-mainnet-runs-the-same-epoch-code-lites-yuma-replays-it-2026-12-05)).
+[D24](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d24-mainnet-runs-the-same-epoch-code-lites-yuma-replays-it-2026-12-05),
+[D27](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d27-the-emission-fold-across-mechanisms-follows-the-captures-runtime-2026-12-25)).
 Our work is the port, its tests, the parity checks against the official localnet, the mainnet
 replay checks, and the tool around it: the CLI, Real mode, fork, warp and why, the pytest
 fixtures, the GitHub Action and the Windows wheel build.
@@ -306,7 +310,7 @@ fixtures, the GitHub Action and the Windows wheel build.
 | psutil | BSD-3-Clause | Dependency |
 | Desearch (subnet 22), Numinous, the bittensor subnet template | MIT | CI fetches them at pinned commits and runs their code on Lite, to check compatibility; not copied in |
 | drand quicknet beacon | (a public service) | Commit-reveal reads its pulses, as the real chain does |
-| Mainnet data | (public chain state) | Read-only captures of 133 subnets, the test fixtures |
+| Mainnet data | (public chain state) | Read-only captures of 143 subnets (25 Dec 2026) and 133 (5 Dec 2026), the test fixtures |
 
 Tooling: uv, GitHub Actions (each pinned by commit SHA) and GitHub Codespaces.
 

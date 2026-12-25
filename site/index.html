@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Localnet Lite: test Bittensor subnets on an ordinary laptop</title>
-<meta name="description" content="A local Bittensor chain that fits on an 8 GB laptop, Windows included, with no Docker and no Rust. It replays all 133 mainnet subnets' latest epochs exactly.">
+<meta name="description" content="A local Bittensor chain that fits on an 8 GB laptop, Windows included, with no Docker and no Rust. It replays all 143 mainnet subnets' latest epochs exactly (25 Dec 2026, spec 602).">
 <style>
 <!--STYLE-->
 </style>
@@ -20,7 +20,8 @@
       browser and editor open, it's out of reach</a>. Localnet Lite runs a chain, a miner and a
       validator in <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d9-measured-lite-ram-doctors-threshold-2026-11-29-supersedes-d4s-20-gb">about
       170&nbsp;MB</a>, with no Docker and no Rust. And it matches mainnet:
-      <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md">133 of 133 subnets, exactly</a>.</p>
+      <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md">143 of 143 subnets, exactly (25 Dec 2026, spec 602)</a>
+      (<a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md#5-dec-2026-runtime-498-133-of-133">133 of 133 on 5 Dec 2026, spec 498</a>).</p>
     <ul class="links">
       <li><a href="https://pypi.org/project/localnet-lite/">Install (PyPI)</a></li>
       <li><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/QUICKSTART.md">Quickstart</a></li>
@@ -75,7 +76,7 @@ lnl why 21 --netuid 64      # why uid 21 earned what it did</pre>
 
   <h2>Proof</h2>
   <ul class="strip">
-    <li><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md"><b>133/133</b><span>mainnet subnets replay exactly</span></a></li>
+    <li><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md"><b>143/143</b><span>mainnet subnets replay exactly, 25 Dec 2026, spec 602</span></a></li>
     <li><a href="https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml"><b>0</b><span>differences from the official localnet, every scenario, every push</span></a></li>
     <li><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d9-measured-lite-ram-doctors-threshold-2026-11-29-supersedes-d4s-20-gb"><b>~170&nbsp;MB</b><span>chain, miner and validator together</span></a></li>
     <li><a href="https://github.com/Paulo-byt/localnet-lite/actions/runs/48492273946"><b>7/7</b><span>PyPI installs pass on Linux, macOS and Windows</span></a></li>

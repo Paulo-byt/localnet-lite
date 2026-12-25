@@ -15,8 +15,9 @@ lnl down                          # stop it, as for lnl up
 
 `lnl fork` starts the chain the way `lnl up` does, and `lnl down` stops it. The capture is
 the same read-only fixture the mainnet accuracy test uses
-([evidence/mainnet_yuma.md](evidence/mainnet_yuma.md)). Every one of the 133 stored in
-`tests/fixtures/mainnet/` is a fork you can load.
+([evidence/mainnet_yuma.md](evidence/mainnet_yuma.md)). Every one of the 143 stored in
+`tests/fixtures/mainnet-2026-12-25/` (25 Dec 2026) and the 133 in `tests/fixtures/mainnet/`
+(5 Dec 2026) is a fork you can load.
 
 ```text
 Forked mainnet subnet 64 (256 neurons, Yuma (classic bonds)) at block 9,653,803, captured 2026-12-05T06:08:19Z.
@@ -51,7 +52,8 @@ Your own miner or validator: LNL_MODE=lite LNL_NETUID=64 with a dev key; registe
   values, commit-reveal and its period, the stake threshold. Also its pool reserves and
   epoch counter.
 - **`lnl why`'s first epoch is mainnet's own**, replayed through Lite's Yuma. `lnl fork`
-  says whether that replay matches what mainnet stored. All 133 stored fixtures match.
+  says whether that replay matches what mainnet stored. All stored fixtures match: 143 of 143
+  from 25 Dec 2026 and 133 of 133 from 5 Dec 2026.
 
 ## What is approximated
 
@@ -65,7 +67,7 @@ Your own miner or validator: LNL_MODE=lite LNL_NETUID=64 with a dev key; registe
 | Commit-reveal | Pending commits aren't copied; stored weights are. | They're encrypted to future drand rounds. |
 | Axons | Cleared. | Nothing on your laptop should contact mainnet machines. |
 | Other hyperparameters | WeightsSetRateLimit, MinAllowedWeights, MaxWeightsLimit and the registration burn keep the localnet's defaults. | The capture reads only what the epoch uses. |
-| Runtime | Mainnet runs spec 498 and Lite's port is from 497; their epoch code is identical. | DECISIONS.md D24 shows the diff. |
+| Runtime | Mainnet runs spec 602 (25 Dec 2026; 498 on 5 Dec) and Lite's port is from 497. Their epoch code is identical except one change from spec 499: a subnet with several mechanisms sums each uid's emission across them. Lite's own epochs sum; a forked epoch from before 499 is explained with its own runtime's fold, and `lnl fork` says so. | DECISIONS.md D24 shows the diff, D27 the fold. |
 
 ## Your miner and validator on a fork
 

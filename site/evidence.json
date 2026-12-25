@@ -1,11 +1,19 @@
 [
   {
-    "number": "133 / 133",
-    "shows": "Mainnet subnets whose latest epoch replays through Lite's Yuma exactly: 364,432 of 364,432 stored values, in classic Yuma, Yuma3, Yuma3 with liquid alpha and Null. The epoch's emission budget isn't stored on chain and is recovered from the chain's own outputs: 285,908 of the values (incentive, consensus, bonds, dividends, trust, permits, activity, stake weight) are independent of it, 35,596 miner payouts take their total from the chain's event, and 42,928 (emission, and two-mechanism subnets' folded values) use it, a consistency check. Captured read-only on 5 Dec 2026, runtime spec 498; replayed offline on every push.",
+    "number": "143 / 143",
+    "shows": "Mainnet subnets whose latest epoch replays through Lite's Yuma exactly, captured read-only on 25 Dec 2026, runtime spec 602: 387,071 of 387,071 stored values, in classic Yuma, Yuma3, Yuma3 with liquid alpha and Null. The epoch's emission budget isn't stored on chain and is recovered from the chain's own outputs: 303,825 of the values (incentive, consensus, bonds, dividends, trust, permits, activity, stake weight) are independent of it, 37,957 miner payouts take their total from the chain's event, and 45,289 (emission, and two-mechanism subnets' folded values) use it, a consistency check. The 5 Dec 2026 capture (spec 498) still replays 133 of 133 (364,432 values, 285,908 independent). Both are replayed offline on every push.",
     "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md",
     "more": [
       {
-        "text": "capture run",
+        "text": "capture run, 25 Dec",
+        "link": "https://github.com/Paulo-byt/localnet-lite/actions/runs/51749335865"
+      },
+      {
+        "text": "5 Dec result",
+        "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md#5-dec-2026-runtime-498-133-of-133"
+      },
+      {
+        "text": "capture run, 5 Dec",
         "link": "https://github.com/Paulo-byt/localnet-lite/actions/runs/47485678579"
       },
       {

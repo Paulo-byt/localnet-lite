@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Mainnet replay on runtime spec 602.** A new read-only capture on 25 Dec 2026 (143
+  subnets) replays exactly: 143 of 143, 387,071 of 387,071 stored values. The 5 Dec 2026
+  capture (spec 498) still replays 133 of 133. Both are replayed on every push
+  ([mainnet_yuma.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md)).
+- **Emission across mechanisms.** From spec 499 the runtime stores a uid's emission on a
+  subnet with several mechanisms as the mechanisms' sum, not weighted by budget share. Lite's
+  own epochs now sum it. The replay, `lnl why --real` and a forked epoch use the fold of the
+  capture's runtime. `lnl why`'s combined view says which fold it shows (D27).
+- **The replay no longer counts an epoch as exact when some of its values couldn't be
+  compared.** The table says "NOT COMPARED" instead.
+
 ## 0.3.4 (15 Dec 2026)
 
 - **Windows: no more empty `python.exe` window.** In a virtual environment (as QUICKSTART

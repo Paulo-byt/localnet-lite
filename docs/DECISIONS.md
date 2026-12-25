@@ -905,6 +905,13 @@ every stored emission. First laptop check (two subnets, a few dozen reads): subn
 capture runs in GitHub Actions (`mainnet-capture.yml`); results in
 `docs/evidence/mainnet_yuma.md`.
 
+**Update, 25 Dec 2026.** Mainnet now runs runtime spec 602 (read 25 Dec 2026 at block
+9,798,341). Between 24e1fc7b and v602 the epoch's numbers change in one place: from spec 499
+a subnet with several mechanisms stores each uid's emission as the mechanisms' plain sum
+(D27). The 25 Dec capture of 143 subnets replays exactly with that fold
+([mainnet_yuma.md](evidence/mainnet_yuma.md)); the 5 Dec capture on 498 still replays
+exactly with the old one.
+
 ## D25. Real mode commits weights just after a drand pulse (2026-12-09)
 
 **Finding** ([pool_flake.md](evidence/pool_flake.md)): the official localnet's "pool marked
@@ -949,3 +956,39 @@ block time, which it needs for its reveal-round arithmetic.
 **Why not the caller's event loop:** a sync test has none, and pytest-asyncio would become a
 requirement. **Why not a fresh `Chain` with direct method calls:** that would skip the
 server's request handling and wire types, and the equality proof would not cover it.
+
+## D27. The emission fold across mechanisms follows the capture's runtime (2026-12-25)
+
+**Finding.** The 25 Dec 2026 capture (143 subnets, runtime spec 602; capture run
+51749335865) first replayed 142 of 143 with Lite's fold. Subnet 70 (Yuma3, two mechanisms)
+differed by 1 in 7 subnet-level u16 values, and on subnets 68, 89, 93 and 107 no budget
+reproduced the stored emissions, so their subnet-level values went uncompared. The cause is
+RaoFoundation/subtensor
+[5b97d152](https://github.com/RaoFoundation/subtensor/commit/5b97d15254bdedb42036d087158446232e54bd32)
+("fix: sum stored emission across subnet mechanisms", 4 Dec 2026, PR #3381), first in
+[release v499](https://github.com/RaoFoundation/subtensor/releases/tag/v499). It stores each
+uid's emission as the plain sum of its mechanisms' emissions, where before each was weighted
+by the mechanism's share of the budget (`weighted_acc_alpha`, as the u16 values still are).
+v498 still has `weighted_acc_alpha`; v499 to v602 don't. Null subnets already summed.
+
+**Decision.**
+- `lite/mechanisms.py` has both folds: `fold_emission(values, weights, summed)`, with
+  `emission_summed(spec)` true from spec 499 (`EMISSION_SUM_SPEC`).
+- The mainnet replay (`replay.py`), `lnl why --real` and a forked epoch in `lnl why` pick the
+  fold by the capture's `spec_version`, so both captures stay replayed exactly:
+  - 5 Dec 2026, spec 498: 133 of 133, 285,908 independent values;
+  - 25 Dec 2026, spec 602: 143 of 143, 303,825 independent values.
+- The u16 values (consensus, dividends, validator trust, stake weight) keep the weighted fold
+  on every version.
+- Lite's own chain sums, as runtimes from 499 do, the current official localnet image
+  (v602) included. That changes only the
+  `Emission` Lite stores for a uid on a subnet with several mechanisms. What Lite pays was
+  already each mechanism's amount, added up.
+- A forked spec-498 epoch with two mechanisms says in its notes that Lite's later epochs sum.
+- A replay where no budget fits through the fold now counts as not exact ("NOT COMPARED" in
+  the table) instead of exact with a note. CI's test already required a recovered budget for
+  every epoch.
+
+**Why keep both.** The 5 Dec result is dated evidence that other pages cite. Replaying it
+with its own runtime's fold keeps it true, and the two captures together show the change at
+499 from both sides (`tests/test_mechanisms.py`, sn70 on each).

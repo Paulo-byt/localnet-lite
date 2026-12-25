@@ -86,12 +86,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--netuids", type=int, nargs="*")
     ap.add_argument("--pause", type=float, default=0.05, help="seconds between reads")
     ap.add_argument("--retries", type=int, default=3)
+    ap.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 unless every subnet was captured and replays exactly (Upstream watch)",
+    )  # fmt: skip
     a = ap.parse_args(argv)
     s = asyncio.run(run(a.out, a.netuids, a.pause, a.retries))
+    return verdict(s, a.strict)
+
+
+def verdict(s: dict, strict: bool) -> int:
     ok = s["subnets"]
     exact = sum(1 for r in ok if r["exact"])
     failed = len(s["failed"])
     print(f"captured {len(ok)} of {s['attempted']}; {exact} replay exactly; failed {failed}")
+    if strict:
+        return 0 if ok and exact == len(ok) == s["attempted"] else 1
     return 0 if ok else 1
 
 

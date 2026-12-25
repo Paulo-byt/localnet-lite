@@ -31,10 +31,10 @@ jobs:
       id-token: write # Sigstore signing for the attestation
       attestations: write
     outputs:
-      core_version: ${{ steps.pins.outputs.core_version }}
-      sdist_url: ${{ steps.pins.outputs.core_sdist_url }}
-      sdist_sha256: ${{ steps.pins.outputs.core_sdist_sha256 }}
-      build_seconds: ${{ steps.build.outputs.build_seconds }}
+      core_version: ${{ steps.wheel.outputs.core_version }}
+      sdist_url: ${{ steps.wheel.outputs.sdist_url }}
+      sdist_sha256: ${{ steps.wheel.outputs.sdist_sha256 }}
+      build_seconds: ${{ steps.wheel.outputs.build_seconds }}
     defaults:
       run:
         shell: bash
@@ -42,71 +42,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
-      - name: Resolve pins, download sdist, verify sha256 (uv.lock + PyPI); refuse on mismatch
-        id: pins
-        run: uv run --no-project --python 3.13 python spikes/windows_wheel/pins.py --fetch sdist >> "$GITHUB_OUTPUT"
-
-      - name: Toolchain
-        run: |
-          rustc -Vv
-          cargo -V
-          uv --version
-          echo "runner: $ImageOS $ImageVersion"
-
-      - name: Supply-chain record (declared and locked git dependencies)
-        run: |
-          SRC="sdist/bittensor_core-${{ steps.pins.outputs.core_version }}"
-          uv run --no-project --python 3.13 python spikes/windows_wheel/git_deps.py "$SRC" | tee git-deps.md
-          { echo "## Git dependencies (from the sdist's Cargo.lock / Cargo.toml)"; cat git-deps.md; } >> "$GITHUB_STEP_SUMMARY"
-
-      # The sdist's Cargo.lock is stale (an unused-patch entry moves), so a --locked build of
-      # it fails as shipped. Run the exact resolution maturin runs, record the diff, then
-      # build --locked against that resolved lock so nothing else can drift.
-      - name: Resolve Cargo.lock and record what cargo changes
-        env:
-          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
-          CARGO_TERM_COLOR: never
-        run: |
-          SRC="sdist/bittensor_core-${{ steps.pins.outputs.core_version }}"
-          cp "$SRC/Cargo.lock" Cargo.lock.sdist
-          cargo metadata --format-version 1 --manifest-path "$SRC/sdk/bittensor-core-py/Cargo.toml" \
-            --features pyo3/extension-module > /dev/null
-          diff -u Cargo.lock.sdist "$SRC/Cargo.lock" > cargo-lock.diff && echo "lock unchanged" || true
-          {
-            echo "## Cargo.lock changes cargo made to the published sdist"
-            echo '```diff'; head -c 60000 cargo-lock.diff; echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Build wheel from the verified, resolved source tree
-        id: build
-        env:
-          MATURIN_PEP517_ARGS: --locked
-          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
-          CARGO_TERM_COLOR: never
-          # Vendored OpenSSL's Configure needs a native Perl; Git Bash's MSYS Perl fails.
-          OPENSSL_SRC_PERL: C:/Strawberry/perl/bin/perl.exe
-        run: |
-          start=$(date +%s)
-          uv build --wheel --python 3.13 \
-            --build-constraints spikes/windows_wheel/build-constraints.txt \
-            --out-dir wheelhouse "sdist/bittensor_core-${{ steps.pins.outputs.core_version }}"
-          echo "build_seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
-
-      - name: Build record and SHA256SUMS
-        run: |
-          {
-            echo "## Build"
-            echo "- source: ${{ steps.pins.outputs.core_sdist_url }}"
-            echo "- source sha256 (checked against uv.lock and PyPI): ${{ steps.pins.outputs.core_sdist_sha256 }}"
-            echo "- built at commit: $GITHUB_SHA, run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-            echo "- build time: ${{ steps.build.outputs.build_seconds }} s"
-            echo
-            echo "## Git checkouts cargo fetched (~/.cargo/git/checkouts/<repo>/<short-commit>)"
-            for d in "$USERPROFILE"/.cargo/git/checkouts/*/*/; do echo "- $(basename "$(dirname "$d")") @ $(basename "$d")"; done
-          } | tee -a "$GITHUB_STEP_SUMMARY" > build-record.md
-          cp git-deps.md cargo-lock.diff build-record.md wheelhouse/
-          (cd wheelhouse && sha256sum *.whl git-deps.md cargo-lock.diff build-record.md > SHA256SUMS)
-          { echo '## SHA256SUMS'; echo '```'; cat wheelhouse/SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # The build itself, shared with Upstream watch (which builds without attesting)
+      - id: wheel
+        uses: ./.github/actions/build-core-wheel
 
       - name: Attest build provenance of the wheel
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

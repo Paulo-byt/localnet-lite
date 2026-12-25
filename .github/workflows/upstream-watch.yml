@@ -1,0 +1,217 @@
+name: Upstream watch
+
+# Nightly (and on demand): test Localnet Lite against the NEWEST upstream releases, on Linux
+# and Windows (no macOS), and keep one public issue when something breaks (docs/CI.md).
+# - suite: the full test suite with the newest bittensor and bittensor-core installed over
+#   our pin inside the run;
+# - parity: Real mode and parity's jobs on the newest official localnet image and SDK;
+# - core-wheel: builds the newest bittensor-core's Windows wheel from its PyPI sdist when no
+#   build of that version is cached; a workflow artifact only, never attested or released;
+# - mainnet: a read-only replay sample, one mainnet subnet per epoch branch;
+# - trace: the newest SDK's chain calls against the stored trace (was the weekly drift job);
+# - report: opens or updates the one "Upstream watch: <what broke>" issue.
+# Nothing here changes the pin, commits or publishes anything.
+
+on:
+  schedule:
+    - cron: "41 4 * * *" # 04:41 UTC, after the nightly CI (03:17) and Fresh user (03:37)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-watch
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      bittensor: ${{ steps.r.outputs.bittensor }}
+      core: ${{ steps.r.outputs.core }}
+      core_windows_wheel: ${{ steps.r.outputs.core_windows_wheel }}
+      image_tag: ${{ steps.r.outputs.image_tag }}
+      image: ${{ steps.r.outputs.image }}
+      mainnet_spec: ${{ steps.r.outputs.mainnet_spec }}
+      sample: ${{ steps.r.outputs.sample }}
+      pinned_bittensor: ${{ steps.r.outputs.pinned_bittensor }}
+      pinned_core: ${{ steps.r.outputs.pinned_core }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The newest releases upstream, and our pins
+        id: r
+        run: |
+          python3 tools/upstream.py resolve | tee resolved.txt
+          { echo "## Upstream"; echo '```'; cat resolved.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # Windows has no bittensor-core wheel on PyPI: build the newest version once and cache it
+  # (keyed by version; PyPI files never change).
+  core-wheel:
+    needs: resolve
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: A cached build of this version?
+        id: hit
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: wheelhouse
+          key: core-wheel-win-${{ needs.resolve.outputs.core }}
+          lookup-only: true
+      - if: steps.hit.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: steps.hit.outputs.cache-hit != 'true'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - if: steps.hit.outputs.cache-hit != 'true'
+        uses: ./.github/actions/build-core-wheel
+        with:
+          core-version: ${{ needs.resolve.outputs.core }}
+      - if: steps.hit.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: wheelhouse
+          key: core-wheel-win-${{ needs.resolve.outputs.core }}
+      - if: steps.hit.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bittensor-core-win-amd64-upstream
+          path: wheelhouse/
+      - name: Summary
+        run: |
+          if [ "${{ steps.hit.outputs.cache-hit }}" = true ]; then
+            echo "bittensor-core ${{ needs.resolve.outputs.core }}: Windows wheel cached from an earlier run" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  suite:
+    needs: [resolve, core-wheel]
+    # Linux doesn't need the Windows wheel, so it runs even if that build failed
+    if: always() && needs.resolve.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    name: suite (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      BT: ${{ needs.resolve.outputs.bittensor }}
+      CORE: ${{ needs.resolve.outputs.core }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: No Windows wheel of the newest bittensor-core (see the core-wheel job)
+        if: runner.os == 'Windows' && needs.core-wheel.result != 'success'
+        run: exit 1
+      - if: runner.os == 'Windows'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: wheelhouse
+          key: core-wheel-win-${{ needs.resolve.outputs.core }}
+          fail-on-cache-miss: true
+      - name: Install the project, then the newest SDK over the pin
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            (cd wheelhouse && sha256sum -c SHA256SUMS)
+            uv sync --locked
+            uv pip install --only-binary :all: --find-links wheelhouse "bittensor==$BT" "bittensor-core==$CORE"
+          else
+            uv sync --locked --extra sdk --no-build-package bittensor-core
+            uv pip install --only-binary :all: "bittensor==$BT" "bittensor-core==$CORE"
+          fi
+          uv pip list | grep -i bittensor
+      - name: The full test suite on the newest SDK
+        env:
+          UV_NO_SYNC: "1"
+        run: |
+          set -o pipefail
+          uv run pytest -q -rfE 2>&1 | tee suite.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo "## Test suite, ${{ matrix.os }}, bittensor $BT, bittensor-core $CORE"; echo '```'; tail -40 suite.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  parity:
+    needs: resolve
+    uses: ./.github/workflows/real-mode.yml
+    with:
+      image: ${{ needs.resolve.outputs.image }}
+      bittensor: ${{ needs.resolve.outputs.bittensor }}
+      core: ${{ needs.resolve.outputs.core }}
+    permissions:
+      contents: read
+
+  mainnet:
+    needs: resolve
+    uses: ./.github/workflows/mainnet-capture.yml
+    with:
+      netuids: ${{ needs.resolve.outputs.sample }}
+      strict: true
+    permissions:
+      contents: read
+
+  # The newest SDK against the official localnet image the stored trace was captured on (same
+  # digest, so only the SDK varies): fails with a diff if its chain calls changed.
+  trace:
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BT: ${{ needs.resolve.outputs.bittensor }}
+      CORE: ${{ needs.resolve.outputs.core }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Official localnet image, pinned to the stored trace's digest
+        run: scripts/ci_start_localnet.sh True
+      - name: Install the project, then the newest SDK over the pin
+        run: |
+          uv sync --locked --extra sdk --no-build-package bittensor-core
+          uv run --no-sync python tools/core_drift.py | tee core-drift.md
+          uv pip install --only-binary :all: "bittensor==$BT" "bittensor-core==$CORE"
+          uv pip list | grep -i bittensor
+      - name: Compare the newest SDK's chain calls with the stored trace
+        env:
+          LNL_CAPTURE_ENDPOINT: ws://127.0.0.1:9944
+          LNL_DRIFT_JSON: drift.json
+        run: |
+          set -o pipefail
+          uv run --no-sync python -m examples.reference_subnet.drift_check | tee drift.md
+      - name: Summary
+        if: always()
+        run: |
+          { echo "## Chain-call trace, newest SDK"; echo '```'; cat drift.md 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## bittensor-core"; echo '```'; cat core-drift.md 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sdk-drift
+          path: |
+            drift.md
+            drift.json
+          if-no-files-found: warn
+      - name: Stop the localnet
+        if: always()
+        run: docker rm -f local_chain || true
+
+  report:
+    needs: [resolve, core-wheel, suite, parity, mainnet, trace]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # the run's jobs
+      issues: write # the one "Upstream watch: <what broke>" issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_VERSIONS: ${{ toJSON(needs.resolve.outputs) }}
+        run: python3 tools/upstream.py report "$GITHUB_RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"

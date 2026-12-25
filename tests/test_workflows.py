@@ -52,7 +52,7 @@ def load(path: Path) -> dict:
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
 def test_every_action_is_pinned_to_a_full_sha_with_its_version(path) -> None:
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if re.match(r"\s*(- )?uses: \./(\.github/workflows/[\w-]+\.yml)?$", line):
+        if re.match(r"\s*(- )?uses: \./(\.github/(workflows/[\w-]+\.yml|actions/[\w-]+))?$", line):
             continue  # this repository's own workflow or action, pinned by the commit itself
         if path.name == "action-release.yml" and re.fullmatch(
             r"\s*uses: Paulo-byt/localnet-lite@v\d+\.\d+\.\d+", line
@@ -98,6 +98,7 @@ WRITE_SCOPES = {
     ("windows-wheel.yml", "release"): {"contents"},
     ("rerun-no-runner.yml", "rerun"): {"actions"},
     ("publish-pypi.yml", "tag"): {"contents"},
+    ("upstream-watch.yml", "report"): {"issues"},
 }
 
 

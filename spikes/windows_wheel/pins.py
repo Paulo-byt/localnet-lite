@@ -9,6 +9,9 @@ Usage:
     python pins.py --print KEY     # print one value
     python pins.py --fetch DIR     # also download the sdist, verify sha256 against the
                                    # lock AND PyPI's JSON API, and extract it into DIR
+    python pins.py --core-version X --fetch DIR
+                                   # Upstream watch: a version the lock doesn't pin,
+                                   # verified against PyPI only (no lock entry exists)
 
 Only the standard library is used, so this runs before any project install.
 """
@@ -63,13 +66,32 @@ def resolve() -> dict[str, str]:
     }
 
 
-def pypi_sdist_sha256(version: str) -> str:
+def pypi_sdist(version: str) -> dict:
     with urllib.request.urlopen(
         f"https://pypi.org/pypi/bittensor-core/{version}/json", timeout=30
     ) as r:
         data = json.load(r)
     (sdist,) = [u for u in data["urls"] if u["packagetype"] == "sdist"]
-    return sdist["digests"]["sha256"]
+    return sdist
+
+
+def pypi_sdist_sha256(version: str) -> str:
+    return pypi_sdist(version)["digests"]["sha256"]
+
+
+def resolve_unlocked(version: str) -> dict[str, str]:
+    """Upstream watch only (docs/CI.md): a bittensor-core version the lock doesn't pin. Its
+    sdist is checked against PyPI alone (twice: the release's JSON, then the download)."""
+    sdist = pypi_sdist(version)
+    return {
+        "bittensor_req": "",
+        "bittensor_version": "",
+        "core_version": version,
+        "core_sdist_url": sdist["url"],
+        "core_sdist_name": sdist["filename"],
+        "core_sdist_sha256": sdist["digests"]["sha256"],
+        "core_sdist_size": str(sdist["size"]),
+    }
 
 
 def fetch(pins: dict[str, str], out: Path) -> None:
@@ -81,7 +103,8 @@ def fetch(pins: dict[str, str], out: Path) -> None:
     actual = hashlib.sha256(body).hexdigest()
     from_pypi = pypi_sdist_sha256(pins["core_version"])
     log(f"sha256 actual   {actual}")
-    log(f"sha256 uv.lock  {pins['core_sdist_sha256']}")
+    source = "uv.lock" if pins["bittensor_version"] else "PyPI JSON"
+    log(f"sha256 {source:<8} {pins['core_sdist_sha256']}")
     log(f"sha256 PyPI API {from_pypi}")
     if not (actual == pins["core_sdist_sha256"] == from_pypi):
         raise SystemExit("sdist sha256 mismatch: refusing to build")
@@ -97,8 +120,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--print", dest="key")
     ap.add_argument("--fetch", type=Path)
+    ap.add_argument("--core-version", help="Upstream watch: a version the lock doesn't pin")
     args = ap.parse_args()
-    pins = resolve()
+    pins = resolve_unlocked(args.core_version) if args.core_version else resolve()
     if args.key:
         print(pins[args.key])
         return 0

@@ -10,12 +10,25 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Upstream watch (docs/CI.md): the same jobs on the newest image and SDK, installed over
+  # the pin inside the run. Empty inputs mean the capture's digest and the pinned SDK.
+  workflow_call:
+    inputs:
+      image:
+        type: string
+        default: ""
+      bittensor:
+        type: string
+        default: ""
+      core:
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: real-mode-${{ github.ref }}
+  group: real-mode-${{ inputs.image }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -44,8 +57,19 @@ jobs:
         with:
           enable-cache: true
       - name: A fresh official localnet at the capture's digest
+        env:
+          LNL_LOCALNET_IMAGE: ${{ inputs.image }}
         run: scripts/ci_start_localnet.sh True
       - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - name: The newest SDK over the pin (Upstream watch only)
+        if: inputs.bittensor != ''
+        env:
+          BT: ${{ inputs.bittensor }}
+          CORE: ${{ inputs.core }}
+        run: |
+          uv pip install --only-binary :all: "bittensor==$BT" "bittensor-core==$CORE"
+          uv pip list | grep -i bittensor
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
       - name: lnl parity ${{ matrix.scenario }}
         env:
           S: ${{ matrix.scenario }}
@@ -86,8 +110,19 @@ jobs:
         with:
           enable-cache: true
       - name: A fresh official localnet at the capture's digest
+        env:
+          LNL_LOCALNET_IMAGE: ${{ inputs.image }}
         run: scripts/ci_start_localnet.sh True
       - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - name: The newest SDK over the pin (Upstream watch only)
+        if: inputs.bittensor != ''
+        env:
+          BT: ${{ inputs.bittensor }}
+          CORE: ${{ inputs.core }}
+        run: |
+          uv pip install --only-binary :all: "bittensor==$BT" "bittensor-core==$CORE"
+          uv pip list | grep -i bittensor
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
       - name: Parity of block_info and the epoch runtime API
         run: |
           set -o pipefail
@@ -178,7 +213,18 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - name: The newest SDK over the pin (Upstream watch only)
+        if: inputs.bittensor != ''
+        env:
+          BT: ${{ inputs.bittensor }}
+          CORE: ${{ inputs.core }}
+        run: |
+          uv pip install --only-binary :all: "bittensor==$BT" "bittensor-core==$CORE"
+          uv pip list | grep -i bittensor
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
       - name: Official localnet at the capture's digest
+        env:
+          LNL_LOCALNET_IMAGE: ${{ inputs.image }}
         run: scripts/ci_start_localnet.sh True
       - name: lnl parity basic through a 150 ms delay proxy
         run: |
@@ -232,6 +278,7 @@ jobs:
         run: docker rm -f local_chain || true
 
   devcontainer:
+    if: inputs.image == ''  # Upstream watch runs the parity jobs only
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

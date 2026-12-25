@@ -1,0 +1,103 @@
+name: Build the bittensor-core Windows wheel
+description: >
+  Builds bittensor-core for Windows from its official PyPI sdist (sha256 checked), with the
+  supply-chain record, into wheelhouse/ with SHA256SUMS. Shared by windows-wheel.yml (which
+  attests and releases the wheel) and upstream-watch.yml (which keeps it as an artifact only).
+  Runs on windows-latest after checkout and setup-uv.
+
+inputs:
+  core-version:
+    description: "Empty: the version uv.lock pins (checked against uv.lock and PyPI). Otherwise this version, checked against PyPI only (Upstream watch)."
+    required: false
+    default: ""
+
+outputs:
+  core_version:
+    value: ${{ steps.pins.outputs.core_version }}
+  sdist_url:
+    value: ${{ steps.pins.outputs.core_sdist_url }}
+  sdist_sha256:
+    value: ${{ steps.pins.outputs.core_sdist_sha256 }}
+  build_seconds:
+    value: ${{ steps.build.outputs.build_seconds }}
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve the version, download the sdist, verify its sha256; refuse on mismatch
+      id: pins
+      shell: bash
+      env:
+        CORE_VERSION: ${{ inputs.core-version }}
+      run: |
+        ARGS=""; [ -n "$CORE_VERSION" ] && ARGS="--core-version $CORE_VERSION"
+        uv run --no-project --python 3.13 python spikes/windows_wheel/pins.py $ARGS --fetch sdist >> "$GITHUB_OUTPUT"
+
+    - name: Toolchain
+      shell: bash
+      run: |
+        rustc -Vv
+        cargo -V
+        uv --version
+        echo "runner: $ImageOS $ImageVersion"
+
+    - name: Supply-chain record (declared and locked git dependencies)
+      shell: bash
+      run: |
+        SRC="sdist/bittensor_core-${{ steps.pins.outputs.core_version }}"
+        uv run --no-project --python 3.13 python spikes/windows_wheel/git_deps.py "$SRC" | tee git-deps.md
+        { echo "## Git dependencies (from the sdist's Cargo.lock / Cargo.toml)"; cat git-deps.md; } >> "$GITHUB_STEP_SUMMARY"
+
+    # The sdist's Cargo.lock can be stale (an unused-patch entry moves), so a --locked build
+    # of it fails as shipped. Run the exact resolution maturin runs, record the diff, then
+    # build --locked against that resolved lock so nothing else can drift.
+    - name: Resolve Cargo.lock and record what cargo changes
+      shell: bash
+      env:
+        CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+        CARGO_TERM_COLOR: never
+      run: |
+        SRC="sdist/bittensor_core-${{ steps.pins.outputs.core_version }}"
+        cp "$SRC/Cargo.lock" Cargo.lock.sdist
+        cargo metadata --format-version 1 --manifest-path "$SRC/sdk/bittensor-core-py/Cargo.toml" \
+          --features pyo3/extension-module > /dev/null
+        diff -u Cargo.lock.sdist "$SRC/Cargo.lock" > cargo-lock.diff && echo "lock unchanged" || true
+        {
+          echo "## Cargo.lock changes cargo made to the published sdist"
+          echo '```diff'; head -c 60000 cargo-lock.diff; echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Build wheel from the verified, resolved source tree
+      id: build
+      shell: bash
+      env:
+        MATURIN_PEP517_ARGS: --locked
+        CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+        CARGO_TERM_COLOR: never
+        # Vendored OpenSSL's Configure needs a native Perl; Git Bash's MSYS Perl fails.
+        OPENSSL_SRC_PERL: C:/Strawberry/perl/bin/perl.exe
+      run: |
+        start=$(date +%s)
+        uv build --wheel --python 3.13 \
+          --build-constraints spikes/windows_wheel/build-constraints.txt \
+          --out-dir wheelhouse "sdist/bittensor_core-${{ steps.pins.outputs.core_version }}"
+        echo "build_seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
+
+    - name: Build record and SHA256SUMS
+      shell: bash
+      run: |
+        {
+          echo "## Build"
+          echo "- source: ${{ steps.pins.outputs.core_sdist_url }}"
+          echo "- source sha256 (checked before building): ${{ steps.pins.outputs.core_sdist_sha256 }}"
+          echo "- built at commit: $GITHUB_SHA, run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          echo "- build time: ${{ steps.build.outputs.build_seconds }} s"
+          echo
+          echo "## Git checkouts cargo fetched (~/.cargo/git/checkouts/<repo>/<short-commit>)"
+          for d in "$USERPROFILE"/.cargo/git/checkouts/*/*/; do
+            [ -d "$d" ] && echo "- $(basename "$(dirname "$d")") @ $(basename "$d")"
+          done
+        } | tee -a "$GITHUB_STEP_SUMMARY" > build-record.md
+        cp git-deps.md cargo-lock.diff build-record.md wheelhouse/
+        (cd wheelhouse && sha256sum *.whl git-deps.md cargo-lock.diff build-record.md > SHA256SUMS)
+        { echo '## SHA256SUMS'; echo '```'; cat wheelhouse/SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

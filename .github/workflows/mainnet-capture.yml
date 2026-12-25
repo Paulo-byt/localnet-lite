@@ -11,6 +11,16 @@ on:
         description: "Space-separated netuids (empty: every subnet)"
         type: string
         default: ""
+  # Upstream watch (docs/CI.md): a few subnets, one per epoch branch; strict fails the job
+  # when any replay differs.
+  workflow_call:
+    inputs:
+      netuids:
+        type: string
+        default: ""
+      strict:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,6 +35,7 @@ jobs:
     timeout-minutes: 150
     env:
       NETUIDS: ${{ inputs.netuids }}
+      STRICT: ${{ inputs.strict && '--strict' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -35,7 +46,7 @@ jobs:
         run: |
           [[ "$NETUIDS" =~ ^[0-9\ ]*$ ]] || { echo "::error::netuids must be numbers"; exit 1; }
           ARGS=""; [ -n "$NETUIDS" ] && ARGS="--netuids $NETUIDS"
-          uv run python tools/mainnet_capture.py --out mainnet-fixtures $ARGS
+          uv run python tools/mainnet_capture.py --out mainnet-fixtures $ARGS $STRICT
       - name: Summary
         if: always()
         run: uv run python tools/mainnet_replay.py --summary mainnet-fixtures/summary.json >> "$GITHUB_STEP_SUMMARY" || true

@@ -1,4 +1,5 @@
-"""The latest-SDK drift job's comparison: it must catch added, removed and renamed calls.
+"""The chain-call trace comparison (Upstream watch's trace job, which replaced the weekly
+latest-SDK drift job): it must catch added, removed and renamed calls.
 
 Needs the SDK (drift_check imports it); runs in CI's sdk jobs on every OS.
 """

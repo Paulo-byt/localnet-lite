@@ -77,9 +77,26 @@ it comments "passed again"; a maintainer closes the issue. Its only write permis
 `issues: write`, on the `report` job.
 
 **Expected failures until the pin moves.** Until the `sdk` extra pins the newest bittensor
-and bittensor-core (and Real mode's baseline is the newest image), `suite` and `parity` fail
-on the newest releases. That's expected: the open issue tracks it in public until the pin
-moves.
+and bittensor-core (and Real mode's baseline is the newest image), `suite`, `parity` and
+`trace` fail on the newest releases. That's expected: the open issue tracks it in public
+until the pin moves. The first run (25 Dec 2026,
+[run 51781859543](https://github.com/Paulo-byt/localnet-lite/actions/runs/51781859543),
+[issue #2](https://github.com/Paulo-byt/localnet-lite/issues/2)) found:
+- `suite (ubuntu-latest)`: 24 of 1,068 tests fail, because Lite's substrate has no
+  `reserve_nonce_pair` and registration now goes through `register_limit`.
+- `suite (windows-latest)` didn't run its tests: there was no Windows wheel to install.
+- `core-wheel`: bittensor-core 0.1.24 doesn't compile on the Windows runner (MSVC 14.52).
+  risc0-sys 1.5.1's bundled `poolstl.hpp` fails with C2589 in `std::min`/`std::max`.
+- `parity`: on the official image the newest SDK refuses burned registration in the clear
+  ("use SubtensorModule.register_limit with limit_price"), so the probes and the remote
+  link fail.
+- `trace`: the reference workload's calls change, `+reserve_nonce_pair -account_next_index`
+  and `+register_limit -burned_register`.
+- `mainnet` passes: the sample replays exactly.
+
+That run also showed that a parity report in which both sides stopped with an error said
+PARITY. It now says "NOT RUN IN FULL" and fails (`tests/test_parity.py`). No earlier
+parity run or committed report had a side that stopped.
 
 ## The pool flake on the official localnet
 

@@ -1243,3 +1243,24 @@ their words; only the text view introduces them differently). Every sentence tha
   LITE_CHAIN_SPEC now lead with the 25 Dec result and keep 5 Dec as dated history. The
   insights page stays on the 5 Dec capture and says so.
 
+## 0.4.0, step 2: Upstream watch (25 Dec)
+
+- `upstream-watch.yml` replaces the weekly SDK drift job and keeps its chain-call trace
+  check (`a41e520`, `ee3cade`; every workflow green on `ee3cade`). The replay sample comes
+  from the newest capture (25 Dec, 14 subnets, one per epoch branch).
+- **First run by hand** ([run 51781859543](https://github.com/Paulo-byt/localnet-lite/actions/runs/51781859543))
+  used bittensor 11.3.17, bittensor-core 0.1.24, image v602 and mainnet spec 602. It opened
+  [issue #2](https://github.com/Paulo-byt/localnet-lite/issues/2).
+  - mainnet sample: passed.
+  - suite (Linux): 24 failed, 1,044 passed, the same 24 as the Phase A check.
+  - core-wheel: failed. bittensor-core 0.1.24 doesn't compile on the Windows runner (risc0-sys
+    1.5.1's `poolstl.hpp`, MSVC C2589), so the Windows suite had no wheel to install.
+  - parity: the probes and remote link failed because the newest SDK refuses burned
+    registration in the clear on v602.
+  - trace: the calls changed, `+reserve_nonce_pair -account_next_index`,
+    `+register_limit -burned_register`.
+- **Found by that run:** all six parity scenario jobs passed, although both sides stopped
+  at step 2. `parity.compare` counted only differences. Fixed: a side that stopped or failed
+  its setup makes the report "NOT RUN IN FULL" and exit 1. The pinned parity jobs on
+  `ee3cade` had no stopped side, and neither has any committed report.
+

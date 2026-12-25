@@ -12,6 +12,10 @@
   capture's runtime. `lnl why`'s combined view says which fold it shows (D27).
 - **The replay no longer counts an epoch as exact when some of its values couldn't be
   compared.** The table says "NOT COMPARED" instead.
+- **`lnl parity` no longer says PARITY when a side stopped with an error or failed its
+  setup.** If both sides stopped at the same step, nothing differed and it reported PARITY.
+  It now reports "NOT RUN IN FULL" and exits 1.
+- **CI:** a nightly Upstream watch replaces the weekly SDK drift job (docs/CI.md).
 
 ## 0.3.4 (15 Dec 2026)
 

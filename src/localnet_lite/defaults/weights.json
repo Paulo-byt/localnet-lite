@@ -12,11 +12,15 @@
   "weights": {
     "SubtensorModule.register_network": {
       "ref_time": 6918682000,
-      "proof_size": 18677
+      "proof_size": 46517
     },
     "SubtensorModule.burned_register": {
       "ref_time": 55914016000,
-      "proof_size": 930462
+      "proof_size": 944382
+    },
+    "SubtensorModule.register_limit": {
+      "ref_time": 56448023000,
+      "proof_size": 944901
     },
     "SubtensorModule.start_call": {
       "ref_time": 581000000,
@@ -47,15 +51,15 @@
       "proof_size": 12925
     },
     "SubtensorModule.add_stake_limit": {
-      "ref_time": 3368668000,
+      "ref_time": 3543668000,
       "proof_size": 12925
     },
     "SubtensorModule.remove_stake": {
-      "ref_time": 92867688000,
+      "ref_time": 93992688000,
       "proof_size": 15206
     },
     "SubtensorModule.remove_stake_limit": {
-      "ref_time": 92973936000,
+      "ref_time": 94098936000,
       "proof_size": 15240
     },
     "AdminUtils.sudo_set_commit_reveal_weights_enabled": {

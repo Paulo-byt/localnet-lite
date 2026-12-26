@@ -53,7 +53,7 @@ the same order as the official localnet.
 | `SlippageTooHigh` | A stake would move the pool price beyond the limit (default 5%). A new subnet's pool holds its lock cost in TAO: 1000 TAO for the first one on a fresh chain, more for later ones. | Stake less, raise `rate_tolerance`, or pass `slippage_protection=False`. |
 | `SubtokenDisabled` | The subnet hasn't been activated. | The owner calls `start_call` first. |
 | `NotEnoughBalanceToStake` / `CannotAffordLockCost` | Not enough free TAO. On Lite every dev account starts with 10,000 TAO; on Real, //Alice has the most. | Fund the account (Real: transfer from //Alice). |
-| `BadProof`, `AncientBirthBlock`, `ShieldInnerExpired` on registration through Real mode | MEV-shielded registration can't land through a remote link on 0.25 s blocks ([investigation](evidence/registration_investigation.md)). | Use `localnet_lite.registration.burned_register(client, wallet, netuid)`, which registers in the clear in Real mode (D13). |
+| `BadProof`, `AncientBirthBlock`, `ShieldInnerExpired`, `ShieldKeyExpired`, `ShieldInnerExpiredBeforeBroadcast` on registration through Real mode | MEV-shielded registration can't land through a remote link on 0.25 s blocks ([investigation](evidence/registration_investigation.md)). | Use `localnet_lite.registration.burned_register(client, wallet, netuid)`, which registers in the clear in Real mode (D13). |
 
 ## Real mode (`lnl up --real`, `lnl down --real`)
 

@@ -554,6 +554,46 @@ Shield, uses a proxy, or has a policy that refuses raw calls. The SDK isn't patc
 subclass of `bt.Client` using its public methods. Exact cases: REAL_MODE.md, "When MEV Shield
 is used". CI checks a fresh `lnl new subnet` project and a direct `execute(BurnedRegister)`
 through the 300 ms-RTT proxy.
+
+**Amended 2026-12-26 (0.4.0, bittensor 11.3.17).** The SDK no longer has a public way to
+register in the clear. `submit_call` refuses `burned_register` ("use
+SubtensorModule.register_limit with limit_price in RAO"), and refuses `register_limit` with
+`shielded=False` ("burned registration must be submitted MEV-shielded"). Shielded
+registration still fails over a delayed link: in
+[run 51890580662](https://github.com/Paulo-byt/localnet-lite/actions/runs/51890580662) it
+landed 4 of 4 at 0 ms and 0 of 4 at each of 50, 100, 150 and 250 ms one-way delay
+(`ShieldKeyExpired`, `ShieldInnerExpiredBeforeBroadcast`). Unshielded `register_limit` through
+the same link landed 4 of 4 at 150 ms (301 ms RTT) and 4 of 4 at 250 ms (502 ms RTT), all on
+the first attempt ([probe run 51903634243](https://github.com/Paulo-byt/localnet-lite/actions/runs/51903634243)).
+
+So Real mode registers **unshielded, with `register_limit`, through the SDK's private
+substrate layer** (`client._substrate`: `compose`, `query`, `submit`), and only in Real
+mode's registration path (`localnet_lite.registration.register_limit_in_the_clear`, used by
+the client `connect()` returns in Real mode and by the `burned_register` helper). It reads
+`Burn`, caps the price at Burn x 1.05 (the SDK's own default rate tolerance, or the intent's
+`max_burn_tao` / `rate_tolerance` when given), and submits the same `register_limit` call the
+SDK would, signed by the same coldkey. The cases that stay shielded are unchanged (an explicit
+`shielded=True`, a proxy, a policy that refuses raw calls). Lite mode and every other call use
+the SDK's public API as before.
+
+**Why it's safe on a local dev chain.** MEV Shield hides a pending registration from
+front-runners. The official localnet is private to its codespace, its only accounts are the
+public dev keys, and nothing of value is at stake, so there is nothing to front-run. The chain
+applies the same `register_limit` either way, and the price cap still holds. On a public
+network nothing changes: `connect()` without `LNL_MODE` is the plain SDK, and this path is
+never used.
+
+**Why the private layer is acceptable, and how it's watched.** It is the only way left to
+send this call unshielded, and it is confined to one function. `check_private_layer` checks
+the layer's shape (`_substrate` with async `compose(call)`, `query(module, storage_function,
+params)` and `submit(call, keypair, period, wait_for_inclusion, wait_for_finalization)`)
+before every use and fails with a message naming this decision if the SDK changes it.
+`tests/test_registration.py` fails loudly on the same change, on a real `bt.Client`, and also
+checks that `BurnedRegister` still wraps `register_limit`, that its parameters are unchanged,
+that Lite's price cap equals the SDK's `_limit_at_price`, and that the SDK still refuses the
+public route (if it stops refusing, this workaround should go). Upstream watch runs that suite
+against the newest SDK every night, and its `parity` job registers through this path on the
+newest localnet image.
 ---
 
 ## D14. Staking in Lite: the pool model, and documented parity gaps (2026-12-02)

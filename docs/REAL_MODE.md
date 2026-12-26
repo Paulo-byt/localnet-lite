@@ -115,8 +115,8 @@ validator ┘   (LNL_MODE=real)            compose: workspace (shares localnet's
   `LNL_MODE=real uv run python -m localnet_lite.real_setup`. It refuses to run unless
   `LNL_MODE=real`, because it signs with a public dev key.
 - **Registration is shielded (MEV Shield)** by the SDK, and on 0.25 s blocks through a
-  link it doesn't land. Real mode therefore registers in the clear (below); Lite keeps the
-  SDK default.
+  link it doesn't land. Real mode therefore registers unshielded, with `register_limit`
+  through the SDK's private substrate layer (below); Lite keeps the SDK default.
 
 ### When MEV Shield is used
 
@@ -126,14 +126,26 @@ submission must reach the node within about two blocks of reading the rotating s
 inside an 8-block era that starts 4–6 blocks behind the head. Through a link with about
 100 ms or more of round trip, the SDK's own round trips take longer. With Shield, the first
 live run landed 0 of 20 registrations, and CI 0 of 4 at 100–500 ms RTT
-([investigation](evidence/registration_investigation.md)). On a private dev chain there is
-nothing to front-run, so Real mode registers in the clear ([D13](DECISIONS.md)).
+([investigation](evidence/registration_investigation.md)). With bittensor 11.3.17 it still
+fails: 0 of 4 at each of 50, 100, 150 and 250 ms one-way delay, 4 of 4 at 0 ms
+([run 51890580662](https://github.com/Paulo-byt/localnet-lite/actions/runs/51890580662)).
+
+That SDK also removed the public opt-out: `submit_call` refuses `burned_register`, and
+refuses `register_limit` unless it is shielded. So Real mode sends `register_limit`
+unshielded through the SDK's private substrate layer (`client._substrate`), with the price
+capped at Burn x 1.05 (the SDK's default tolerance), signed by the same coldkey. Through the
+same link that landed 4 of 4 at 301 ms and 4 of 4 at 502 ms RTT, all on the first attempt
+([probe run 51903634243](https://github.com/Paulo-byt/localnet-lite/actions/runs/51903634243)).
+It's safe here because the official localnet in your codespace is private, its accounts are
+public dev keys, and there is nothing to front-run; the chain applies the same call either
+way. It's used only in Real mode's registration path, and a test fails loudly if the SDK
+changes that private layer ([D13](DECISIONS.md)).
 
 | Your code, on Real | Shielded? |
 |---|---|
-| `client = localnet_lite.connect()`, then `await client.execute(bt.BurnedRegister(netuid=n), wallet)` | **No.** The client `connect()` returns in Real mode sends it through `submit_call(burned_register, shielded=False)`, the SDK's public opt-out: the same call, signed by the same coldkey. |
+| `client = localnet_lite.connect()`, then `await client.execute(bt.BurnedRegister(netuid=n), wallet)` | **No.** The client `connect()` returns in Real mode sends the `register_limit` call `BurnedRegister` wraps, unshielded, through the SDK's private substrate layer: the same call and price cap, signed by the same coldkey. |
 | `localnet_lite.connect_blocking()`, then `sub.execute(bt.BurnedRegister(...), wallet)` | **No**, the same way. |
-| `client.submit_call(bt.calls.SubtensorModule.burned_register(...), wallet)` | **No**: the SDK's own default for this call. |
+| `client.submit_call(bt.calls.SubtensorModule.burned_register(...), wallet)`, or `register_limit` with `shielded=False` | **Refused by the SDK** (bittensor 11.3.17): use `execute(bt.BurnedRegister(...))` or the helper below. |
 | `localnet_lite.registration.burned_register(client, wallet, netuid)` | **No**: the helper the reference subnet and `lnl new subnet` projects use. |
 | `execute(bt.BurnedRegister(...), wallet, shielded=True)`, `client.submit_shielded(...)`, `proxy_for=...`, or a client `Policy` that refuses raw calls | **Yes**, as you asked or as the SDK requires. Through a codespace link it may not land. |
 | `bt.AddCollateral` | **Yes**, always (the SDK never sends an AMM buy in the clear). |

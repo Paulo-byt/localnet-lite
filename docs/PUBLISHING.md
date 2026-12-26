@@ -35,6 +35,20 @@ Windows the install still needs `--find-links` to that wheel's release, and
 `--only-binary bittensor-core` so that nothing is ever compiled. The nightly Upstream watch
 says when a newer bittensor-core is out, and whether its Windows wheel builds.
 
+**When a release moves the pinned bittensor-core (0.4.0: 0.1.14 → 0.1.24),** the public docs
+keep the old Windows release until the new version is on PyPI, because PyPI's current
+release still needs the old core. In one commit, right after the PyPI publish:
+
+1. README (install line, `readme` block, "Used, not written" release row), `site/index.html`
+   and QUICKSTART's `quickstart` block and wheel note: the r5 release → r10, the 0.1.14 wheel
+   and its SHA-256 → 0.1.24's, and QUICKSTART's note says the wheel's two recorded changes (D29).
+2. `tests/test_docs.py`: `DOCS_FIND_LINKS` back to `FIND_LINKS`; `tests/test_site.py`: the
+   release and SHA-256 it expects.
+3. `.github/workflows/fresh-user.yml`: `DOCS_AS_PUBLISHED_ON_WINDOWS` to `"false"`.
+
+Then wait for every workflow on that commit to pass, and run **Install from the index** with
+index `pypi`.
+
 ## 1. Register the trusted publishers (once, in a browser)
 
 Do this on **both** sites, logged in as the account that should own the project.

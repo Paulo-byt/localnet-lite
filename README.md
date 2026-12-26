@@ -234,7 +234,7 @@ The install above fetches it through `--find-links`; the clone steps download it
 its checksum. To verify the build provenance of a downloaded copy too:
 
 ```powershell
-gh attestation verify wheels/bittensor_core-0.1.14-cp310-abi3-win_amd64.whl --repo Paulo-byt/localnet-lite `
+gh attestation verify wheels/bittensor_core-0.1.24-cp310-abi3-win_amd64.whl --repo Paulo-byt/localnet-lite `
   --signer-workflow Paulo-byt/localnet-lite/.github/workflows/windows-wheel.yml
 ```
 

@@ -75,6 +75,18 @@ DOCS_FIND_LINKS = (
 )
 
 
+def test_the_clone_steps_fetch_the_core_wheel_the_checkout_pins() -> None:
+    # A clone installs this checkout's pin, not the release on PyPI, so its Windows steps must
+    # download the wheel for the pinned bittensor-core from FIND_LINKS's release.
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    core = re.search(r'"bittensor-core==([^"]+)"', pyproject).group(1)
+    (clone,) = rdc.blocks(QUICKSTART, "powershell", "clone")
+    release = FIND_LINKS.rsplit("/", 1)[1]
+    assert f'releases/download/{release}"' in clone
+    assert f'$wheel = "bittensor_core-{core}-cp310-abi3-win_amd64.whl"' in clone
+    assert f"wheels/bittensor_core-{core}-cp310-abi3-win_amd64.whl" in README  # its attestation
+
+
 def commands(block: str) -> list[str]:
     """A block's commands: continuation lines (indented) belong to the line above."""
     return [ln for ln in block.splitlines() if ln.strip() and not ln[0].isspace()]

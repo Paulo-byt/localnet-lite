@@ -77,16 +77,31 @@ jobs:
       # and wallet folder). A fresh runner has none; this fails if the docs leave one.
       - name: ~/.bittensor before the docs (must be absent)
         run: test ! -e "$HOME/.bittensor" || { echo "::error::~/.bittensor exists before the docs ran"; exit 1; }
+      # Until 0.4.0 is on PyPI, the docs' package install on Windows names release r5 (core
+      # 0.1.14, what the 0.3.4 on PyPI needs). This commit's wheel needs core 0.1.24 (r10), so
+      # on Windows those blocks run as published: PyPI's release with r5, what a user gets
+      # today. The install job tests this commit's wheel on Windows with r10. The publish step
+      # (PUBLISHING.md) moves the docs to r10 and sets this back to false.
+      - name: Which package the docs' install blocks get
+        env:
+          DOCS_AS_PUBLISHED_ON_WINDOWS: "true"
+        run: |
+          if [ "$RUNNER_OS" = Windows ] && [ "$DOCS_AS_PUBLISHED_ON_WINDOWS" = true ]; then
+            echo "DOC_WHEEL_ARGS=" >> "$GITHUB_ENV"
+            echo "Windows: the docs' package install ran as published (PyPI's release, r5), not with this commit's wheel" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "DOC_WHEEL_ARGS=--wheel $WHEEL" >> "$GITHUB_ENV"
+          fi
       - name: README quick start, as written
         run: |
           RUN="uv run --no-project --python 3.13 python scripts/run_doc_commands.py README.md"
-          $RUN readme --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/readme" --wheel "$WHEEL"
+          $RUN readme --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/readme" $DOC_WHEEL_ARGS
           $RUN readme-clone --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/readme-clone" --repo "$GITHUB_WORKSPACE"
       - name: QUICKSTART.md, as written
         run: |
           RUN="uv run --no-project --python 3.13 python scripts/run_doc_commands.py docs/QUICKSTART.md"
           start=$(date +%s)
-          $RUN quickstart --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/quickstart" --wheel "$WHEEL"
+          $RUN quickstart --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/quickstart" $DOC_WHEEL_ARGS
           echo "QUICKSTART (package install) on $RUNNER_OS: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
           start=$(date +%s)
           $RUN clone --shell "$DOC_SHELL" --workdir "$RUNNER_TEMP/clone" --repo "$GITHUB_WORKSPACE"

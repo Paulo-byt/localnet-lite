@@ -132,8 +132,8 @@ git clone https://github.com/Paulo-byt/localnet-lite
 cd localnet-lite
 uv sync
 $ProgressPreference = "SilentlyContinue"
-$base = "https://github.com/Paulo-byt/localnet-lite/releases/download/bittensor-core-0.1.14-win_amd64-r5"
-$wheel = "bittensor_core-0.1.14-cp310-abi3-win_amd64.whl"
+$base = "https://github.com/Paulo-byt/localnet-lite/releases/download/bittensor-core-0.1.24-win_amd64-r10"
+$wheel = "bittensor_core-0.1.24-cp310-abi3-win_amd64.whl"
 New-Item -ItemType Directory -Force wheels | Out-Null
 Invoke-WebRequest "$base/$wheel" -OutFile "wheels/$wheel"
 Invoke-WebRequest "$base/SHA256SUMS" -OutFile "wheels/SHA256SUMS"

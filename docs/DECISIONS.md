@@ -213,7 +213,7 @@ Lite reads its chain parameters only from this file.
 
 | Question | Answer |
 |---|---|
-| Q1: validator stake before `set_weights`? | Stake isn't the gate (`StakeThreshold` = 0); a **validator permit** is. The owner's uid always passes; a non-owner without a permit gets `NeuronNoValidatorPermit`. `AddStake` with default slippage protection failed (`SlippageTooHigh`); whether staking then earns a permit wasn't confirmed. |
+| Q1: validator stake before `set_weights`? | Stake isn't the gate (`StakeThreshold` = 0); a **validator permit** is. The owner's uid always passes; a non-owner without a permit gets `NeuronNoValidatorPermit` (*26 Dec 2026: on the localnet v602 image the node refuses that call at submission with `BadRequest`, its pool code for the same rule; capture run 51949666480, D24*). `AddStake` with default slippage protection failed (`SlippageTooHigh`); whether staking then earns a permit wasn't confirmed. |
 | Q2: `start_call` before emissions? | **Yes.** No emissions until it. `StartCallDelay` = 0 on localnet, so it's allowed immediately; it sets `FirstEmissionBlockNumber = block + 1` and `SubtokenEnabled`. |
 | Q3: consensus type shape | `SubnetEpochConsensus` decodes to the plain string `"Yuma"`. |
 | Q4: costs | Network: 1000 TAO lock (`NetworkMinLockCost`) + 1,731,779 rao fee. Neuron: burns `Burn[netuid]` (about 1 TAO, adjusting). A new subnet registers the owner hotkey as uid 0. |
@@ -401,7 +401,8 @@ Nothing needs Docker on the laptop. The "any Docker host" alternative is `LNL_RE
 
 **What the first CI parity run found** (run 46405369378, official image, pinned SDK):
 
-1. `no_permit_validator`: every step matched, including `NeuronNoValidatorPermit`.
+1. `no_permit_validator`: every step matched, including `NeuronNoValidatorPermit`. (*26 Dec
+   2026: against v602 both chains now answer `BadRequest` at submission; D24.*)
 2. **`active` differed:** Lite always reported `True`. The runtime ignores the stored
    `ActivityCutoff` (5000). At each epoch it marks a neuron inactive when
    `last_update + factor x tempo / 1000 < current block`, with a default factor of 13889, which

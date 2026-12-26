@@ -132,7 +132,8 @@ async def main() -> None:
     args = ap.parse_args()
 
     # The subnet owner validates: on a new subnet only the owner's uid holds a validator
-    # permit; others get NeuronNoValidatorPermit (captured from the official localnet).
+    # permit. Others are refused at submission with BadRequest (the localnet v602 image's
+    # pool code for NeuronNoValidatorPermit, which older runtimes returned).
     wallet = wallet_for("charlie")
     subnet = netuid()
     rng = random.Random()

@@ -33,6 +33,15 @@ runs:
         ARGS=""; [ -n "$CORE_VERSION" ] && ARGS="--core-version $CORE_VERSION"
         uv run --no-project --python 3.13 python spikes/windows_wheel/pins.py $ARGS --fetch sdist >> "$GITHUB_OUTPUT"
 
+    # D29: the one change to the sdist, made after its sha256 is checked against uv.lock and
+    # PyPI. Recorded in source-changes.diff, which ships with the wheel and its release.
+    - name: Source change (D29) - one manifest line, no code
+      shell: bash
+      run: |
+        SRC="sdist/bittensor_core-${{ steps.pins.outputs.core_version }}"
+        uv run --no-project --python 3.13 python spikes/windows_wheel/source_change.py "$SRC" source-changes.diff
+        { echo "## Source change (D29)"; echo '```diff'; cat source-changes.diff; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
     - name: Toolchain
       shell: bash
       run: |
@@ -71,12 +80,13 @@ runs:
       id: build
       shell: bash
       env:
-        # Cargo features: bittensor-core's defaults minus `pq-prover` (D29). That feature is the
-        # local PQ seed-migration prover (btcli's migration commands only); it pulls in the RISC
-        # Zero prover, whose kernels don't build with MSVC (risc0-sys poolstl min/max vs
-        # Windows.h; risc0-circuit-keccak writes unescaped Windows paths into include_bytes!).
+        # Cargo features: bittensor-core's defaults minus `pq-prover` (D29), plus the
+        # pyo3/extension-module its pyproject sets (a --features argument replaces that list).
+        # pq-prover is the local PQ seed-migration prover (btcli's migration commands only); it
+        # pulls in the RISC Zero prover, whose kernels don't build with MSVC
+        # (docs/UPSTREAM_ISSUE_RISC0_SYS_MINMAX.md, docs/UPSTREAM_ISSUE_RISC0_KECCAK_PATHS.md).
         # Without it the SDK reports "this bittensor-core build has no local PQ prover".
-        MATURIN_PEP517_ARGS: --locked --no-default-features --features ledger
+        MATURIN_PEP517_ARGS: --locked --no-default-features --features ledger,pyo3/extension-module
         CARGO_NET_GIT_FETCH_WITH_CLI: "true"
         CARGO_TERM_COLOR: never
         # Vendored OpenSSL's Configure needs a native Perl; Git Bash's MSYS Perl fails.
@@ -97,13 +107,14 @@ runs:
           echo "- source sha256 (checked before building): ${{ steps.pins.outputs.core_sdist_sha256 }}"
           echo "- built at commit: $GITHUB_SHA, run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           echo "- build time: ${{ steps.build.outputs.build_seconds }} s"
-          echo "- cargo features: ledger (the default pq-prover is off: no local PQ migration prover; D29)"
+          echo "- cargo features: ledger, pyo3/extension-module (the default pq-prover is off: no local PQ migration prover; D29)"
+          echo "- source change: one manifest line, in source-changes.diff (D29); no code changed"
           echo
           echo "## Git checkouts cargo fetched (~/.cargo/git/checkouts/<repo>/<short-commit>)"
           for d in "$USERPROFILE"/.cargo/git/checkouts/*/*/; do
             [ -d "$d" ] && echo "- $(basename "$(dirname "$d")") @ $(basename "$d")"
           done
         } | tee -a "$GITHUB_STEP_SUMMARY" > build-record.md
-        cp git-deps.md cargo-lock.diff build-record.md wheelhouse/
-        (cd wheelhouse && sha256sum *.whl git-deps.md cargo-lock.diff build-record.md > SHA256SUMS)
+        cp git-deps.md cargo-lock.diff build-record.md source-changes.diff wheelhouse/
+        (cd wheelhouse && sha256sum *.whl git-deps.md cargo-lock.diff build-record.md source-changes.diff > SHA256SUMS)
         { echo '## SHA256SUMS'; echo '```'; cat wheelhouse/SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

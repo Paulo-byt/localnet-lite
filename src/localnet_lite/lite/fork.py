@@ -61,19 +61,25 @@ APPROXIMATIONS = {
 
 
 def _runtime_note(spec: int, lite_spec: int, mechanism_count: int = 1) -> str:
-    if mechanism_count > 1 and not mechanisms.emission_summed(spec):
-        return (
-            f"Runtime: mainnet spec {spec}, Lite's port is from spec {lite_spec}; their epoch "
-            f"code is identical (DECISIONS.md D24), but runtime {spec} weighted each uid's "
-            "emission across mechanisms by its budget share, and Lite's own epochs sum it, as "
-            f"runtimes from {mechanisms.EMISSION_SUM_SPEC} on do (D27). The captured epoch is "
-            "explained with its own runtime's fold."
-        )
     if spec == lite_spec:
-        return f"Runtime: mainnet spec {spec}, the same version Lite's port was taken from."
+        return f"Runtime: mainnet spec {spec}, the same runtime as Lite's chain (D24)."
+    if not mechanisms.emission_summed(spec):
+        note = (
+            f"Runtime: mainnet runtime {spec} vs Lite's {lite_spec}: identical epoch code "
+            "except the two-mechanism emission fold, which Lite selects by the capture's spec "
+            "(D27)."
+        )
+        if mechanism_count > 1:
+            note += (
+                f" This subnet has several mechanisms: the captured epoch is explained with "
+                f"runtime {spec}'s fold (each uid's emission weighted by budget share), and "
+                f"Lite's own later epochs sum it, as runtimes from "
+                f"{mechanisms.EMISSION_SUM_SPEC} on do."
+            )
+        return note
     return (
-        f"Runtime: mainnet spec {spec}, Lite's port is from spec {lite_spec}; their epoch "
-        "code is identical (DECISIONS.md D24)."
+        f"Runtime: mainnet runtime {spec} vs Lite's {lite_spec}: only this epoch's replay "
+        "(above) compares the two; other differences between them aren't checked."
     )
 
 
@@ -208,16 +214,17 @@ def load(chain, fx: dict, *, commit_reveal: bool | None = None) -> dict:
     applies = [k for k in APPROXIMATIONS if k != "commits" or p["commit_reveal"]]
     spec, lite_spec = int(fx["spec_version"]), int(chain.d.spec_version)
     notes = [SHORT[k] for k in applies]
-    if p["mechanisms"] > 1 and not mechanisms.emission_summed(spec):
+    if spec == lite_spec:
+        notes.append(f"runtime {spec}, as Lite's chain")
+    elif not mechanisms.emission_summed(spec):
         notes.append(
-            f"runtime {spec} vs Lite's {lite_spec}: identical epoch code, but runtime {spec} "
-            "weighted each uid's emission across mechanisms by budget share; Lite's epochs "
-            f"sum it, as runtimes from {mechanisms.EMISSION_SUM_SPEC} do (D27)"
+            f"runtime {spec} vs Lite's {lite_spec}: identical epoch code except the mechanism "
+            "fold (D27)"
         )
-    elif spec != lite_spec:
-        notes.append(f"runtime {spec} vs Lite's {lite_spec}: identical epoch code (D24)")
+        if p["mechanisms"] > 1:
+            notes.append("Lite's epochs sum it across mechanisms; this one is explained weighted")
     else:
-        notes.append(f"runtime {spec}, as Lite's port")
+        notes.append(f"runtime {spec} vs Lite's {lite_spec}: compared by this replay only")
     long = [APPROXIMATIONS[k] for k in applies] + [_runtime_note(spec, lite_spec, p["mechanisms"])]
     info = {
         "netuid": netuid,

@@ -68,7 +68,13 @@ def test_stand_ins_and_the_chain_line_up_with_mainnet(fx) -> None:
                    "maturity discount (FlowPriceMaturityLambda)",
                    "no pool liquidity tax", "keeps its depth through lnl warp"):  # fmt: skip
         assert phrase in full, phrase
-    assert "runtime 498 vs Lite's 497" in short and "Runtime: mainnet spec 498" in full
+    assert (
+        "runtime 498 vs Lite's 602: identical epoch code except the mechanism fold (D27)" in short
+    )
+    assert (
+        "runtime 498 vs Lite's 602: identical epoch code except the two-mechanism emission "
+        "fold, which Lite selects by the capture's spec (D27)" in full
+    )
     assert all(len(x) <= 80 for x in info["approximations"])  # one line each, on camera
 
 
@@ -231,3 +237,21 @@ def test_the_sample_fork_ships_in_the_package(tmp_path, monkeypatch) -> None:
         runner.invoke(app, ["down"])
     both = runner.invoke(app, ["fork", "load"], env={"COLUMNS": "200"})
     assert both.exit_code == 2 and "give a fork file or --sample" in both.output
+
+
+@pytest.mark.parametrize(
+    ("spec", "mechs", "says", "never"),
+    [
+        (602, 1, "the same runtime as Lite's chain", "except"),
+        (498, 1, "identical epoch code except the two-mechanism emission fold", "several"),
+        (498, 2, "Lite's own later epochs sum it, as runtimes from 499 on do", "only this"),
+        (603, 1, "only this epoch's replay (above) compares the two", "identical"),
+    ],
+)
+def test_the_runtime_note_never_calls_a_498_epoch_identical(spec, mechs, says, never) -> None:
+    from localnet_lite.lite.fork import _runtime_note
+
+    note = _runtime_note(spec, 602, mechs)
+    assert says in note and never not in note
+    if spec == 498:  # the fold differs from 499 on, so "identical" always says except what
+        assert "identical epoch code except" in note

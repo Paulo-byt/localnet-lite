@@ -32,7 +32,7 @@ Approximated (docs/FORK.md):
   - pool keeps its depth: mainnet's pool liquidity tax isn't applied
   - axons cleared: nothing contacts mainnet machines
   - uncaptured hyperparameters keep the localnet's defaults
-  - runtime 498 vs Lite's 497: identical epoch code (D24)
+  - runtime 498 vs Lite's 602: identical epoch code except the mechanism fold (D27)
 Your own miner or validator: LNL_MODE=lite LNL_NETUID=64 with a dev key; registering replaces the lowest-emission stand-in whose immunity has ended.
 ```
 
@@ -73,7 +73,7 @@ Your own miner or validator: LNL_MODE=lite LNL_NETUID=64 with a dev key; registe
 | Commit-reveal | Pending commits aren't copied; stored weights are. | They're encrypted to future drand rounds. |
 | Axons | Cleared. | Nothing on your laptop should contact mainnet machines. |
 | Other hyperparameters | WeightsSetRateLimit, MinAllowedWeights, MaxWeightsLimit and the registration burn keep the localnet's defaults. | The capture reads only what the epoch uses. |
-| Runtime | Mainnet runs spec 602 (25 Dec 2026; 498 on 5 Dec) and Lite's port is from 497. Their epoch code is identical except one change from spec 499: a subnet with several mechanisms sums each uid's emission across them. Lite's own epochs sum; a forked epoch from before 499 is explained with its own runtime's fold, and `lnl fork` says so. | DECISIONS.md D24 shows the diff, D27 the fold. |
+| Runtime | Mainnet runs spec 602 (25 Dec 2026; 498 on 5 Dec), and Lite's chain follows the localnet v602 image, spec 602. A 602 capture runs on the same runtime as Lite's chain. A 498 capture has identical epoch code except the two-mechanism emission fold, which changed at 499: a subnet with several mechanisms sums each uid's emission across them. Lite selects the fold by the capture's spec, so a forked 498 epoch is explained with its own runtime's fold, while Lite's own later epochs sum; `lnl fork` says so. What Lite matches on v602: the epoch (`lite/yuma.py`, D12, D24), the emission fold across mechanisms from spec 499 (D27), the coinbase's whole-rao rounding (commits 76adb42 and bc0f14a) and the weights pre-check (a704407); what it doesn't is in [LIMITATIONS.md](LIMITATIONS.md). | DECISIONS.md D24 shows the diff, D27 the fold. |
 
 Mainnet has both on. Read at block 9,806,657 on 26 Dec 2026 (spec 602,
 `state_getStorage` on `lite.chain.opentensor.ai`): `SubtensorModule.PoolLiquidityTaxBps` was

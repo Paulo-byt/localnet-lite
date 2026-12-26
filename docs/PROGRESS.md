@@ -16,7 +16,7 @@ Don't edit it.
 | Pinned SDK | the `sdk` extra in `pyproject.toml`, the only place the version is written (rule c; D2, D5) |
 | Python | 3.13 only (D6) |
 | Windows wheel | https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5 (attested; install steps in README) |
-| Real-chain reference | `src/localnet_lite/defaults/localnet_capture.json`: official localnet image `ghcr.io/raofoundation/subtensor-localnet@sha256:90eaa14c…ffae8`, spec 497 |
+| Real-chain reference | `src/localnet_lite/defaults/localnet_capture.json`: official localnet image `ghcr.io/raofoundation/subtensor-localnet@sha256:d927a972…4d82ae` (tag v602), spec 602, capture run 51949666480 (26 Dec 2026; until then `90eaa14c…ffae8`, spec 497) |
 | Tests | 178 per OS with the SDK, 143 + 15 skipped without it (CI run 46415243862) |
 | Last green CI | https://github.com/Paulo-byt/localnet-lite/actions/runs/46312077785 (`b2140ba`) |
 | Open issues | **Live Real mode:** shielded registration fails through the codespace link (BadProof/AncientBirthBlock/era expiry, 0 of 20; REAL_MODE.md Known issues). Two codespaces exist, both Shutdown: `lnl-real` (fixed config) and `lnl-real-old-config` (unusable, original config; delete or keep is the user's call). Root cause of retried shielded registrations failing with `BadProof`/`AncientBirthBlock` on Real (now retried; D10), probably the same "signature does not match" that stopped the Q1 probe (D8). `lnl top` has been run in PowerShell/VS Code, not yet in Windows Terminal itself |

@@ -39,8 +39,11 @@ chain's own outputs. So the values fall into three groups ([below](#is-it-circul
 
 ## Runtime versions
 
-On 25 Dec 2026 mainnet runs runtime spec **602**; on 5 Dec 2026 it ran **498**. Lite is
-ported from the official localnet image, spec **497** (subtensor 24e1fc7b).
+On 25 Dec 2026 mainnet runs runtime spec **602**; on 5 Dec 2026 it ran **498**. Lite's Yuma
+was first ported from the official localnet image at spec **497** (subtensor 24e1fc7b); since
+26 Dec 2026 Lite's chain follows the localnet **v602** image (spec 602), matching the epoch (`lite/yuma.py`, D12, D24), the emission fold across mechanisms from spec 499 (D27), the coinbase's whole-rao rounding (commits 76adb42 and bc0f14a) and the weights pre-check (a704407).
+What it doesn't match is in [LIMITATIONS.md](../LIMITATIONS.md). The epoch code differs
+across these specs only as below.
 
 - **498** (d0263cbc3f) is one commit after 24e1fc7b and changes only the version number: its
   release notes say there are no new calls, migrations or parameter changes, and the diff

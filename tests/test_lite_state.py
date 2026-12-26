@@ -88,7 +88,7 @@ def test_genesis_matches_capture(chain) -> None:
     for name, addr in DEV_COLDKEYS.items():
         if name != "alice":
             assert chain.free[addr] == LITE_OVERRIDES["dev_account_free_rao"][0]
-    assert d.block_time == 0.25 and d.spec_version == 497
+    assert d.block_time == 0.25 and d.spec_version == 602
 
 
 def test_overrides_applied(chain) -> None:

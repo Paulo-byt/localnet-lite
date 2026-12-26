@@ -222,7 +222,7 @@ def test_lite_sums_the_emission_as_current_runtimes_do() -> None:
     fx = load(FIXTURES / "sn70.json.gz")  # forked from runtime 498: Lite's epochs still sum
     c = Chain(load_defaults())
     info = fork.load(c, fx)
-    assert any("Lite's epochs sum it" in a for a in info["approximations"])
+    assert any("Lite's epochs sum it across mechanisms" in a for a in info["approximations"])
     net = fx["netuid"]
     c.op_warp(int(fx["params"]["tempo"]) + 1)
     _, inps, _, source, _ = c.subnets[net].epoch_log[-1]

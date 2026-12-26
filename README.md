@@ -288,9 +288,11 @@ third-party code is copied into the repository. So nothing here predates the hac
 
 **Ported, not invented.** Lite's Yuma epoch, emission, subnet pools, registration, weights and
 commit-reveal rules, and related chain logic are ported to Python from the official subtensor
-runtime source: `RaoFoundation/subtensor` at commit `24e1fc7b` (Apache-2.0). Mainnet's
-runtime (spec 602 on 25 Dec 2026) runs the same epoch code, except that from spec 499 a
-subnet with several mechanisms sums each uid's emission across them, which Lite follows
+runtime source: `RaoFoundation/subtensor` at commit `24e1fc7b` (spec 497, Apache-2.0), and,
+for 0.4.0, at `2b776f21` (spec 602, the localnet v602 image Lite's chain now follows): the
+coinbase's whole-rao rounding and the weights pre-check. Spec 602, also mainnet's runtime on
+25 Dec 2026, runs the same epoch code except that from spec 499 a subnet with several
+mechanisms sums each uid's emission across them, which Lite selects by spec
 ([D12](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d12-yuma-consensus-and-the-coinbase-ported-from-the-runtime-2026-12-01),
 [D24](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d24-mainnet-runs-the-same-epoch-code-lites-yuma-replays-it-2026-12-05),
 [D27](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d27-the-emission-fold-across-mechanisms-follows-the-captures-runtime-2026-12-25)).

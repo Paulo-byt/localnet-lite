@@ -913,6 +913,23 @@ a subnet with several mechanisms stores each uid's emission as the mechanisms' p
 ([mainnet_yuma.md](evidence/mainnet_yuma.md)); the 5 Dec capture on 498 still replays
 exactly with the old one.
 
+**Update, 26 Dec 2026: Lite's chain follows the localnet v602 image.** Real's baseline moved
+to the official localnet v602 (capture run 51949666480, image digest `d927a972…4d82ae`), so
+Lite now reports runtime spec 602, not 497. "One port serves both" above holds for 497 and
+498 only: between 498 and 602 the epoch code is identical except the two-mechanism emission
+fold, which Lite selects by the capture's spec (D27). What Lite matches on v602:
+- the epoch (`lite/yuma.py`): 143 of 143 mainnet spec-602 epochs replay exactly
+  ([mainnet_yuma.md](evidence/mainnet_yuma.md));
+- the emission fold across mechanisms from spec 499 (D27);
+- the coinbase's whole-rao rounding (subtensor #3490): each block's alpha is split across the
+  emission slots by largest remainder (commit 76adb42), and a dividend's nominators get the
+  total less the take (bc0f14a). Parity run 51950221317 found the 10-rao-an-epoch gap;
+- the weights pre-check: a weight call that fails v602's CheckWeights or CheckRateLimits
+  guard is refused before inclusion, with no block, fee or events, and an error with no
+  custom code of its own reads as `BadRequest` (a704407, b6c36be).
+
+What Lite doesn't model on v602 is in [LIMITATIONS.md](LIMITATIONS.md) (B18, B19).
+
 ## D25. Real mode commits weights just after a drand pulse (2026-12-09)
 
 **Finding** ([pool_flake.md](evidence/pool_flake.md)): the official localnet's "pool marked
@@ -986,6 +1003,10 @@ v498 still has `weighted_acc_alpha`; v499 to v602 don't. Null subnets already su
   `Emission` Lite stores for a uid on a subnet with several mechanisms. What Lite pays was
   already each mechanism's amount, added up.
 - A forked spec-498 epoch with two mechanisms says in its notes that Lite's later epochs sum.
+  Since Lite's chain reports spec 602 (26 Dec 2026, D24), a forked 498 epoch's note reads
+  "runtime 498 vs Lite's 602: identical epoch code except the two-mechanism emission fold,
+  which Lite selects by the capture's spec (D27)"; the one-line version on screen (80
+  characters at most) ends "except the mechanism fold (D27)".
 - A replay where no budget fits through the fold now counts as not exact ("NOT COMPARED" in
   the table) instead of exact with a note. CI's test already required a recovered budget for
   every epoch.

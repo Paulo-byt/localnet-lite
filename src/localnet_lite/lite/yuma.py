@@ -1,10 +1,11 @@
-"""Yuma consensus, ported from the subtensor runtime the localnet image was built from.
+"""Yuma consensus, ported from the subtensor runtime.
 
-Source: RaoFoundation/subtensor @ 24e1fc7b12ea7ce9d390925dac602ba961997824 (the
-`org.opencontainers.image.revision` of the captured image; DECISIONS.md D12). Mainnet's
-runtime, spec 498 (d0263cbc3f), changes nothing in these files (D24); spec 602 (25 Dec 2026)
-computes the same numbers here. The one change between them that reaches stored outputs, the
-emission fold across mechanisms from spec 499, is in lite/mechanisms.py (D27).
+Source: RaoFoundation/subtensor @ 24e1fc7b12ea7ce9d390925dac602ba961997824 (spec 497, the
+`org.opencontainers.image.revision` of the first captured image; DECISIONS.md D12). Spec 498
+(d0263cbc3f) changes nothing in these files (D24). Spec 602, the runtime of the localnet
+image Lite now follows (v602, 2b776f21) and of mainnet on 25 Dec 2026, computes the same
+numbers here except one change from spec 499 that reaches stored outputs: the emission fold
+across mechanisms, which lite/mechanisms.py selects by spec (D27).
 
 - pallets/subtensor/src/epoch/run_epoch.rs   `epoch_mechanism_with_budgets`: the Yuma
   branch (classic bonds, or Yuma3 with or without liquid alpha), the commit-reveal column

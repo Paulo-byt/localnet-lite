@@ -98,7 +98,9 @@ Decided (DECISIONS.md D6, D7):
    (`localnet_lite.dev_keys`) make the quickstart file-free.
 2. **Windows wheel:** published by our CI on GitHub Releases (draft first), with the sdist
    hash check, `SHA256SUMS` and build-provenance attestations. Upstream isn't contacted yet;
-   the drafts are `UPSTREAM_PROPOSAL.md` and `UPSTREAM_ISSUE_FCHMOD.md`.
+   the drafts are `UPSTREAM_PROPOSAL.md` and `UPSTREAM_ISSUE_FCHMOD.md`, plus three for the
+   bittensor-core 0.1.24 Windows build: `UPSTREAM_ISSUE_RISC0_SYS_MINMAX.md`,
+   `UPSTREAM_ISSUE_RISC0_KECCAK_PATHS.md` and `UPSTREAM_ISSUE_CORE_NO_PROVER_LINK.md`.
 3. **Injection:** explicit and one line, `localnet_lite.connect()`, which never patches SDK
    internals. With `LNL_MODE` unset it is the plain SDK client. Design in
    `LITE_CHAIN_SPEC.md` §2.

@@ -78,8 +78,9 @@ runs:
         OPENSSL_SRC_PERL: C:/Strawberry/perl/bin/perl.exe
         # risc0-sys (bittensor-core 0.1.24 on) vendors poolstl.hpp, whose std::min/std::max
         # calls collide with Windows.h's min/max macros under MSVC (C2589). NOMINMAX turns the
-        # macros off; it changes no code (C++ sources only, through cc-rs).
-        CXXFLAGS: /DNOMINMAX
+        # macros off; it changes no code (C++ sources only, through cc-rs). Setting CXXFLAGS
+        # replaces the risc0 kernels' own C++17 flag, so it is given here too.
+        CXXFLAGS: /DNOMINMAX /std:c++17
       run: |
         start=$(date +%s)
         uv build --wheel --python 3.13 \

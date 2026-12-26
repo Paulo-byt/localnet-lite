@@ -1,7 +1,7 @@
 """Real mode registers neurons in the clear (D13) for ANY code using localnet_lite.connect():
-`client.execute(bt.BurnedRegister(...))`, which the SDK would always MEV-shield, goes
-through the SDK's public `submit_call(..., shielded=False)`. No network: the SDK calls that
-would leave the process are replaced by recorders."""
+`client.execute(bt.BurnedRegister(...))`, which the SDK would always MEV-shield, is sent as
+the same `register_limit` call, unshielded, through the SDK's substrate layer. No network:
+the SDK calls that would leave the process are replaced by recorders."""
 
 from __future__ import annotations
 
@@ -19,19 +19,37 @@ from localnet_lite.dev_keys import dev_wallet  # noqa: E402
 def real_client(monkeypatch):
     monkeypatch.setenv("LNL_MODE", "real")
     monkeypatch.setenv("LNL_REAL_ENDPOINT", "ws://127.0.0.1:1")  # never contacted
-    calls: dict[str, list] = {"submit_call": [], "execute": []}
+    calls: dict[str, list] = {"submit": [], "execute": [], "submit_call": []}
 
     async def submit_call(self, call, wallet, **kw):
         calls["submit_call"].append((call, wallet, kw))
-        return "clear"
+        return "public"
 
     async def execute(self, intent, wallet, **kw):
         calls["execute"].append((intent, wallet, kw))
         return "sdk"
 
+    async def query(self, module, storage_function, params=None, block_hash=None):
+        return BURN
+
+    async def compose(self, call):
+        return call
+
+    async def submit(
+        self, call, keypair, *, period=128, wait_for_inclusion=True, wait_for_finalization=True
+    ):
+        calls["submit"].append((call, keypair, wait_for_finalization))
+        return "clear"
+
     monkeypatch.setattr(bt.Client, "submit_call", submit_call)
     monkeypatch.setattr(bt.Client, "execute", execute)
-    return _connect.connect(), calls
+    client = _connect.connect()
+    for name, fn in (("query", query), ("compose", compose), ("submit", submit)):
+        monkeypatch.setattr(type(client._substrate), name, fn)
+    return client, calls
+
+
+BURN = 500_000_000
 
 
 @pytest.fixture
@@ -46,21 +64,28 @@ def run(coro):
 def test_burned_register_goes_in_the_clear(real_client, bob) -> None:
     client, calls = real_client
     assert run(client.execute(bt.BurnedRegister(netuid=2), bob)) == "clear"
-    ((call, wallet, kw),) = calls["submit_call"]
-    assert kw == {"shielded": False} and wallet is bob
-    expected = bt.calls.SubtensorModule.burned_register(netuid=2, hotkey=bob.hotkey.ss58_address)
+    ((call, keypair, _),) = calls["submit"]
+    assert keypair is bob.coldkey
+    expected = bt.calls.SubtensorModule.register_limit(
+        netuid=2, hotkey=bob.hotkey.ss58_address, limit_price=int(BURN * 1.05)
+    )
     assert repr(call) == repr(expected)
-    assert calls["execute"] == []
+    assert calls["execute"] == [] and calls["submit_call"] == []
 
 
-def test_an_explicit_hotkey_and_wait_options_are_kept(real_client, bob) -> None:
+def test_the_intents_own_cap_hotkey_and_wait_options_are_kept(real_client, bob) -> None:
     client, calls = real_client
     other = dev_wallet("dave", allow_any_network=True).hotkey.ss58_address
-    run(client.execute(bt.BurnedRegister(netuid=3, hotkey_ss58=other), bob,
-                       wait_for_finalization=False))  # fmt: skip
-    call, _, kw = calls["submit_call"][0]
-    assert repr(call) == repr(bt.calls.SubtensorModule.burned_register(netuid=3, hotkey=other))
-    assert kw == {"shielded": False, "wait_for_finalization": False}
+    intent = bt.BurnedRegister(netuid=3, hotkey_ss58=other, max_burn_tao=0.7)
+    run(client.execute(intent, bob, wait_for_finalization=False))
+    call, _, wait_final = calls["submit"][0]
+    cap = bt.Balance.from_tao(0.7).rao
+    assert repr(call) == repr(
+        bt.calls.SubtensorModule.register_limit(netuid=3, hotkey=other, limit_price=cap)
+    )
+    assert wait_final is False
+    run(client.execute(bt.BurnedRegister(netuid=3, rate_tolerance=0.1), bob))
+    assert f"'limit_price': {int(BURN * 1.1)}" in repr(calls["submit"][1][0])
 
 
 @pytest.mark.parametrize(
@@ -75,13 +100,13 @@ def test_an_explicit_hotkey_and_wait_options_are_kept(real_client, bob) -> None:
 def test_kept_as_the_sdk_does_it(real_client, bob, kw) -> None:
     client, calls = real_client
     assert run(client.execute(bt.BurnedRegister(netuid=2), bob, **kw)) == "sdk"
-    assert calls["submit_call"] == []
+    assert calls["submit"] == []
 
 
 def test_other_intents_are_untouched(real_client, bob) -> None:
     client, calls = real_client
     run(client.execute(bt.SetWeights(netuid=2, uids=[1], weights=[1.0]), bob))
-    assert len(calls["execute"]) == 1 and calls["submit_call"] == []
+    assert len(calls["execute"]) == 1 and calls["submit"] == []
 
 
 def test_lite_and_plain_clients_are_not_real_clients(monkeypatch) -> None:
@@ -104,7 +129,7 @@ def test_connect_blocking_gets_the_same_behaviour(real_client, bob, monkeypatch)
     try:
         assert isinstance(sub._client, _connect._real_client_cls())
         assert sub.execute(bt.BurnedRegister(netuid=2), bob) == "clear"
-        assert len(calls["submit_call"]) == 1
+        assert len(calls["submit"]) == 1
     finally:
         sub.close()
 

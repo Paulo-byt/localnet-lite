@@ -235,18 +235,27 @@ def real_client_class():
         async def execute(self, intent, wallet, **kwargs):
             """Neuron registration in the clear on Real (D13), for any code using connect().
 
-            The SDK always MEV-shields `BurnedRegister` (the intent sets
-            `mev_shield_required`), and a shielded registration can't land through the
-            codespace link. So it goes through the SDK's public `submit_call(...,
-            shielded=False)` instead: the same call, signed by the same coldkey. Kept as
-            the SDK does it: an explicit `shielded=True`, a proxy, or a policy that refuses
-            raw calls. Every other intent is untouched."""
+            The SDK always MEV-shields `BurnedRegister`, and a shielded registration can't
+            land through the codespace link. So it is sent as the same `register_limit`
+            call, with the intent's own cap (its `max_burn_tao`, else Burn x (1 +
+            `rate_tolerance`)), signed by the same coldkey but not shielded, through the
+            SDK's substrate layer (registration.register_limit_in_the_clear). Kept as the
+            SDK does it: an explicit `shielded=True`, a proxy, or a policy that refuses raw
+            calls. Every other intent is untouched."""
             if isinstance(intent, bt.BurnedRegister) and _clear_registration_ok(self, kwargs):
-                hotkey = intent.hotkey_address(wallet, intent.hotkey_ss58)
-                call = bt.calls.SubtensorModule.burned_register(netuid=intent.netuid, hotkey=hotkey)
-                keep = ("policy", "period", "wait_for_inclusion", "wait_for_finalization")
-                passed = {k: kwargs[k] for k in keep if k in kwargs}
-                return await self.submit_call(call, wallet, shielded=False, **passed)
+                from localnet_lite.registration import register_limit_in_the_clear
+
+                cap = intent.max_burn_tao
+                keep = ("period", "wait_for_inclusion", "wait_for_finalization")
+                return await register_limit_in_the_clear(
+                    self,
+                    wallet,
+                    intent.netuid,
+                    intent.hotkey_address(wallet, intent.hotkey_ss58),
+                    max_burn_rao=None if cap is None else cap.rao,
+                    tolerance=intent.rate_tolerance,
+                    **{k: kwargs[k] for k in keep if k in kwargs},
+                )
             return await super().execute(intent, wallet, **kwargs)
 
     return RealClient

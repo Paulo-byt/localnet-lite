@@ -188,7 +188,7 @@ def test_inactive_validator_loses_its_vote() -> None:
 
 
 def test_reproduces_the_real_chain_many_miners_epoch() -> None:
-    """Real, many_miners (parity CI): weights stored as 65535/49151/32768/16384; per epoch
+    """Real, many_miners (parity CI, spec 497): weights stored as 65535/49151/32768/16384; per epoch
     4,100,022,880 rao to each slot. Real emissions: owner 4,100,022,880, m1 1,640,004,145,
     m2 1,229,996,853, m3 820,014,584, m4 410,007,292; incentives 0.4/0.3/0.2/0.1."""
     o = run(

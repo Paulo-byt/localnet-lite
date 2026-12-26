@@ -325,9 +325,10 @@ def test_no_emissions_before_start_call(chain) -> None:
 
 
 def test_yuma_emissions_match_the_real_chain_per_epoch(chain) -> None:
-    """Per epoch at tempo 10 the runtime pays 10 x 410,002,288 rao to the validator slot
-    and the same to the miner slot (DECISIONS.md D12; Real: owner and miner emission
-    4,100,022,880 in parity CI). The owner cut (10 x 179,995,422) goes to the owner hotkey."""
+    """Per epoch at tempo 10 the runtime pays 10 x 410,002,289 rao to the validator slot
+    and the same to the miner slot: v602 splits each block's 1 alpha by largest remainder
+    (DECISIONS.md D12; Real: owner and miner emission 4,100,022,890 in parity run
+    51950221317). The owner cut (10 x 179,995,422) goes to the owner hotkey."""
     n = _subnet_with_miner(chain)
     submit(chain, "SubtensorModule", "start_call", C, netuid=n)
     chain.op_advance(chain.subnets[n].params["WeightsSetRateLimit"])
@@ -338,13 +339,13 @@ def test_yuma_emissions_match_the_real_chain_per_epoch(chain) -> None:
         owner.validator_permit and owner.dividends == U16_MAX and owner.validator_trust == U16_MAX
     )
     assert miner.incentive == U16_MAX and miner.consensus == U16_MAX
-    assert owner.emission == miner.emission == 4_100_022_880
+    assert owner.emission == miner.emission == 4_100_022_890
     before = (owner.alpha_stake, miner.alpha_stake)
     sn = chain.subnets[n]
     chain.op_advance(sn.last_epoch + int(sn.params["Tempo"]) - chain.head)  # one more epoch
-    assert miner.alpha_stake - before[1] == 4_100_022_880
+    assert miner.alpha_stake - before[1] == 4_100_022_890
     # the dividend's take and nominator parts are each truncated to rao: 1 rao is lost (H8)
-    assert owner.alpha_stake - before[0] == 4_100_022_880 - 1 + 10 * 179_995_422
+    assert owner.alpha_stake - before[0] == 4_100_022_890 - 1 + 10 * 179_995_422
 
 
 def test_activity_cutoff_is_tempo_relative_and_set_at_epochs(chain) -> None:

@@ -42,23 +42,38 @@ ACTIVITY_CUTOFF_FACTOR_MILLI = 13_889
 EPOCH_LOG = 4  # epochs per subnet `lnl why` can explain
 LITE_EPOCH = "Lite's own epoch: the exact inputs and intermediates it used"
 
-# Coinbase (run_coinbase.rs, subnets/emission_weights.rs at 24e1fc7b; D12). Emission weights
+# Coinbase (run_coinbase.rs, subnets/emission_weights.rs at v602; D12). Emission weights
 # are u64 parts of u64::MAX: owner = InitialSubnetOwnerCut (11796/65535, about 18%), the
 # validator slot is half of the rest, and the miner slot absorbs the rounding.
 DEFAULT_BLOCK_EMISSION = 1_000_000_000  # rao of alpha per block, before halvings
 OWNER_EMISSION = 11_796 * fixed.U64_MAX // 65_535
 VALIDATOR_EMISSION = (fixed.U64_MAX - OWNER_EMISSION) // 2
 MINER_EMISSION = fixed.U64_MAX - OWNER_EMISSION - VALIDATOR_EMISSION
+# emit_to_subnets' slots [burn, recycle, owner, validator, miner, gamma] with the
+# localnet defaults (default_emission_weights; no gamma shares).
+EMISSION_SPLIT = (0, 0, OWNER_EMISSION, VALIDATOR_EMISSION, MINER_EMISSION, 0)
 
 
-def emission_share(alpha_out: int, weight: int) -> int:
-    """`tou64!(alpha_out * emission_weight_to_fixed(weight))` in U96F32."""
-    return fixed.to_int(
-        fixed.mul(
-            fixed.from_int(alpha_out),
-            fixed.div(fixed.from_int(weight), fixed.from_int(fixed.U64_MAX)),
-        )
-    )
+def apportion_largest_remainder(shares: tuple[int, ...] | list[int], budget: int) -> list[int]:
+    """run_coinbase.rs `apportion_largest_remainder` (subtensor #3490, v602): `budget` rao
+    split across `shares` by largest remainder (ties: larger share, then lower index).
+    Zero shares get nothing; the payouts sum to `budget` whenever any share is non-zero."""
+    payouts = [0] * len(shares)
+    total = sum(shares)
+    if total == 0 or budget == 0:
+        return payouts
+    remainders = []
+    for idx, share in enumerate(shares):
+        if share == 0:
+            continue
+        payouts[idx], rem = divmod(share * budget, total)
+        if rem:
+            remainders.append((idx, rem, share))
+    leftover = budget - sum(payouts)
+    remainders.sort(key=lambda r: (-r[1], -r[2], r[0]))
+    for idx, _, _ in remainders[:leftover]:
+        payouts[idx] += 1
+    return payouts
 
 
 def block_emission(issuance: int) -> int:
@@ -1376,9 +1391,12 @@ class Chain:
         if sn.first_emission is not None and self.head >= sn.first_emission:
             alpha_out = block_emission(sn.alpha_out_issued)
             sn.alpha_out_issued += alpha_out
-            sn.pending_owner_cut += emission_share(alpha_out, OWNER_EMISSION)
-            sn.pending_validator += emission_share(alpha_out, VALIDATOR_EMISSION)
-            sn.pending_server += emission_share(alpha_out, MINER_EMISSION)
+            _, _, owner, validator, miner, _ = apportion_largest_remainder(
+                EMISSION_SPLIT, alpha_out
+            )
+            sn.pending_owner_cut += owner
+            sn.pending_validator += validator
+            sn.pending_server += miner
         if self.head - sn.last_epoch >= int(sn.params["Tempo"]):
             self._epoch(sn)
 

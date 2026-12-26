@@ -7,7 +7,8 @@ name: Remote-link registration
 #
 # Jobs:
 #   sweep       shielded (SDK default) registration at each delay, plus the H1 cache test
-#   unshielded  the same through the delay proxy with execute(..., shielded=False)
+#   unshielded  the same through the delay proxy with execute(..., shielded=False); call=
+#               register_limit sends the capped call unshielded via the SDK's substrate layer
 #   slow-blocks H5 diagnostic: the image's non-fast runtime (`False`), shielded, delayed
 #
 # image / bittensor / core (optional): another official image, and a newer SDK installed
@@ -31,6 +32,9 @@ on:
       core:
         description: "bittensor-core version to go with it (with bittensor)"
         default: ""
+      call:
+        description: "unshielded job's call: burned_register (submit_call) | register_limit (SDK substrate layer)"
+        default: "burned_register"
 
 permissions:
   contents: read
@@ -99,6 +103,7 @@ jobs:
     env:
       DELAYS: ${{ inputs.delays || '0 50 100 150 250' }}
       LNL_LOCALNET_IMAGE: ${{ inputs.image }}
+      CALL: ${{ inputs.call || 'burned_register' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -120,7 +125,7 @@ jobs:
         run: |
           mkdir -p out
           for d in $DELAYS; do
-            scripts/ci_probe_through_proxy.sh "$d" "unshielded-delay${d}ms" "out/unshielded_delay${d}.json" --unshielded
+            scripts/ci_probe_through_proxy.sh "$d" "unshielded-delay${d}ms" "out/unshielded_delay${d}.json" --unshielded --call "$CALL"
           done
       - name: Summary
         if: always()

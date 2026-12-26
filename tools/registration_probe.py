@@ -8,8 +8,10 @@
 2. Finality lag: best head minus finalized head, sampled 20 times.
 3. MEV Shield `NextKey`: read at consecutive blocks to see how often it changes (H3).
 4. Registration: //Charlie creates a fresh subnet. Then each dev hotkey registers with up
-   to `--attempts` attempts, one block apart. Every attempt's outcome, error name and
-   duration is recorded; the metagraph is re-checked after a failure, in case it landed.
+   to `--attempts` attempts, one block apart (`--unshielded --call register_limit`: the
+   capped call, unshielded, which SDK 11.3.17's submit_call refuses, sent one layer down).
+   Every attempt's outcome, error name and duration is recorded; the metagraph is
+   re-checked after a failure, in case it landed.
 
 Dev keys only; run this against a local or Real-mode localnet, never a public network.
 """
@@ -26,6 +28,7 @@ import os
 import statistics
 import tempfile
 import time
+from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -85,7 +88,11 @@ async def next_key_changes(client, blocks: int = 12) -> dict:
 
 
 async def register_all(
-    client, hotkeys: list[str], attempts: int, shielded: bool | None = None
+    client,
+    hotkeys: list[str],
+    attempts: int,
+    shielded: bool | None = None,
+    call_name: str = "burned_register",
 ) -> dict:
     import bittensor as bt
 
@@ -113,7 +120,24 @@ async def register_all(
         for i in range(1, attempts + 1):
             t = time.perf_counter()
             try:
-                if shielded is False:
+                if shielded is False and call_name == "register_limit":
+                    # SDK 11.3.17 refuses unshielded registration in submit_call (both
+                    # burned_register and register_limit), so this asks the chain itself:
+                    # the SDK's substrate layer signs and submits the call as is. The cap is
+                    # the SDK's own: Burn x (1 + 0.05), as BurnedRegister derives it.
+                    burn = int(await client._substrate.query("SubtensorModule", "Burn", [netuid]))
+                    call = bt.calls.SubtensorModule.register_limit(
+                        netuid=netuid,
+                        hotkey=w.hotkey.ss58_address,
+                        limit_price=int(burn * (1 + Decimal("0.05"))),
+                    )
+                    r = await client._substrate.submit(
+                        await client._substrate.compose(call),
+                        w.coldkey,
+                        wait_for_inclusion=True,
+                        wait_for_finalization=True,
+                    )
+                elif shielded is False:
                     # BurnedRegister sets mev_shield_required, so execute() always shields
                     # it; submit_call() is the SDK's public escape hatch that honours the
                     # documented `shielded=False` opt-out.
@@ -174,7 +198,10 @@ async def run(args) -> dict:
             rec["next_key"] = await next_key_changes(client)
         shielded = False if args.unshielded else None  # None: the SDK default (Shield)
         rec["shielded"] = "no" if args.unshielded else "sdk default (yes)"
-        rec.update(await register_all(client, args.hotkeys.split(","), args.attempts, shielded))
+        rec["call"] = args.call if args.unshielded else "BurnedRegister (SDK intent)"
+        rec.update(
+            await register_all(client, args.hotkeys.split(","), args.attempts, shielded, args.call)
+        )
     return rec
 
 
@@ -188,6 +215,12 @@ def main() -> int:
     ap.add_argument("--next-key", action="store_true")
     ap.add_argument("--skip-link-measurements", action="store_true")
     ap.add_argument("--unshielded", action="store_true", help="submit_call(..., shielded=False)")
+    ap.add_argument(
+        "--call",
+        choices=("burned_register", "register_limit"),
+        default="burned_register",
+        help="with --unshielded: register_limit goes through the SDK's substrate layer",
+    )
     args = ap.parse_args()
     os.environ.setdefault(
         "BTCLI_TOKEN_SYMBOLS_CACHE", os.path.join(tempfile.mkdtemp(), "symbols.json")

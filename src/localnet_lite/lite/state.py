@@ -696,6 +696,8 @@ class Chain:
             "subnets": subnets,
             "deregistered": gone,
             "dropped_commits": self.dropped_commits - int(mark["dropped_commits"]),
+            # a forked mainnet subnet: its pool and TAO share follow Lite from here (fork.py)
+            "fork": self.fork_info["netuid"] if self.fork_info else None,
         }
 
     def stats(self) -> dict:
@@ -1412,6 +1414,7 @@ class Chain:
             mining_budget=mining,
             dividend_budget=dividend,
             yuma3=bool(p.get("Yuma3On", True)),
+            null=p.get("SubnetEpochConsensus") == "Null",
             commit_blocks=self._commit_blocks(sn) if m == 0 else None,
             liquid_alpha=la,
             rao_emission=rao,

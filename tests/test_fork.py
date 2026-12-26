@@ -61,9 +61,12 @@ def test_stand_ins_and_the_chain_line_up_with_mainnet(fx) -> None:
     assert sn.last_epoch == fx["epoch_block"] and sn.epoch_index == fx["epoch_index"]
     assert info["replay_exact"] and info["variant"] in ("Yuma (classic bonds)", "Yuma3")
     short, full = " ".join(info["approximations"]), " ".join(info["approximations_long"])
-    for phrase in ("can't sign", "child keys", "no root dividends", "axons cleared"):
+    for phrase in ("can't sign", "child keys", "no root dividends", "axons cleared",
+                   "no maturity discount", "pool liquidity tax isn't applied"):  # fmt: skip
         assert phrase in short, phrase
-    for phrase in ("can't sign", "child and parent keys", "root dividends", "Axons are cleared"):
+    for phrase in ("can't sign", "child and parent keys", "root dividends", "Axons are cleared",
+                   "maturity discount (FlowPriceMaturityLambda)",
+                   "no pool liquidity tax", "keeps its depth through lnl warp"):  # fmt: skip
         assert phrase in full, phrase
     assert "runtime 498 vs Lite's 497" in short and "Runtime: mainnet spec 498" in full
     assert all(len(x) <= 80 for x in info["approximations"])  # one line each, on camera
@@ -89,6 +92,11 @@ def test_warp_runs_lites_epochs_on_the_forked_state(fx) -> None:
     s = warp.run(lambda op, **kw: getattr(c, f"op_{op}")(**kw), tempo + 1)
     (sub,) = [x for x in s["subnets"] if x["netuid"] == net]
     assert sub["epochs"] == 1 and sub["alpha_emitted_rao"] > 0
+    # the summary says the fork's pool and TAO share follow Lite from here
+    assert s["fork"] == net
+    text = warp.render(s)
+    assert f"Subnet {net} is a mainnet fork" in text and "no pool liquidity tax" in text
+    assert "mainnet fork" not in warp.render({**s, "fork": None})
     blocks = c.op_epochs(net)
     assert blocks[0] == fx["epoch_block"] and len(blocks) == 2
     assert c.op_why(net, 0)["source"].startswith("Lite's own epoch")

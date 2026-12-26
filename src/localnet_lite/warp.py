@@ -100,4 +100,10 @@ def render(s: dict) -> str:
             f"  {s['dropped_commits']} weight commits dropped: their drand round wasn't out "
             "before their reveal epoch ended (a warp moves blocks, not wall-clock time)."
         )
+    if s.get("fork") is not None:
+        lines.append(
+            f"  Subnet {s['fork']} is a mainnet fork: its TAO share is Lite's and its pool keeps "
+            "its depth\n  (no maturity discount, no pool liquidity tax); lnl fork lists every "
+            "approximation."
+        )
     return "\n".join(lines)

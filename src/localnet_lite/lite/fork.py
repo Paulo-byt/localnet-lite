@@ -26,7 +26,8 @@ SHORT = {
     "stake": "stake frozen per neuron (child keys and root TAO x TaoWeight folded in)",
     "delegators": "delegators merged into each hotkey's own position",
     "emission": "emission split is the localnet's (18/41/41), no root dividends",
-    "tao": "TAO emission share is Lite's (other mainnet subnets aren't here)",
+    "tao": "TAO emission share is Lite's (no other subnets, no maturity discount)",
+    "pool": "pool keeps its depth: mainnet's pool liquidity tax isn't applied",
     "commits": "pending commit-reveal commits not copied",
     "axons": "axons cleared: nothing contacts mainnet machines",
     "params": "uncaptured hyperparameters keep the localnet's defaults",
@@ -44,7 +45,13 @@ APPROXIMATIONS = {
     "with no root dividends; mainnet's per-subnet emission weights and root share are not "
     "applied.",
     "tao": "The pool is mainnet's at the epoch; other mainnet subnets aren't on Lite, so "
-    "this subnet's share of TAO emission is Lite's, not mainnet's.",
+    "this subnet's share of TAO emission is Lite's, not mainnet's. That also leaves out "
+    "mainnet's maturity discount (FlowPriceMaturityLambda), which lowers a subnet's share "
+    "by how much of its stake hasn't matured.",
+    "pool": "Lite applies no pool liquidity tax. Mainnet burns the same small fraction of "
+    "each pool's TAO and alpha reserves every block (PoolLiquidityTaxBps, a yearly rate): "
+    "the price stays the same, but the pool thins. A forked pool keeps its depth through "
+    "lnl warp, so a swap on it slips less than the same swap would on mainnet later on.",
     "commits": "Pending commit-reveal commits aren't copied (they're encrypted to future "
     "drand rounds); stored weights are.",
     "axons": "Axons are cleared, so nothing on your laptop contacts mainnet machines.",
@@ -98,6 +105,9 @@ def load(chain, fx: dict, *, commit_reveal: bool | None = None) -> dict:
             "MaxAllowedValidators": p["max_allowed_validators"],
             "MaxAllowedUids": max(p["max_allowed_uids"], n),
             "ImmunityPeriod": p["immunity_period"],
+            # the subnet's own epoch, so a Null subnet stays Null after a warp (one elected
+            # validator sets incentive, dividends follow stake) instead of running Yuma
+            "SubnetEpochConsensus": p["consensus"],
             "Yuma3On": p["yuma3"],
             "LiquidAlphaOn": p["liquid_alpha"],
             "AlphaValues": list(p["alpha_values"]),

@@ -680,3 +680,40 @@ def test_a_validator_earns_its_permit_by_staking(chain) -> None:
     assert info and info[0]["hotkey"] == HOT_D and info[0]["is_registered"]
     price = chain.op_runtime_call("SwapRuntimeApi", "current_alpha_price", [n])
     assert price > TAO  # staking TAO in pushed the alpha price up
+
+
+def test_two_validators_share_the_whole_validator_budget(chain) -> None:
+    """v602 apportions the validator slot across validators by largest remainder (#3490):
+    every rao of it is paid, where truncating each share lost up to 1 rao a validator."""
+    n = _subnet_with_miner(chain)
+    register(chain, n, cold=D, hot=HOT_D)
+    submit(chain, "SubtensorModule", "start_call", C, netuid=n)
+    sn = chain.subnets[n]
+    chain.op_advance(sn.params["WeightsSetRateLimit"])
+    assert stake(chain, n, 20)["success"]
+    chain.op_advance(int(sn.params["Tempo"]) + 1)
+    for hot in (HOT_C, HOT_D):
+        assert weights(chain, n, hot, [1], [1])["success"]
+    owner, validator = sn.neurons[sn.owner_uid], sn.neurons[sn.uid_of(HOT_D)]
+    for _ in range(3):
+        chain.op_advance(sn.last_epoch + int(sn.params["Tempo"]) - chain.head)  # to the epoch
+        before = owner.alpha_stake + validator.alpha_stake
+        chain.op_advance(int(sn.params["Tempo"]))  # one more epoch: 10 blocks of emission
+        assert owner.dividends and validator.dividends  # both earn
+        paid = owner.alpha_stake + validator.alpha_stake - before
+        assert paid == 4_100_022_890 + 10 * 179_995_422  # the whole slot, plus the owner cut
+
+
+def test_dividend_ties_break_in_account_id_order() -> None:
+    """The runtime keeps dividend recipients in a BTreeMap keyed by AccountId: SS58 names
+    sort by their public-key bytes, as the SDK decodes them."""
+    from localnet_lite.lite.state import _account_order
+
+    class N:
+        def __init__(self, hotkey: str) -> None:
+            self.hotkey = hotkey
+
+    keys = sorted(DEV_COLDKEYS.values(), key=lambda k: _account_order(N(k)))
+    raw = [_account_order(N(k))[1] for k in keys]
+    assert raw == sorted(raw) and all(len(r) == 32 for r in raw)
+    assert _account_order(N("hot-bob"))[0] == 1  # not SS58: after every account, by name

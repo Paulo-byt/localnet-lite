@@ -141,6 +141,22 @@ def _pool_rejection(call: str, error: str) -> dict:
     }
 
 
+_B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+
+def _account_order(n: Neuron) -> tuple:
+    """A hotkey's place in an AccountId-keyed BTreeMap: its 32 public-key bytes, read from
+    the SS58 address (one-byte network prefix). Names that aren't SS58 sort after, by name."""
+    try:
+        v = 0
+        for ch in n.hotkey:
+            v = v * 58 + _B58.index(ch)
+        raw = v.to_bytes(35, "big")
+        return (0, raw[1:33])
+    except (ValueError, OverflowError):
+        return (1, n.hotkey.encode())
+
+
 def block_emission(issuance: int) -> int:
     """block_emission.rs get_block_emission_for_issuance: halves each time issuance passes
     another half of the remaining 21M supply (10.5M TAO first). Locally it stays at 1 alpha
@@ -174,9 +190,6 @@ SWAP_FEE_RATE = 33
 RAO = 1_000_000_000
 MIN_STAKE_RAO = 2_000_000  # DefaultMinStake (capture: InitialMinStake)
 DEFAULT_NEURON_BURN_COST = 1_000_000_000  # lib.rs DefaultNeuronBurnCost: 1 TAO
-# helpers.rs get_hotkey_take_float with the default Delegates take (InitialDefaultDelegateTake
-# 11796, about 18%), as U96F32: take / u16::MAX
-HOTKEY_TAKE_FLOAT = (11_796 << 32) // 65_535
 
 
 def swap_fee(amount: int) -> int:
@@ -1632,21 +1645,19 @@ class Chain:
             if out.server_emission[n.uid] and n.uid not in owner_hotkeys:
                 self._add_alpha(sn, n.hotkey, n.coldkey, out.server_emission[n.uid])
         pool = validator if sum(out.server_emission) else validator + server
-        total_divs = sum(out.validator_emission)
-        if total_divs:
-            pool_fx = fixed.from_int(pool)
-            for n in ns:
-                share = fixed.div(
-                    fixed.from_int(out.validator_emission[n.uid]), fixed.from_int(total_divs)
-                )
-                divs = fixed.mul(pool_fx, share)
-                # run_coinbase.rs split_dividend_take (v602, #3490): total = tou64!(divs),
-                # take = tou64!(take_float * divs), nominators get total - take, so the two
-                # parts sum to the whole rao (before v602 each was truncated and up to 1 rao
-                # an epoch was lost: Phase 8B, H8). Every validator here owns its own stake.
-                total = fixed.to_int(divs)
-                take = fixed.to_int(fixed.mul(HOTKEY_TAKE_FLOAT, divs))
-                self._add_alpha(sn, n.hotkey, n.coldkey, take + (total - take))
+        if sum(out.validator_emission):
+            # calculate_dividend_and_incentive_distribution_inner (v602, #3490): the validator
+            # budget is apportioned in whole rao by largest remainder, each hotkey weighted by
+            # its epoch dividend (no child keys or root stake here, so that is its whole unit),
+            # in the BTreeMap's order: by account id. Before v602 each share was truncated.
+            paid = sorted((n for n in ns if out.validator_emission[n.uid]), key=_account_order)
+            shares = [out.validator_emission[n.uid] for n in paid]
+            for n, divs in zip(paid, apportion_largest_remainder(shares, pool), strict=True):
+                # split_dividend_take: the take is floor(take_float * divs) and the nominators
+                # get the rest, so the hotkey's own position is credited all of divs (before
+                # v602 both parts were truncated: Phase 8B, H8). Each validator here owns its
+                # own stake.
+                self._add_alpha(sn, n.hotkey, n.coldkey, divs)
         sn.last_step = self.head
 
     def _commit_blocks(self, sn: Subnet) -> list[int | None] | None:

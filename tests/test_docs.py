@@ -65,6 +65,14 @@ QUICKSTART = (ROOT / "docs" / "QUICKSTART.md").read_text(encoding="utf-8")
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 FRESH_USER = (ROOT / ".github" / "workflows" / "fresh-user.yml").read_text(encoding="utf-8")
 FIND_LINKS = re.search(r"FIND_LINKS: (\S+)", FRESH_USER).group(1)
+# The docs install the release on PyPI. Until 0.4.0 is published there, that's 0.3.4, which
+# needs bittensor-core 0.1.14 (release r5), while the code under test needs 0.1.24 (r10, in
+# FIND_LINKS). The docs move to FIND_LINKS in the publish step (PUBLISHING.md), and this
+# constant goes back to FIND_LINKS with them.
+DOCS_FIND_LINKS = (
+    "https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/"
+    "bittensor-core-0.1.14-win_amd64-r5"
+)
 
 
 def commands(block: str) -> list[str]:
@@ -103,7 +111,7 @@ def test_install_is_one_binary_only_command_as_ci_tests_it(doc, shell) -> None:
     assert len(install) == 1, install
     assert rdc.SPEC in install[0] and "--only-binary bittensor-core" in install[0]
     assert "git+" not in install[0]  # from PyPI since the first release
-    assert (f"--find-links {FIND_LINKS}" in install[0]) == (shell == "powershell")
+    assert (f"--find-links {DOCS_FIND_LINKS}" in install[0]) == (shell == "powershell")
     assert "--only-binary bittensor-core" in FRESH_USER and "pip-git" in FRESH_USER
 
 

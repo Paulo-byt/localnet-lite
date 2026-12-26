@@ -69,9 +69,9 @@ def test_install_is_compact_and_the_wheel_details_live_in_the_quickstart(tmp_pat
     blocks = re.findall(r'<pre class="code wrap">(.*?)</pre>', page, re.S)
     assert len(blocks) == 2  # Windows and macOS/Linux, side by side (their URLs can't break)
     assert "pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }" in page
-    assert "gh attestation verify" not in page and "3bda415a" not in page
+    assert "gh attestation verify" not in page and "33af82f5" not in page
     quick = (ROOT / "docs" / "QUICKSTART.md").read_text(encoding="utf-8")
-    assert "3bda415aaf96642b35415aa1352bb264d661965e56a2d17f0fe1605e1a67205b" in quick
+    assert "33af82f5ef739b00d0e7e8bfb81a459ea18802247722f3ad8bf4d4add68690d9" in quick
     assert "gh attestation verify" in quick and "windows-wheel.yml" in quick
 
 
@@ -90,7 +90,7 @@ def test_page_content(tmp_path) -> None:
         "git clone https://github.com/Paulo-byt/localnet-lite",
         "uv run lnl up",
         'uv pip install "localnet-lite[sdk]" --only-binary bittensor-core',
-        "releases/expanded_assets/bittensor-core-0.1.24-win_amd64-r10",
+        "releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5",
         "docs/LIMITATIONS.md",
         "https://codespaces.new/Paulo-byt/localnet-lite",
         "https://github.com/Paulo-byt/localnet-lite",

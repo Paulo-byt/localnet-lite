@@ -28,7 +28,7 @@ the `lnl` tool, without the bittensor SDK. The full install adds the `[sdk]` ext
 pip install "localnet-lite[sdk]" --only-binary bittensor-core
 ```
 
-On Windows, add `--find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.24-win_amd64-r10`
+On Windows, add `--find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5`
 (upstream has no Windows wheel for the SDK's native part; [below](#windows)). Python 3.11 to
 3.13 on Linux and macOS; 3.13 on Windows.
 
@@ -42,7 +42,7 @@ package, in a new folder:
 ```powershell readme
 uv venv --python 3.13
 uv pip install "localnet-lite[sdk]" --only-binary bittensor-core `
-  --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.24-win_amd64-r10
+  --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
 uv run lnl up
 ```
 
@@ -206,7 +206,7 @@ Each claim links to the run or file that shows it.
 | Chain + miner + validator together use about 170 MB of RAM; the chain process alone (the memory `lnl status` shows) peaks at about 30–46 MB | [DECISIONS.md D9](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md), re-measured on 9 Dec after Phase 8D (7 runs on the laptop): 170.1 to 170.8 MB, unchanged; no process left behind in any run |
 | Every scenario, and a freshly scaffolded subnet's, runs end to end on Lite on Windows with the real SDK (7 of 7) | [CI: sdk-windows, 4 Dec](https://github.com/Paulo-byt/localnet-lite/actions/runs/47337527199/job/145056600790) |
 | The miner and validator run natively on Windows (for development) | [CI: sdk-windows](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml) |
-| A Windows build of `bittensor-core`, built in CI from the official sdist, with checksums and a provenance attestation | [release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.24-win_amd64-r10), [windows-wheel.yml](https://github.com/Paulo-byt/localnet-lite/blob/main/.github/workflows/windows-wheel.yml) |
+| A Windows build of `bittensor-core`, built in CI from the official sdist, with checksums and a provenance attestation | [release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5), [windows-wheel.yml](https://github.com/Paulo-byt/localnet-lite/blob/main/.github/workflows/windows-wheel.yml) |
 | Published on PyPI with full provenance: the wheel and sdist were built and uploaded by this repository's `publish-pypi.yml` through trusted publishing (no API token), each with a signed attestation, and the published version installs and runs on all three OSes | [PyPI](https://pypi.org/project/localnet-lite/), [publish run](https://github.com/Paulo-byt/localnet-lite/actions/runs/47423288981), [install check](https://github.com/Paulo-byt/localnet-lite/actions/runs/47425723913) |
 | Checked nightly against the newest bittensor SDK, bittensor-core and official localnet image: the full suite on Linux and Windows, parity, a mainnet replay sample and the SDK's chain-call trace; a failure opens one public issue | [Upstream watch runs](https://github.com/Paulo-byt/localnet-lite/actions/workflows/upstream-watch.yml), [CI.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/CI.md#upstream-watch-the-newest-sdk-and-localnet-image-nightly) |
 | The docs work as written | [fresh-user](https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml) |
@@ -234,7 +234,7 @@ The install above fetches it through `--find-links`; the clone steps download it
 its checksum. To verify the build provenance of a downloaded copy too:
 
 ```powershell
-gh attestation verify wheels/bittensor_core-0.1.24-cp310-abi3-win_amd64.whl --repo Paulo-byt/localnet-lite `
+gh attestation verify wheels/bittensor_core-0.1.14-cp310-abi3-win_amd64.whl --repo Paulo-byt/localnet-lite `
   --signer-workflow Paulo-byt/localnet-lite/.github/workflows/windows-wheel.yml
 ```
 

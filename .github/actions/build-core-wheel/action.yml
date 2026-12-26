@@ -76,6 +76,10 @@ runs:
         CARGO_TERM_COLOR: never
         # Vendored OpenSSL's Configure needs a native Perl; Git Bash's MSYS Perl fails.
         OPENSSL_SRC_PERL: C:/Strawberry/perl/bin/perl.exe
+        # risc0-sys (bittensor-core 0.1.24 on) vendors poolstl.hpp, whose std::min/std::max
+        # calls collide with Windows.h's min/max macros under MSVC (C2589). NOMINMAX turns the
+        # macros off; it changes no code (C++ sources only, through cc-rs).
+        CXXFLAGS: /DNOMINMAX
       run: |
         start=$(date +%s)
         uv build --wheel --python 3.13 \

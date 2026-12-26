@@ -44,9 +44,9 @@ localnet_lite = "localnet_lite.pytest_plugin"
 
 [project.optional-dependencies]
 sdk = [
-    "bittensor==11.3.7",
+    "bittensor==11.3.17",
     # the version CI tests on every OS, and the one with our attested Windows wheel (D22)
-    "bittensor-core==0.1.14",
+    "bittensor-core==0.1.24",
 ]
 
 [dependency-groups]

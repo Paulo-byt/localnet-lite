@@ -605,8 +605,9 @@ def test_the_pool_refuses_weights_without_a_permit_before_inclusion(chain) -> No
     gets no block, fee, nonce or events (captured Q1: BadRequest, fee null, no events)."""
     n = _subnet_with_miner(chain)
     chain.op_advance(200)
-    nonce, free = chain.nonces.get(HOT_B, 0), chain.free.get(HOT_B, 0)
+    nonce, free, head = chain.nonces.get(HOT_B, 0), chain.free.get(HOT_B, 0), chain.head
     r = weights(chain, n, HOT_B, [0], [1])
+    assert chain.head == head  # nothing is included, so no block is produced
     assert r["pool_rejected"] and r["error_name"] == "NeuronNoValidatorPermit"
     assert r["custom_code"] == 255  # BadRequest: no CustomTransactionError of its own
     assert (r["block"], r["block_hash"], r["fee_rao"], r["events"]) == (None, None, None, [])

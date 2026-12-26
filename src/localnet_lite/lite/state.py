@@ -828,14 +828,15 @@ class Chain:
         self, module: str, function: str, params: dict, signer: str, ext_hash: str | None = None
     ) -> dict:
         """Apply one extrinsic in its own new block (instant inclusion and finality), unless
-        the pool refuses it first (validation runs at that block's number, as frame_executive
-        does)."""
-        self.produce_block()
+        the pool refuses it first. A refused call produces no block: validation reads the
+        current state at the next block's number, as frame_executive's validate_transaction
+        does, and nothing is included."""
         params = dict(params or {})
         try:
             self._validate(module, function, params, signer)
         except LiteError as e:
             return _pool_rejection(f"{module}.{function}", e.name)
+        self.produce_block()
         return self._apply(module, function, params, signer, ext_hash)
 
     def _validate(self, module: str, function: str, params: dict, signer: str) -> None:
@@ -892,7 +893,7 @@ class Chain:
         last = mech.last_update.get(uid, 0) if mech else (0 if mecid else neuron.last_update)
         limit = int(sn.params["WeightsSetRateLimit"])
         too_fast = "SettingWeightsTooFast" if direct else "CommittingWeightsTooFast"
-        _ensure(last == 0 or self.head - last >= limit, too_fast)
+        _ensure(last == 0 or self.head + 1 - last >= limit, too_fast)  # the next block
 
     def op_submit_shielded(
         self, carrier_signer: str, inner: dict, inner_hash: str, carrier_hash: str | None = None

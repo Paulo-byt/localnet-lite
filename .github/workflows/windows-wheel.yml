@@ -103,6 +103,10 @@ jobs:
       - name: import bittensor + offline smoke test (wallet files on Windows)
         run: uv run python spikes/windows_wheel/offline_smoke.py | tee smoke.txt
 
+      - name: Built without the local PQ prover, as D29 records
+        run: |
+          uv run python -c "import bittensor_core as c; gone=[f for f in ('migrate_proof','prove_mnemonic_migration','prove_ledger_migration','prove_evm_migration') if hasattr(c, f)]; assert not gone, gone; print('no local PQ prover in this wheel')"
+
       - name: SDK-dependent tests (dev keys) on Windows
         run: uv run pytest -rs tests/test_dev_keys.py
 

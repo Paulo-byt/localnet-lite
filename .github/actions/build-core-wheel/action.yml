@@ -71,17 +71,16 @@ runs:
       id: build
       shell: bash
       env:
-        MATURIN_PEP517_ARGS: --locked
+        # Cargo features: bittensor-core's defaults minus `pq-prover` (D29). That feature is the
+        # local PQ seed-migration prover (btcli's migration commands only); it pulls in the RISC
+        # Zero prover, whose kernels don't build with MSVC (risc0-sys poolstl min/max vs
+        # Windows.h; risc0-circuit-keccak writes unescaped Windows paths into include_bytes!).
+        # Without it the SDK reports "this bittensor-core build has no local PQ prover".
+        MATURIN_PEP517_ARGS: --locked --no-default-features --features ledger
         CARGO_NET_GIT_FETCH_WITH_CLI: "true"
         CARGO_TERM_COLOR: never
         # Vendored OpenSSL's Configure needs a native Perl; Git Bash's MSYS Perl fails.
         OPENSSL_SRC_PERL: C:/Strawberry/perl/bin/perl.exe
-        # risc0-sys (bittensor-core 0.1.24 on) vendors poolstl.hpp, whose std::min/std::max
-        # calls collide with Windows.h's min/max macros under MSVC (C2589). NOMINMAX turns the
-        # macros off; it changes no code (C++ sources only, through cc-rs). Setting CXXFLAGS
-        # replaces the risc0 kernels' own -std flag, so it is given here too: C++20, which
-        # the keccak and rv32im kernels need (designated initializers).
-        CXXFLAGS: /DNOMINMAX /std:c++20
       run: |
         start=$(date +%s)
         uv build --wheel --python 3.13 \
@@ -98,6 +97,7 @@ runs:
           echo "- source sha256 (checked before building): ${{ steps.pins.outputs.core_sdist_sha256 }}"
           echo "- built at commit: $GITHUB_SHA, run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           echo "- build time: ${{ steps.build.outputs.build_seconds }} s"
+          echo "- cargo features: ledger (the default pq-prover is off: no local PQ migration prover; D29)"
           echo
           echo "## Git checkouts cargo fetched (~/.cargo/git/checkouts/<repo>/<short-commit>)"
           for d in "$USERPROFILE"/.cargo/git/checkouts/*/*/; do

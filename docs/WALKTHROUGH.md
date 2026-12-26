@@ -55,10 +55,10 @@ uv run lnl doctor
 
 **You should see:** a table (OS Windows 11, Python 3.13, RAM total 7.9 GB, RAM available
 ~1 GB, ports 9944/9945 free, Docker "found" but not needed), then a recommendation (D17). With
-0.7 GB or more free: `Recommendation: Lite mode. ... Lite uses about 170 MB (chain + miner +
+0.7 GB or more free: `Recommendation: Lite mode. ... Lite uses up to 168 MB (chain + miner +
 validator), which leaves room for Windows and your other apps.` With less, as in this capture
 on the test laptop (3 Dec, Chrome and VS Code open):
-`Recommendation: Lite mode, but close apps first. 644 MB of 7.9 GB RAM is free. Lite uses about 170 MB (chain + miner + validator), so it will run; but with under 0.7 GB free, Windows is near its limit and everything may slow down.`
+`Recommendation: Lite mode, but close apps first. 644 MB of 7.9 GB RAM is free. Lite uses up to 168 MB (chain + miner + validator), so it will run; but with under 0.7 GB free, Windows is near its limit and everything may slow down.`
 followed by the top apps by memory and `Closing these would free ~4.3 GB, enough to run Lite comfortably.`
 Either way, carry on: Lite runs.
 
@@ -120,10 +120,11 @@ only the owner holds a validator permit, as on the real chain). The **first roun
 too. Then one line per round, every ~25 s:
 `validator scored miner uid 1: 0.97… · weights set ✓` (on a console that can't show `·` and `✓`: `- weights set (ok)`).
 **In T5:** uid 0's `latest weights` becomes `1: 100%`, `validator` appears in the RAM table
-(~58 MB), and the total is ~140–170 MB.
+(up to about 66 MB), and the total stays under about 160 MB, the sum of the three peaks
+([ram_0.4.0.md](evidence/ram_0.4.0.md)).
 
 **Point to make on camera:** a chain, a miner and a validator, as three separate Windows
-processes, in about 170 MB (measured: 168–171 MB, DECISIONS D9), with no Docker, no WSL and no Rust.
+processes, in about 160 MB (measured on 0.4.0: 159.8 and 160.3 MB, [ram_0.4.0.md](evidence/ram_0.4.0.md)), with no Docker, no WSL and no Rust.
 
 ## 7. Stop everything
 

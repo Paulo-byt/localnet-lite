@@ -49,7 +49,7 @@ gh attestation verify `
 ```
 
 **2. Check the machine.** `lnl doctor` reports RAM, ports and Python, and recommends a mode:
-Lite (it uses about 170 MB), Lite but close apps first (under 0.7 GB free), or Real (less free
+Lite (it uses about 160 MB), Lite but close apps first (under 0.7 GB free), or Real (less free
 than Lite itself uses).
 
 ```powershell quickstart

@@ -61,7 +61,7 @@ def test_caption_names_the_machine_and_explains_what_could_confuse(tmp_path) -> 
     t = transcript()
     assert t["machine"] in page and t["commit"][:7] in page
     assert "its own temporary chain" in page  # scenario netuid vs lnl status
-    assert "chain process alone" in page and "about 170&nbsp;MB" in page  # RSS labels
+    assert "chain process alone" in page and "about 160&nbsp;MB" in page  # RSS labels
 
 
 def test_install_is_compact_and_the_wheel_details_live_in_the_quickstart(tmp_path) -> None:
@@ -140,7 +140,7 @@ def test_every_evidence_number_links_to_its_proof(tmp_path) -> None:
             assert f'href="{url}"' in page
     assert "real-mode.yml" in page
     landing = built(tmp_path)
-    for needed in ("real-mode.yml", "#1-the-problem", "#d9-measured-lite-ram"):
+    for needed in ("real-mode.yml", "#1-the-problem", "evidence/ram_0.4.0.md"):
         assert needed in landing, needed  # the hero's claims link to their proof
 
 

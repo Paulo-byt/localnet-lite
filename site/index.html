@@ -18,8 +18,8 @@
     <p class="lede">Bittensor's local chain needs Docker or a Rust build, and its guides don't
       cover Windows: <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/PROPOSAL.md#1-the-problem">on an 8&nbsp;GB laptop with a
       browser and editor open, it's out of reach</a>. Localnet Lite runs a chain, a miner and a
-      validator in <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d9-measured-lite-ram-doctors-threshold-2026-11-29-supersedes-d4s-20-gb">about
-      170&nbsp;MB</a>, with no Docker and no Rust. And it matches mainnet:
+      validator in <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/ram_0.4.0.md">about
+      160&nbsp;MB</a>, with no Docker and no Rust. And it matches mainnet:
       <a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md">143 of 143 subnets, exactly (25 Dec 2026, spec 602)</a>
       (<a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md#5-dec-2026-runtime-498-133-of-133">133 of 133 on 5 Dec 2026, spec 498</a>).</p>
     <ul class="links">
@@ -78,7 +78,7 @@ lnl why 21 --netuid 64      # why uid 21 earned what it did</pre>
   <ul class="strip">
     <li><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/mainnet_yuma.md"><b>143/143</b><span>mainnet subnets replay exactly, 25 Dec 2026, spec 602</span></a></li>
     <li><a href="https://github.com/Paulo-byt/localnet-lite/actions/workflows/real-mode.yml"><b>0</b><span>differences from the official localnet, every scenario, every push</span></a></li>
-    <li><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d9-measured-lite-ram-doctors-threshold-2026-11-29-supersedes-d4s-20-gb"><b>~170&nbsp;MB</b><span>chain, miner and validator together</span></a></li>
+    <li><a href="https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/ram_0.4.0.md"><b>~160&nbsp;MB</b><span>chain, miner and validator together</span></a></li>
     <li><a href="https://github.com/Paulo-byt/localnet-lite/actions/runs/48492273946"><b>7/7</b><span>PyPI installs pass on Linux, macOS and Windows</span></a></li>
     <li><a href="https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml"><b>3 OSes</b><span>tested in CI on every push</span></a></li>
     <li><a href="https://github.com/Paulo-byt/localnet-lite/actions/runs/48416118311"><b>60&nbsp;min</b><span>soak on Windows, memory flat</span></a></li>

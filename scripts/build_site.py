@@ -72,7 +72,7 @@ def caption(t: dict) -> str:
         out.append(
             "<code>lnl scenario run</code> uses its own temporary chain, so its subnet isn't "
             "in <code>lnl status</code>, which shows the chain process alone (a chain, a miner "
-            "and a validator together use about 170&nbsp;MB)."
+            "and a validator together use about 160&nbsp;MB)."
         )
     doctor = next((e["output"] for e in t["entries"] if e["cmd"] == "lnl doctor"), "")
     if re.search(r"Docker\s*[│|]\s*found", doctor):

@@ -743,6 +743,15 @@ Lite plus 0.5 GB of headroom, and the message called the whole of it Lite's need
   Lite mode".
 - macOS and Linux get their own name in place of "Windows".
 
+**Amended 26 Dec 2026 (0.4.0).** Re-measured with the same measure (sum of the three peaks, the
+higher of the laptop and windows-latest CI): laptop 160.3 and 159.8 MB, windows-latest
+167.7 MB ([CI run 51981652490](https://github.com/Paulo-byt/localnet-lite/actions/runs/51981652490);
+[ram_0.4.0.md](evidence/ram_0.4.0.md)). The floor is now 167.7 MB rounded up to a whole
+168 MB, and doctor prints that number: "Lite uses up to 168 MB (chain + miner + validator)".
+Free amounts under 1 GB now print in whole MB rounded down, so just under the floor doctor
+says "Only 167 MB ... is free", never the same number as the need (with rounding, 167.7 MB
+free would have printed as 168). The 0.7 GB level is unchanged: 168 MB + 0.5 GB is 0.66 GB.
+
 ---
 
 ## D18. Commit-reveal weights in Lite, ported from the runtime (2026-12-03)
@@ -902,8 +911,8 @@ against about 112 MB for a scenario's client and its lnl-state.
 **Update, 26 Dec 2026 (0.4.0).** The pin moved to `bittensor-core==0.1.24` with
 `bittensor==11.3.17` (D28); the Windows wheel is release r10, built without the prover (D29).
 Re-measured on 0.4.0: about 160 MB for chain, miner and validator (sum of each process's peak,
-two laptop runs at 160.3 and 159.8 MB; lnl-state 28.8 and 28.6 MB;
-[ram_0.4.0.md](evidence/ram_0.4.0.md)).
+two laptop runs at 160.3 and 159.8 MB; lnl-state 28.8 and 28.6 MB; windows-latest CI 167.7 MB,
+run 51981652490; [ram_0.4.0.md](evidence/ram_0.4.0.md)). Doctor's floor follows to 168 MB (D17).
 
 ---
 

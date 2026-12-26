@@ -24,7 +24,18 @@ at commit `29afec7`.
 Two earlier runs the same day, on the 0.4.0 branch before the v602 parity fixes, gave the same
 picture: sums of 159.4 and 159.1 MB, lnl-state 28.4 and 28.5 MB.
 
-**So:** chain, miner and validator together use about 160 MB; the chain process alone (the
+**On CI.** The same command on `windows-latest` (Python 3.13.17), at commit `b0d9ad7`
+([CI run 51981652490](https://github.com/Paulo-byt/localnet-lite/actions/runs/51981652490), job
+`sdk-windows`, artifact `lite-ram-windows`):
+
+| lnl-state | miner | validator | Sum of peaks | Concurrent peak | Rounds with weights set | Processes left behind |
+|---|---|---|---|---|---|---|
+| 30.8 MB | 66.1 MB | 70.7 MB | **167.7 MB** | 165.3 MB | 2 | none |
+
+`lnl doctor` takes the higher of the laptop and CI, 167.7 MB, rounded up to a whole 168 MB, as
+the least free memory Lite fits in ([DECISIONS.md D17](../DECISIONS.md)).
+
+**So:** chain, miner and validator together use about 160 MB on the laptop (167.7 MB on CI); the chain process alone (the
 memory `lnl status` shows) peaks at 28 to 29 MB. Neither run wrote to the home folder.
 
 **Before.** 0.3.x measured about 170 MB (170.1 to 170.8 MB over 7 runs on 9 Dec 2026) and

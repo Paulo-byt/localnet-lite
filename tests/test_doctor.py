@@ -94,24 +94,24 @@ def test_fit_at_each_free_ram_level(free, fit) -> None:
     assert got is fit
     mode, _ = doctor.recommend(int(7.9 * GIB), free, "Windows")
     assert mode is (Mode.REAL if fit is TOO_LITTLE else Mode.LITE)  # Real only if Lite won't fit
-    assert "Lite uses about 170 MB (chain + miner + validator)" in reason
+    assert "Lite uses up to 168 MB (chain + miner + validator)" in reason
     assert "needs about 0.7" not in reason and "\n" not in reason
 
 
 def test_messages_word_for_word() -> None:
     total = int(7.9 * GIB)
     assert doctor.assess(total, int(1.2 * GIB))[1] == (
-        "1.2 GB of 7.9 GB RAM is free. Lite uses about 170 MB (chain + miner + validator), "
+        "1.2 GB of 7.9 GB RAM is free. Lite uses up to 168 MB (chain + miner + validator), "
         "which leaves room for Windows and your other apps."
     )
     assert doctor.assess(total, 512 * MIB)[1] == (
-        "512 MB of 7.9 GB RAM is free. Lite uses about 170 MB (chain + miner + validator), so "
+        "512 MB of 7.9 GB RAM is free. Lite uses up to 168 MB (chain + miner + validator), so "
         "it will run; but with under 0.7 GB free, Windows is near its limit and everything may "
         "slow down."
     )
     assert doctor.assess(total, 120 * MIB)[1] == (
-        "Only 120 MB of 7.9 GB RAM is free: less than Lite itself needs. Lite uses about "
-        "170 MB (chain + miner + validator). Real mode runs the chain in Codespaces instead."
+        "Only 120 MB of 7.9 GB RAM is free: less than Lite itself needs. Lite uses up to "
+        "168 MB (chain + miner + validator). Real mode runs the chain in Codespaces instead."
     )
     assert "macOS is near its limit" in doctor.assess(total, 512 * MIB, "Darwin")[1]
 
@@ -119,11 +119,22 @@ def test_messages_word_for_word() -> None:
 def test_amounts_under_1_gb_print_in_mb_so_they_never_contradict_the_threshold() -> None:
     # 0.69 GB would round to "0.7 GB free" next to "under 0.7 GB"
     reason = doctor.assess(int(7.9 * GIB), LITE_COMFORT_BYTES - 10 * MIB)[1]
-    assert reason.startswith("707 MB of 7.9 GB RAM is free.")
+    assert reason.startswith("706 MB of 7.9 GB RAM is free.")
 
 
 def test_thresholds_come_from_the_measurement() -> None:
-    assert int(doctor.LITE_MEASURED_PEAK_MB * MIB) == LITE_FLOOR_BYTES  # D9: 171.4 MB
+    # 0.4.0: 167.7 MB (ram_0.4.0.md), as a whole MB rounded up
+    assert doctor.LITE_MEASURED_PEAK_MB == 167.7 and LITE_FLOOR_BYTES == 168 * MIB
+    assert LITE_FLOOR_BYTES >= doctor.LITE_MEASURED_PEAK_MB * MIB
+
+
+@pytest.mark.parametrize("below", [1, MIB // 3, MIB // 2, MIB - 1, MIB])
+def test_just_below_the_floor_the_free_amount_printed_is_below_the_need(below) -> None:
+    fit, reason = doctor.assess(int(7.9 * GIB), LITE_FLOOR_BYTES - below)
+    assert fit is doctor.Fit.TOO_LITTLE
+    assert reason.startswith("Only 167 MB of 7.9 GB RAM is free") and "up to 168 MB" in reason
+    fit, reason = doctor.assess(int(7.9 * GIB), LITE_FLOOR_BYTES)
+    assert fit is doctor.Fit.TIGHT and reason.startswith("168 MB of")
     assert LITE_COMFORT_BYTES - LITE_FLOOR_BYTES >= 0.5 * GIB  # D17: >= 0.5 GB headroom
 
 

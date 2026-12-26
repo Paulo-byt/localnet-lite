@@ -104,9 +104,9 @@
     "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/real_mode_live_2026-12-01.md"
   },
   {
-    "number": "~170 MB",
-    "shows": "Chain + miner + validator together on Lite (the three processes' peaks added up), measured on the 7.9 GB Windows laptop and on CI runners. The chain process alone peaks at about 30 to 45 MB.",
-    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d9-measured-lite-ram-doctors-threshold-2026-11-29-supersedes-d4s-20-gb"
+    "number": "~160 MB",
+    "shows": "Chain + miner + validator together on Lite (the three processes' peaks added up), measured on 0.4.0 on the 7.9 GB Windows laptop: 160.3 and 159.8 MB in two runs. The chain process alone peaks at 28 to 29 MB.",
+    "link": "https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/ram_0.4.0.md"
   },
   {
     "number": "7 / 7 on Windows",

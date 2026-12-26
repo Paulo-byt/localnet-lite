@@ -7,6 +7,7 @@ a process or leaves a socket open.
 from __future__ import annotations
 
 import contextlib
+import math
 import platform
 import shutil
 import socket
@@ -30,8 +31,12 @@ MIB = 1024**2
 # What Lite itself uses (docs/DECISIONS.md D9): the measured peak of lnl-state + 1 miner +
 # 1 validator running the reference subnet (sum of each process's own peak, the higher of
 # this repo's dev laptop and windows-latest CI). With less free than this, Lite doesn't fit.
-LITE_MEASURED_PEAK_MB = 171.4  # re-measured 2026-12-04 (Phase 8B)
-LITE_FLOOR_BYTES = int(LITE_MEASURED_PEAK_MB * MIB)
+# 0.4.0 (26 Dec 2026, evidence/ram_0.4.0.md): windows-latest CI run 51981652490 167.7 MB, the
+# laptop 160.3 and 159.8 MB. 0.3.x was 171.4 MB (D22).
+LITE_MEASURED_PEAK_MB = 167.7
+# Whole MB, rounded up, so the floor and the number doctor prints are the same.
+LITE_FLOOR_MB = math.ceil(LITE_MEASURED_PEAK_MB)
+LITE_FLOOR_BYTES = LITE_FLOOR_MB * MIB
 # Comfortable (D17): Lite plus at least 0.5 GB of headroom for the OS and the user's other
 # apps, rounded up to a number we can print exactly. Between the floor and this, Lite runs
 # (the owner's demo ran fine at 0.5 GB free) but the machine is near its limit.
@@ -284,8 +289,9 @@ def top_apps(n: int = TOP_APPS, exclude: set[int] | None = None) -> tuple[AppMem
 
 
 def size(n: int) -> str:
-    """'650 MB' under 1 GB, else '1.2 GB': never a rounded GB that contradicts a threshold."""
-    return f"{n / MIB:.0f} MB" if n < GIB else f"{n / GIB:.1f} GB"
+    """'650 MB' (whole MB, rounded down) under 1 GB, else '1.2 GB': never a rounded amount that
+    contradicts a threshold."""
+    return f"{n // MIB} MB" if n < GIB else f"{n / GIB:.1f} GB"
 
 
 def os_word(os_name: str) -> str:
@@ -295,7 +301,7 @@ def os_word(os_name: str) -> str:
 def assess(total_bytes: int, available_bytes: int, os_name: str = "Windows") -> tuple[Fit, str]:
     """How Lite fits in the free RAM, with the reason doctor prints (D17)."""
     free = f"{size(available_bytes)} of {size(total_bytes)} RAM is free"
-    lite = f"Lite uses about {round(LITE_MEASURED_PEAK_MB, -1):.0f} MB (chain + miner + validator)"
+    lite = f"Lite uses up to {LITE_FLOOR_MB} MB (chain + miner + validator)"
     osw = os_word(os_name)
     if available_bytes >= LITE_COMFORT_BYTES:
         return Fit.COMFORTABLE, f"{free}. {lite}, which leaves room for {osw} and your other apps."

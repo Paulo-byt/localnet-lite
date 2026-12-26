@@ -1264,3 +1264,29 @@ their words; only the text view introduces them differently). Every sentence tha
   its setup makes the report "NOT RUN IN FULL" and exit 1. The pinned parity jobs on
   `ee3cade` had no stopped side, and neither has any committed report.
 
+## 0.4.0, B1, B3 and the fork/warp check (26 Dec)
+
+- **B3, shielded registration over the link** ([run 51890580662](https://github.com/Paulo-byt/localnet-lite/actions/runs/51890580662);
+  SDK 11.3.17, core 0.1.24, image v602): 4 of 4 at 0 ms, 0 of 4 at 50, 100, 150 and 250 ms
+  each way (ShieldKeyExpired, ShieldInnerExpiredBeforeBroadcast), as D13 found on the old SDK.
+  SDK 11.3.17's `submit_call` refuses unshielded registration of either call. Unshielded
+  `register_limit` sent through the SDK's substrate layer
+  ([run 51903634243](https://github.com/Paulo-byt/localnet-lite/actions/runs/51903634243)):
+  4 of 4 at 150 ms and 4 of 4 at 250 ms, each on its first attempt. Approved: Real mode
+  registers that way (D13 update lands with the pin move).
+- **B1, bittensor-core 0.1.24 for Windows.** The full build fails on MSVC: risc0-sys's
+  poolSTL min/max (C2589), then risc0-circuit-keccak's unescaped paths
+  ([run 51892055260](https://github.com/Paulo-byt/localnet-lite/actions/runs/51892055260)).
+  Without `pq-prover` it compiles but doesn't link (`sys_alloc_aligned`,
+  [run 51903357848](https://github.com/Paulo-byt/localnet-lite/actions/runs/51903357848)).
+  Approved option 3a, no prover plus one manifest line, built and passed the workflow's
+  tests ([run 51924077543](https://github.com/Paulo-byt/localnet-lite/actions/runs/51924077543));
+  the draft release waits for the local proof and the maintainer. Drafted, not filed:
+  `docs/UPSTREAM_ISSUE_RISC0_SYS_MINMAX.md`, `UPSTREAM_ISSUE_RISC0_KECCAK_PATHS.md`,
+  `UPSTREAM_ISSUE_CORE_NO_PROVER_LINK.md`.
+- **Fork/warp check.** A forked Null subnet ran Yuma after `lnl warp`; fixed (L28). Mainnet
+  has the pool liquidity tax (1,800 bps a year) and the maturity discount (lambda 1.0) on,
+  read at block 9,806,657; Lite models neither, so `lnl fork` and `lnl warp` now say so
+  (FORK.md, WARP.md, B14).
+- **Flakes, re-run once each:** Fresh user's Windows install got HTTP 503 from
+  raw.githubusercontent.com on `b8e5c70` and on `fa563b8`; both passed on re-run.

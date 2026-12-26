@@ -16,6 +16,12 @@
   setup.** If both sides stopped at the same step, nothing differed and it reported PARITY.
   It now reports "NOT RUN IN FULL" and exits 1.
 - **CI:** a nightly Upstream watch replaces the weekly SDK drift job (docs/CI.md).
+- **`lnl fork` then `lnl warp` keeps a Null subnet Null.** The fork stored no consensus type,
+  so Lite's epochs ran Yuma on a forked Null subnet. Each epoch branch in the 25 Dec capture
+  is now forked, warped and explained by `lnl why` in a test.
+- **`lnl fork` and `lnl warp` name what mainnet now does that Lite doesn't:** the pool
+  liquidity tax (a forked pool keeps its depth) and the maturity discount on a subnet's TAO
+  share. Both are on on mainnet (read 26 Dec 2026) and off on the localnet's runtime defaults.
 
 ## 0.3.4 (15 Dec 2026)
 

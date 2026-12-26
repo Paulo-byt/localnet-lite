@@ -60,3 +60,7 @@ Two more tests check behaviour over many blocks:
   weights stop counting. A long warp can get there before your validator's next round. That's
   the chain's rule, not a warp artefact. Mainnet stand-ins in a fork never set weights, so
   they all get there.
+- **A fork's pool and TAO share follow Lite.** Warping a fork of a mainnet subnet runs Lite's
+  coinbase: no pool liquidity tax (the pool keeps its depth) and no maturity discount on the
+  subnet's TAO share, both of which mainnet has on. The summary says so in one line; FORK.md
+  has the details. The subnet's own epoch does come across: a Null subnet stays Null.

@@ -28,7 +28,8 @@ Approximated (docs/FORK.md):
   - stake frozen per neuron (child keys and root TAO x TaoWeight folded in)
   - delegators merged into each hotkey's own position
   - emission split is the localnet's (18/41/41), no root dividends
-  - TAO emission share is Lite's (other mainnet subnets aren't here)
+  - TAO emission share is Lite's (no other subnets, no maturity discount)
+  - pool keeps its depth: mainnet's pool liquidity tax isn't applied
   - axons cleared: nothing contacts mainnet machines
   - uncaptured hyperparameters keep the localnet's defaults
   - runtime 498 vs Lite's 497: identical epoch code (D24)
@@ -51,6 +52,10 @@ Your own miner or validator: LNL_MODE=lite LNL_NETUID=64 with a dev key; registe
   activity cutoff, max validators and uids, immunity period, Yuma3, liquid alpha and its
   values, commit-reveal and its period, the stake threshold. Also its pool reserves and
   epoch counter.
+- **Its consensus type.** A Null subnet stays Null through `lnl warp`: one elected validator,
+  the highest stake, sets incentive, and dividends follow stake. Lite's own epochs run the
+  same branch as mainnet's for every kind of subnet in the 25 Dec capture
+  (`tests/test_fork_warp_branches.py`).
 - **`lnl why`'s first epoch is mainnet's own**, replayed through Lite's Yuma. `lnl fork`
   says whether that replay matches what mainnet stored. All stored fixtures match: 143 of 143
   from 25 Dec 2026 and 133 of 133 from 5 Dec 2026.
@@ -63,11 +68,17 @@ Your own miner or validator: LNL_MODE=lite LNL_NETUID=64 with a dev key; registe
 | Stake | Frozen per neuron at the epoch's value; it changes only by what Lite pays and what you stake. | Lite has no root network or child keys, so root stake and inheritance can't move. |
 | Delegators | Each hotkey's stake is one position under its own coldkey. | Per-delegator positions aren't copied. |
 | Emission | The localnet's split: 18% owner, 41% validators, 41% miners, with no root dividends. | Mainnet's per-subnet emission weights and root share aren't applied. |
-| TAO side | The pool is mainnet's at the epoch. This subnet's share of TAO emission is Lite's. | The other mainnet subnets aren't on Lite. |
+| TAO side | The pool is mainnet's at the epoch. This subnet's share of TAO emission is Lite's, without mainnet's maturity discount, which lowers a subnet's share by how much of its stake hasn't matured ([subnet_emissions.rs](https://github.com/RaoFoundation/subtensor/blob/2b776f21d01eab2c6bab28d8157d764448fa9040/pallets/subtensor/src/coinbase/subnet_emissions.rs)). | The other mainnet subnets aren't on Lite. |
+| Pool depth | Lite applies no pool liquidity tax, so a forked pool keeps its reserves through `lnl warp`. Mainnet burns the same fraction of every pool's TAO and alpha each block ([pool_liquidity_tax.rs](https://github.com/RaoFoundation/subtensor/blob/2b776f21d01eab2c6bab28d8157d764448fa9040/pallets/subtensor/src/coinbase/pool_liquidity_tax.rs)): the price doesn't change, but the pool thins, so the same swap slips more on mainnet as time passes. | The runtime's default is no tax, and Lite doesn't model it. |
 | Commit-reveal | Pending commits aren't copied; stored weights are. | They're encrypted to future drand rounds. |
 | Axons | Cleared. | Nothing on your laptop should contact mainnet machines. |
 | Other hyperparameters | WeightsSetRateLimit, MinAllowedWeights, MaxWeightsLimit and the registration burn keep the localnet's defaults. | The capture reads only what the epoch uses. |
 | Runtime | Mainnet runs spec 602 (25 Dec 2026; 498 on 5 Dec) and Lite's port is from 497. Their epoch code is identical except one change from spec 499: a subnet with several mechanisms sums each uid's emission across them. Lite's own epochs sum; a forked epoch from before 499 is explained with its own runtime's fold, and `lnl fork` says so. | DECISIONS.md D24 shows the diff, D27 the fold. |
+
+Mainnet has both on. Read at block 9,806,657 on 26 Dec 2026 (spec 602,
+`state_getStorage` on `lite.chain.opentensor.ai`): `SubtensorModule.PoolLiquidityTaxBps` was
+1,800 (18% a year) and `FlowPriceMaturityLambda` was 1.0. The runtime's defaults are 0 for
+both (off). `lnl warp` repeats the point in one line when the chain holds a fork.
 
 ## Your miner and validator on a fork
 

@@ -9,6 +9,9 @@ name: Remote-link registration
 #   sweep       shielded (SDK default) registration at each delay, plus the H1 cache test
 #   unshielded  the same through the delay proxy with execute(..., shielded=False)
 #   slow-blocks H5 diagnostic: the image's non-fast runtime (`False`), shielded, delayed
+#
+# image / bittensor / core (optional): another official image, and a newer SDK installed
+# over the pin inside the run (0.4.0, B3: shielded registration on v602 with the newest SDK).
 
 on:
   workflow_dispatch:
@@ -19,6 +22,15 @@ on:
       jobs:
         description: "Which jobs: all | sweep | unshielded | slow-blocks"
         default: "all"
+      image:
+        description: "Official localnet image (ghcr.io/...@sha256:...); empty: the captured digest"
+        default: ""
+      bittensor:
+        description: "bittensor version installed over the pin inside the run; empty: the pin"
+        default: ""
+      core:
+        description: "bittensor-core version to go with it (with bittensor)"
+        default: ""
 
 permissions:
   contents: read
@@ -30,12 +42,22 @@ jobs:
     timeout-minutes: 90
     env:
       DELAYS: ${{ inputs.delays || '0 50 100 150 250' }}
+      LNL_LOCALNET_IMAGE: ${{ inputs.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
       - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - name: A newer SDK over the pin (only when asked)
+        if: inputs.bittensor != ''
+        env:
+          BT: ${{ inputs.bittensor }}
+          CORE: ${{ inputs.core }}
+        run: |
+          uv pip install --only-binary :all: "bittensor==$BT" "bittensor-core==$CORE"
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
+          uv pip list | grep -i bittensor
       - name: Start the official localnet
         run: scripts/ci_start_localnet.sh True
       - name: Delay sweep (H2, H3, H6)
@@ -76,12 +98,22 @@ jobs:
     timeout-minutes: 60
     env:
       DELAYS: ${{ inputs.delays || '0 50 100 150 250' }}
+      LNL_LOCALNET_IMAGE: ${{ inputs.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
       - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - name: A newer SDK over the pin (only when asked)
+        if: inputs.bittensor != ''
+        env:
+          BT: ${{ inputs.bittensor }}
+          CORE: ${{ inputs.core }}
+        run: |
+          uv pip install --only-binary :all: "bittensor==$BT" "bittensor-core==$CORE"
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
+          uv pip list | grep -i bittensor
       - name: Start the official localnet
         run: scripts/ci_start_localnet.sh True
       - name: Unshielded registration through the delay proxy
@@ -106,12 +138,23 @@ jobs:
     if: ${{ inputs.jobs == 'all' || inputs.jobs == 'slow-blocks' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      LNL_LOCALNET_IMAGE: ${{ inputs.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
       - run: uv sync --locked --extra sdk --no-build-package bittensor-core
+      - name: A newer SDK over the pin (only when asked)
+        if: inputs.bittensor != ''
+        env:
+          BT: ${{ inputs.bittensor }}
+          CORE: ${{ inputs.core }}
+        run: |
+          uv pip install --only-binary :all: "bittensor==$BT" "bittensor-core==$CORE"
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
+          uv pip list | grep -i bittensor
       - name: Start the official localnet with its non-fast runtime (`False`)
         run: scripts/ci_start_localnet.sh False
       - name: Shielded registration through a 150 ms delay (H5)

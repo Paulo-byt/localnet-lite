@@ -1639,12 +1639,13 @@ class Chain:
                     fixed.from_int(out.validator_emission[n.uid]), fixed.from_int(total_divs)
                 )
                 divs = fixed.mul(pool_fx, share)
-                # run_coinbase.rs: the validator's take and its nominators' part are each
-                # truncated to rao (tou64!), so up to 1 rao a validator an epoch is never
-                # credited (Phase 8B, H8). Every validator here owns its own stake.
-                take = fixed.mul(HOTKEY_TAKE_FLOAT, divs)
-                credited = fixed.to_int(take) + fixed.to_int(fixed.sub(divs, take))
-                self._add_alpha(sn, n.hotkey, n.coldkey, credited)
+                # run_coinbase.rs split_dividend_take (v602, #3490): total = tou64!(divs),
+                # take = tou64!(take_float * divs), nominators get total - take, so the two
+                # parts sum to the whole rao (before v602 each was truncated and up to 1 rao
+                # an epoch was lost: Phase 8B, H8). Every validator here owns its own stake.
+                total = fixed.to_int(divs)
+                take = fixed.to_int(fixed.mul(HOTKEY_TAKE_FLOAT, divs))
+                self._add_alpha(sn, n.hotkey, n.coldkey, take + (total - take))
         sn.last_step = self.head
 
     def _commit_blocks(self, sn: Subnet) -> list[int | None] | None:

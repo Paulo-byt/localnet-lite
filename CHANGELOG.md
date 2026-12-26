@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (26 Dec 2026)
 
 - **bittensor 11.3.17 and bittensor-core 0.1.24** (the `sdk` extra). Lite answers what the
   new SDK sends: `register_limit` (what `BurnedRegister` now sends, refused above its price
@@ -24,6 +24,12 @@
 - **Smaller footprint:** chain, miner and validator use about 160 MB together (sum of each
   process's peak; about 170 MB on 0.3.x), and lnl-state about 28 MB
   ([ram_0.4.0.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/ram_0.4.0.md)).
+- **`lnl doctor` says "Lite uses up to 168 MB"** (was "about 170 MB"): 0.4.0's measured peak,
+  the higher of the laptop and windows-latest CI (167.7 MB), rounded up. Lite fits from
+  168 MB free (was 171.4 MB). Free amounts under 1 GB print rounded down, so just under that
+  doctor never prints the same number as the need ([D17](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md)).
+- **Windows, from a clone:** QUICKSTART's clone steps download bittensor-core 0.1.24 (release
+  r10), the version the checkout pins.
 - **Mainnet replay on runtime spec 602.** A new read-only capture on 25 Dec 2026 (143
   subnets) replays exactly: 143 of 143, 387,071 of 387,071 stored values. The 5 Dec 2026
   capture (spec 498) still replays 133 of 133. Both are replayed on every push

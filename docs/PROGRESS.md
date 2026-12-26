@@ -1320,3 +1320,26 @@ Worked on the throwaway branch `b4-v602-capture`; it lands on main when everythi
   on PyPI; Fresh user and Install from the index use r10.
 - **B7 docs:** D13, D22, D23, D24 updated; D28 (the pin) and D29 (the Windows wheel) added;
   CHANGELOG.
+
+## 0.4.0 on main, and the memory figures everywhere (26 Dec)
+
+- **b0d9ad7 on main** (the 17 commits of `b4-v602-capture`, fast-forwarded): CI
+  ([run 51981652490](https://github.com/Paulo-byt/localnet-lite/actions/runs/51981652490)),
+  Real mode and parity, and Landing page passed. Fresh user
+  ([run 51981652554](https://github.com/Paulo-byt/localnet-lite/actions/runs/51981652554))
+  failed two jobs: `install (windows-latest, uv, 3.13)` got HTTP 503 from
+  raw.githubusercontent.com (the known flake), and `docs (windows-latest)` failed for real:
+  the README's Windows install names r5 (core 0.1.14, for the 0.3.4 on PyPI), and this
+  commit's wheel needs 0.1.24. The QUICKSTART clone steps had the same mismatch, which broke a
+  Windows clone of main for users too. Fixed in the next commits: the clone steps use r10
+  (with a test that they fetch the pinned core), and until the publish step, Fresh user runs
+  the Windows package-install blocks as published (docs/CI.md).
+- **Windows CI RAM on 0.4.0** (`sdk-windows`, run 51981652490): 167.7 MB (lnl-state 30.8,
+  miner 66.1, validator 70.7), no process left behind. Doctor's floor follows to 168 MB (D17
+  amended); README, site, QUICKSTART, TROUBLESHOOTING and WALKTHROUGH say about 160 MB, or
+  doctor's "up to 168 MB" where they quote it.
+
+## 0.4.0 release commit (26 Dec)
+
+- `version = "0.4.0"`; CHANGELOG headed 0.4.0. The public install commands stay on r5 until
+  the owner publishes 0.4.0 to PyPI.

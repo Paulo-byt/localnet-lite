@@ -2,7 +2,7 @@
 # one localnet_capture.json was captured from; tests/test_real.py fails if they diverge.
 services:
   localnet:
-    image: ghcr.io/raofoundation/subtensor-localnet@sha256:90eaa14cfa40ce0d5cf383ee8377acc91defdaf6b5d3982a7db1cf04148ffae8
+    image: ghcr.io/raofoundation/subtensor-localnet@sha256:d927a972081cda2797091aa59dcc7034543223af6c358b801e119d46724d82ae
     restart: unless-stopped
     # Also published on the codespace VM's loopback (not the internet): Codespaces port
     # forwarding can reach a port from the host side (live run, 30 Nov: refused for 13 min).

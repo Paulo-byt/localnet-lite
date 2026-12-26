@@ -536,7 +536,9 @@ def test_stake_swaps_through_the_pool_with_the_fee(chain) -> None:
     assert abs(expected_alpha - alpha * net // (tao + net)) <= 1  # constant product, to a rao
     assert sn.stakes[(HOT_D, D)] == expected_alpha
     assert sn.neurons[sn.uid_of(HOT_D)].alpha_stake == expected_alpha
-    assert chain.free[D] == free_before - 10 * TAO
+    # the amount plus the transaction fee the official localnet charged for add_stake
+    fee = chain.d.fees["SubtensorModule.add_stake"]
+    assert fee > 0 and chain.free[D] == free_before - 10 * TAO - fee
     assert (sn.tao_in, sn.alpha_in) == (tao + net, alpha - expected_alpha)
 
 

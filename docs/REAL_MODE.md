@@ -74,7 +74,7 @@ validator ┘   (LNL_MODE=real)            compose: workspace (shares localnet's
 
 - [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) uses
   [`compose.yaml`](../.devcontainer/compose.yaml). The `localnet` service runs
-  `ghcr.io/raofoundation/subtensor-localnet@sha256:90eaa14c…ffae8` with the image's own
+  `ghcr.io/raofoundation/subtensor-localnet@sha256:d927a972…d82ae` with the image's own
   entrypoint. This is the image Lite's defaults were captured from
   (`localnet_capture.json`), with the same defaults: 0.25 s blocks and tempo 10. A test
   fails if the two digests ever diverge.
@@ -178,7 +178,7 @@ Linux server, a cloud VM, a desktop; not required on the laptop):
 
 ```
 docker run -d --name local_chain -p 9944:9944 -p 9945:9945 \
-  ghcr.io/raofoundation/subtensor-localnet@sha256:90eaa14cfa40ce0d5cf383ee8377acc91defdaf6b5d3982a7db1cf04148ffae8
+  ghcr.io/raofoundation/subtensor-localnet@sha256:d927a972081cda2797091aa59dcc7034543223af6c358b801e119d46724d82ae
 ```
 
 Then point the laptop at it, through an SSH tunnel

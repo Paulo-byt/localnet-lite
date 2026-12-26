@@ -1,5 +1,6 @@
 # Validator permits follow stake, as on the real chain. A non-owner validator is refused
-# (NeuronNoValidatorPermit) until it stakes. Permits are recomputed at each epoch from stake
+# until it stakes: the node turns the call away before inclusion with BadRequest, its pool
+# code for NeuronNoValidatorPermit (localnet v602, D8). Permits are recomputed at each epoch from stake
 # (the top MaxAllowedValidators with stake > 0, plus the owner), so after staking and one
 # epoch it may set weights. 20 TAO stays inside the default 5% slippage limit on a new
 # subnet's 1000 TAO pool; 200 TAO wouldn't. Parity (D21): the dividend split, emission and
@@ -21,7 +22,7 @@ steps:
   - action: set_weights
     as: validator
     weights: {miner: 1.0}
-    expect: {error: NeuronNoValidatorPermit}
+    expect: {error: BadRequest}
   - {action: add_stake, as: validator, amount_tao: 20}
   - {action: wait_epochs, epochs: 1}
   - {action: set_weights, as: validator, weights: {miner: 1.0}, wait_rate_limit: false}

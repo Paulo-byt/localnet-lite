@@ -1,6 +1,7 @@
 # A registered neuron that isn't the owner tries to set weights. It has no validator
-# permit, so the chain rejects it with NeuronNoValidatorPermit (captured from the official
-# localnet, DECISIONS.md D8), while the owner's weights land.
+# permit, so the node turns the call away before inclusion with BadRequest, its pool code
+# for NeuronNoValidatorPermit (captured from the official localnet v602, DECISIONS.md D8),
+# while the owner's weights land.
 name: no_permit_validator
 description: A non-owner without a validator permit is refused; the owner is not.
 roles:
@@ -14,10 +15,10 @@ steps:
   - {action: start_call, as: owner}
   - {action: set_hyperparameter, as: owner, name: commit_reveal_weights_enabled, value: false}
   - {action: serve_axon, as: miner, port: 8091}
-  # the rate limit (100 blocks from registration) is checked before the permit
+  # the pool checks the permit before the rate limit (100 blocks from registration)
   - action: set_weights
     as: validator
     weights: {miner: 1.0}
-    expect: {error: NeuronNoValidatorPermit}
+    expect: {error: BadRequest}
   - {action: set_weights, as: owner, weights: {miner: 1.0}}
   - {action: wait_epochs, epochs: 2}

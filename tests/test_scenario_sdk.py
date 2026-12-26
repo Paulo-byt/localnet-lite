@@ -77,7 +77,8 @@ def test_no_permit_validator_is_refused() -> None:
     refused = next(
         s for s in r["steps"] if s["role"] == "validator" and s["action"] == "set_weights"
     )
-    assert not refused["success"] and refused["error"] == "NeuronNoValidatorPermit"
+    assert not refused["success"] and refused["error"] == "BadRequest"
+    assert refused["block"] is None  # refused by the pool: never included
     assert r["observed"]["weights"] == {"owner": {"miner": 65535}}
 
 
@@ -106,14 +107,14 @@ def test_cli_scenario_run() -> None:
         app, ["scenario", "run", path, "--block-time", str(FAST)], env={"COLUMNS": "200"}
     )
     assert r.exit_code == 0, r.output
-    assert "NeuronNoValidatorPermit" in r.output and "passed on Lite" in r.output
+    assert "BadRequest" in r.output and "passed on Lite" in r.output
 
 
 def test_staking_earns_a_validator_permit() -> None:
     r = run("staking")
     assert r["passed"], r
     steps = {(s["index"], s["action"], s["role"]): s for s in r["steps"]}
-    assert steps[(7, "set_weights", "validator")]["error"] == "NeuronNoValidatorPermit"
+    assert steps[(7, "set_weights", "validator")]["error"] == "BadRequest"
     assert steps[(10, "set_weights", "validator")]["success"]
     v = r["observed"]["neurons"]["validator"]
     assert v["validator_permit"] and v["alpha_stake_rao"] > 0 and v["dividends"] > 0
@@ -122,8 +123,8 @@ def test_staking_earns_a_validator_permit() -> None:
 def test_replay_lands_each_step_at_the_given_block_offset() -> None:
     """lnl parity (D21): Real runs first; Lite then lands every extrinsic at Real's block
     offset from the subnet's registration, so block-timing effects can't differ."""
-    # feasible offsets: the validator's first set_weights waits out its 100-block rate limit
-    offsets = [0, 6, 11, 17, 23, 29, 115, 118, None, 135, 137, None]
+    # feasible offsets; the validator's refused set_weights has no block (refused by the pool)
+    offsets = [0, 6, 11, 17, 23, 29, None, 118, None, 135, 137, None]
     real = {
         "base_block": 500,
         "steps": [{"block": None if o is None else 500 + o} for o in offsets],

@@ -371,3 +371,21 @@ def test_storage_exists_map_has_entries_and_estimate_weight(chain) -> None:
         await sub.close()
 
     go(body())
+
+
+def test_a_pool_refusal_reads_as_the_captured_one() -> None:
+    """Lite's pool refusal goes through the SDK's own parser and matches what localnet v602
+    answered a weights call from a neuron without a permit (capture, q1_weights_and_stake)."""
+    from importlib.resources import files
+
+    from localnet_lite.lite.client import pool_error
+
+    capture = json.loads(
+        files("localnet_lite.defaults").joinpath("localnet_capture.json").read_text("utf-8")
+    )
+    captured = capture["questions"]["q1_weights_and_stake"]["no_stake"]
+    err = pool_error(255, "NeuronNoValidatorPermit")
+    assert err.name == captured["error_name"] == "BadRequest"
+    assert str(err.code) == captured["error_code"] and err.message == captured["message"]
+    r = bt.ExtrinsicResult(success=False, message=err.message, error=err)
+    assert r.fee is None and list(r.events or []) == captured["events"] == []

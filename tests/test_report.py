@@ -91,7 +91,7 @@ def test_the_cli_writes_the_report_and_fails_on_a_failed_scenario(sdk) -> None:
     text = (SC / "no_permit_validator.yaml").read_text(encoding="utf-8")
     bad.write_text(
         text.replace("name: no_permit_validator", "name: bad").replace(
-            "expect: {error: NeuronNoValidatorPermit}", "expect: {error: NotTheRightError}"
+            "expect: {error: BadRequest}", "expect: {error: NotTheRightError}"
         ),
         encoding="utf-8",
     )

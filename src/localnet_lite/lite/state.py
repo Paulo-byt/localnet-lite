@@ -76,6 +76,71 @@ def apportion_largest_remainder(shares: tuple[int, ...] | list[int], budget: int
     return payouts
 
 
+# Pool validation (extensions/subtensor.rs at v602). A call the transaction extension refuses
+# is never included: the node answers InvalidTransaction::Custom(code), and the SDK names it
+# from that code. The code comes from From<Error<T>> for CustomTransactionError
+# (common/src/transaction_error.rs); every other pallet error becomes BadRequest (255).
+WEIGHT_GUARDED_CALLS = frozenset(
+    {
+        "set_mechanism_weights",
+        "commit_timelocked_weights",
+        "commit_timelocked_mechanism_weights",
+    }
+)
+NULL_UID_BUDGET = 2_500  # subnets/mechanism.rs TOTAL_NULL_WEIGHT_BUDGET
+MAX_CRV3_COMMIT_SIZE_BYTES = 32 * 1024
+BAD_REQUEST = 255
+CUSTOM_TRANSACTION_ERROR = {
+    "ColdkeySwapAnnounced": 0,
+    "AmountTooLow": 1,
+    "NotEnoughStakeToSetWeights": 1,
+    "NotEnoughBalanceToStake": 2,
+    "SubnetNotExists": 3,
+    "HotKeyAccountNotExists": 4,
+    "NotEnoughStakeToWithdraw": 5,
+    "CommittingWeightsTooFast": 6,
+    "SettingWeightsTooFast": 6,
+    "NetworkTxRateLimitExceeded": 6,
+    "InsufficientLiquidity": 7,
+    "SlippageTooHigh": 8,
+    "TransferDisallowed": 9,
+    "HotKeyNotRegisteredInNetwork": 10,
+    "InvalidIpAddress": 11,
+    "ServingRateLimitExceeded": 12,
+    "InvalidPort": 13,
+    "InvalidRevealRound": 15,
+    "NoWeightsCommitFound": 16,
+    "RevealTooEarly": 17,
+    "InputLengthsUnequal": 18,
+    "HotKeyNotRegisteredInSubNet": 19,
+    "EvmKeyAssociateRateLimitExceeded": 20,
+    "ColdkeySwapDisputed": 21,
+    "NonAssociatedColdKey": 25,
+    "DelegateTakeTooLow": 26,
+    "DelegateTakeTooHigh": 27,
+}
+
+
+def _pool_rejection(call: str, error: str) -> dict:
+    """A submission the pool refused: no block, fee, nonce or events. `error_name` is the
+    pallet error the guard raised; `custom_code` is what the node reports for it."""
+    code = CUSTOM_TRANSACTION_ERROR.get(error, BAD_REQUEST)
+    return {
+        "success": False,
+        "pool_rejected": True,
+        "error_name": error,
+        "custom_code": code,
+        "message": f"Invalid Transaction: Custom error: {code} ({error})",
+        "block": None,
+        "block_hash": None,
+        "extrinsic_id": None,
+        "extrinsic_hash": None,
+        "fee_rao": None,
+        "events": [],
+        "call": call,
+    }
+
+
 def block_emission(issuance: int) -> int:
     """block_emission.rs get_block_emission_for_issuance: halves each time issuance passes
     another half of the remaining 21M supply (10.5M TAO first). Locally it stays at 1 alpha
@@ -762,9 +827,72 @@ class Chain:
     def op_submit(
         self, module: str, function: str, params: dict, signer: str, ext_hash: str | None = None
     ) -> dict:
-        """Apply one extrinsic in its own new block (instant inclusion and finality)."""
+        """Apply one extrinsic in its own new block (instant inclusion and finality), unless
+        the pool refuses it first (validation runs at that block's number, as frame_executive
+        does)."""
         self.produce_block()
-        return self._apply(module, function, dict(params or {}), signer, ext_hash)
+        params = dict(params or {})
+        try:
+            self._validate(module, function, params, signer)
+        except LiteError as e:
+            return _pool_rejection(f"{module}.{function}", e.name)
+        return self._apply(module, function, params, signer, ext_hash)
+
+    def _validate(self, module: str, function: str, params: dict, signer: str) -> None:
+        """extensions/subtensor.rs SubtensorTransactionExtension::validate at v602, for the
+        weight calls Lite supports: the CheckWeights guard, then CheckRateLimits. Both run
+        again before dispatch, so a call that fails them is never included. The other guards
+        (staking, serving, delegate take) aren't ported: their failures stay dispatch errors."""
+        if module != "SubtensorModule" or function not in WEIGHT_GUARDED_CALLS:
+            return
+        p, direct = params, function == "set_mechanism_weights"
+        netuid, mecid = int(p["netuid"]), int(p.get("mecid") or 0)
+        uids = [int(u) for u in p.get("dests") or []]
+        if direct:  # check_input_lengths
+            _ensure(len(uids) == len(p["weights"]), "WeightVecNotEqualSize")
+        # check_min_stake -> ensure_min_stake
+        _ensure(netuid != 0, "CanNotSetRootNetworkWeights")
+        sn = self.subnets.get(netuid)
+        uid = sn.uid_of(signer) if sn else None
+        _ensure(uid is not None, "HotKeyNotRegisteredInSubNet")
+        neuron = sn.neurons[uid]
+        null = sn.params.get("SubnetEpochConsensus") == "Null"
+        _ensure(not null or neuron.validator_permit, "NeuronNoValidatorPermit")
+        owner = uid == sn.owner_uid
+        threshold = int(self.globals.get("StakeThreshold") or 0)
+        _ensure(owner or neuron.alpha_stake >= threshold, "NotEnoughStakeToSetWeights")
+        if function != "commit_timelocked_weights":
+            _ensure(mecid < sn.mechanism_count, "MechanismDoesNotExist")
+        if direct:  # check_null_weight_row_limit
+            _ensure(len(uids) <= len(sn.neurons), "UidsLengthExceedUidsInSubNet")
+            if null:
+                row_limit = max(1, NULL_UID_BUDGET // sn.mechanism_count)
+                _ensure(len(uids) <= row_limit, "TooManyWeightsForNullMechanism")
+        cr = bool(sn.params.get("CommitRevealWeightsEnabled"))
+        if direct:  # check_commit_reveal -> check_direct_set
+            _ensure(not cr, "CommitRevealEnabled")
+            key = int(sn.params.get("WeightsVersionKey") or 0)
+            _ensure(key == 0 or int(p["version_key"]) >= key, "IncorrectWeightVersionKey")
+            self_weight = len(p["weights"]) == 1 and uids[0] == uid
+            permit = neuron.validator_permit or (not null and (self_weight or owner))
+            _ensure(permit, "NeuronNoValidatorPermit")
+        else:  # check_commit_reveal -> check_timelocked_commit
+            _ensure(cr, "CommitRevealDisabled")
+            # Not ported: reveal_round >= Drand LastStoredRound (InvalidRevealRound). The
+            # chain's stored round trails the wall clock while Lite reads the wall clock's
+            # round, and the SDK picks one round below it at fast-block timing.
+            version = int(self.globals.get("CommitRevealWeightsVersion") or 0)
+            _ensure(int(p["commit_reveal_version"]) == version, "IncorrectCommitRevealVersion")
+            size = MAX_CRV3_COMMIT_SIZE_BYTES // sn.mechanism_count if null else None
+            limit = size or crv3.YUMA_COMMIT_SIZE_BYTES
+            _ensure(len(_as_bytes(p["commit"])) <= limit, "CommitPayloadTooLarge")
+        if direct and cr:  # CheckRateLimits: a direct set on a commit-reveal subnet is exempt
+            return
+        mech = sn.mechs.get(mecid) if mecid else None
+        last = mech.last_update.get(uid, 0) if mech else (0 if mecid else neuron.last_update)
+        limit = int(sn.params["WeightsSetRateLimit"])
+        too_fast = "SettingWeightsTooFast" if direct else "CommittingWeightsTooFast"
+        _ensure(last == 0 or self.head - last >= limit, too_fast)
 
     def op_submit_shielded(
         self, carrier_signer: str, inner: dict, inner_hash: str, carrier_hash: str | None = None

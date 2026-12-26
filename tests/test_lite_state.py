@@ -586,6 +586,83 @@ def test_unstake_returns_tao_and_checks_the_position(chain) -> None:
     )
 
 
+def commit(ch: Chain, netuid: int, hot=HOT_C, data=b"\x01" * 32, version=None) -> dict:
+    version = ch.globals.get("CommitRevealWeightsVersion") if version is None else version
+    return submit(
+        ch,
+        "SubtensorModule",
+        "commit_timelocked_weights",
+        hot,
+        netuid=netuid,
+        commit=data,
+        reveal_round=1,
+        commit_reveal_version=version,
+    )
+
+
+def test_the_pool_refuses_weights_without_a_permit_before_inclusion(chain) -> None:
+    """v602 runs the weights guard in the transaction extension's validate: a refused call
+    gets no block, fee, nonce or events (captured Q1: BadRequest, fee null, no events)."""
+    n = _subnet_with_miner(chain)
+    chain.op_advance(200)
+    nonce, free = chain.nonces.get(HOT_B, 0), chain.free.get(HOT_B, 0)
+    r = weights(chain, n, HOT_B, [0], [1])
+    assert r["pool_rejected"] and r["error_name"] == "NeuronNoValidatorPermit"
+    assert r["custom_code"] == 255  # BadRequest: no CustomTransactionError of its own
+    assert (r["block"], r["block_hash"], r["fee_rao"], r["events"]) == (None, None, None, [])
+    assert (chain.nonces.get(HOT_B, 0), chain.free.get(HOT_B, 0)) == (nonce, free)
+
+
+def test_the_pool_checks_the_permit_before_the_rate_limit(chain) -> None:
+    n = _subnet_with_miner(chain)  # the miner just registered: inside its rate limit
+    assert err(weights(chain, n, HOT_B, [0], [1])) == "NeuronNoValidatorPermit"
+    r = weights(chain, n, HOT_C, [1], [1])  # the owner has the permit; the limit applies
+    assert (r["error_name"], r["custom_code"]) == ("SettingWeightsTooFast", 6)
+
+
+def test_the_pool_names_each_guard_error_by_its_custom_code(chain) -> None:
+    n = _subnet_with_miner(chain)
+    chain.op_advance(200)
+    r = weights(chain, n, HOT_D, [0], [1])
+    assert (r["error_name"], r["custom_code"]) == ("HotKeyNotRegisteredInSubNet", 19)
+    chain.globals["StakeThreshold"] = 1
+    r = weights(chain, n, HOT_B, [1], [1])
+    assert (r["error_name"], r["custom_code"]) == ("NotEnoughStakeToSetWeights", 1)
+    chain.globals["StakeThreshold"] = 0
+    r = weights(chain, n, HOT_C, [0, 1], [1])
+    assert (r["error_name"], r["custom_code"]) == ("WeightVecNotEqualSize", 255)
+
+
+def test_a_null_subnet_needs_a_permit_even_for_the_owner(chain, monkeypatch) -> None:
+    n = _subnet_with_miner(chain)
+    register(chain, n, cold=D, hot=HOT_D)
+    chain.op_advance(200)
+    sn = chain.subnets[n]
+    sn.params["SubnetEpochConsensus"] = "Null"
+    sn.neurons[sn.owner_uid].validator_permit = False
+    assert err(weights(chain, n, HOT_C, [1], [1])) == "NeuronNoValidatorPermit"
+    sn.neurons[sn.owner_uid].validator_permit = True
+    monkeypatch.setattr("localnet_lite.lite.state.NULL_UID_BUDGET", 2)
+    r = weights(chain, n, HOT_C, [0, 1, 2], [1, 1, 1])
+    assert (r["error_name"], r["custom_code"]) == ("TooManyWeightsForNullMechanism", 255)
+
+
+def test_the_pool_guards_direct_sets_and_commits_by_commit_reveal(chain) -> None:
+    n = _subnet_with_miner(chain)
+    chain.op_advance(200)
+    sn = chain.subnets[n]
+    sn.params["CommitRevealWeightsEnabled"] = False
+    assert err(commit(chain, n)) == "CommitRevealDisabled"
+    sn.params["CommitRevealWeightsEnabled"] = True
+    r = weights(chain, n, HOT_C, [1], [1])
+    assert (r["error_name"], r["custom_code"]) == ("CommitRevealEnabled", 255)
+    assert err(commit(chain, n, version=99)) == "IncorrectCommitRevealVersion"
+    assert err(commit(chain, n, data=b"\x01" * 5001)) == "CommitPayloadTooLarge"
+    assert commit(chain, n)["success"]
+    r = commit(chain, n)
+    assert (r["error_name"], r["custom_code"]) == ("CommittingWeightsTooFast", 6)
+
+
 def test_a_validator_earns_its_permit_by_staking(chain) -> None:
     """Permits: top MaxAllowedValidators by stake > 0, plus the owner, at each epoch."""
     n = _subnet_with_miner(chain)

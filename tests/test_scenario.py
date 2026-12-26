@@ -50,7 +50,7 @@ def test_basic_follows_the_reference_workload() -> None:
 def test_no_permit_expects_the_captured_error() -> None:
     sc = load(ROOT / "scenarios" / "no_permit_validator.yaml")
     refused = [s for s in sc.steps if isinstance(s, SetWeights) and s.as_ == "validator"]
-    assert refused[0].expect.error == "NeuronNoValidatorPermit"
+    assert refused[0].expect.error == "BadRequest"  # v602 pool code for no permit
     assert not refused[0].expect.success
 
 

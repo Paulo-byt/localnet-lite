@@ -101,6 +101,19 @@ def chain_error(name: str, fallback: str = "") -> bt.ChainError:
     return bt.ChainError(_DOCS.get(name) or fallback or name, name)
 
 
+def pool_error(code: int, pallet_error: str) -> bt.ChainError:
+    """The ChainError the SDK builds when a node refuses a submission with
+    InvalidTransaction::Custom(code): the same parser, fed the node's own wording."""
+    try:
+        from bittensor.result import chain_error_from_substrate_request
+
+        return chain_error_from_substrate_request(
+            Exception(f"1010: Invalid Transaction: Custom error: {code}")
+        )
+    except Exception:  # SDK moved its parser: still a failed result, named by the pallet
+        return bt.ChainError(f"Invalid Transaction: Custom error: {code}", pallet_error)
+
+
 # lnl-state ops with no side effects: resent once on a new connection if one drops.
 READ_ONLY_OPS = frozenset(
     {
@@ -422,6 +435,9 @@ class LiteSubstrate:
         return None if res is None else self._result(res)
 
     def _result(self, r: dict) -> bt.ExtrinsicResult:
+        if r.get("pool_rejected"):  # refused before inclusion: no block, fee or events
+            err = pool_error(int(r["custom_code"]), r["error_name"])
+            return bt.ExtrinsicResult(success=False, message=err.message, error=err)
         err = None if r["success"] else chain_error(r["error_name"], r.get("message", ""))
         return bt.ExtrinsicResult(
             success=bool(r["success"]),

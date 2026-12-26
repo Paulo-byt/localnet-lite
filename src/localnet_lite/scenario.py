@@ -7,7 +7,7 @@
       - {action: register, as: miner}
       - {action: set_weights, as: owner, weights: {miner: 1.0}}
       - {action: set_weights, as: miner, weights: {owner: 1.0},
-         expect: {error: NeuronNoValidatorPermit}}
+         expect: {error: BadRequest}}
 
 Every step expects success unless it says `expect: {error: <ChainErrorName>}`. The first
 step must be `register_subnet`: it creates the scenario's own subnet, which every later step

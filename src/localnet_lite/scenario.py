@@ -34,7 +34,7 @@ Role = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
 CALLS = {
     "register_subnet": "SubtensorModule.register_network",
     "add_subnet": "SubtensorModule.register_network",
-    "register": "SubtensorModule.burned_register",
+    "register": "SubtensorModule.register_limit",
     "start_call": "SubtensorModule.start_call",
     "set_hyperparameter": "AdminUtils.sudo_set_commit_reveal_weights_enabled",
     "serve_axon": "SubtensorModule.serve_axon",

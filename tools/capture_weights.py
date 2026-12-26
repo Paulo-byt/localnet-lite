@@ -41,6 +41,7 @@ def calls(bt) -> dict:
     return {
         "SubtensorModule.register_network": c.SubtensorModule.register_network(ALICE_HOT),
         "SubtensorModule.burned_register": c.SubtensorModule.burned_register(1, ALICE_HOT),
+        "SubtensorModule.register_limit": c.SubtensorModule.register_limit(1, ALICE_HOT, 10**12),
         "SubtensorModule.start_call": c.SubtensorModule.start_call(1),
         "SubtensorModule.serve_axon": c.SubtensorModule.serve_axon(
             1, 0, 2130706434, 8091, 4, 0, 0, 0

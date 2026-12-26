@@ -100,7 +100,7 @@ def observer(observed: Observed, fake):
         if len(args) < 2 or not hasattr(args[1], "ss58_address"):
             return
         target, params, signer = call_target(args[0]), call_params(args[0]), args[1].ss58_address
-        if target.endswith("burned_register"):
+        if target.endswith(("burned_register", "register_limit")):
             observed.register(str(params.get("hotkey", signer)), signer, fake.block)
         elif target.endswith("serve_axon"):
             observed.serve(signer, int(params["ip"]), int(params["port"]))

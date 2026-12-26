@@ -137,6 +137,10 @@ class Commitments:
             raise CommitError("SpaceLimitExceeded")
         self.used[key] = (epoch, used + required)
 
+    def has_reset_bonds_flag(self, info: Any) -> bool:
+        """lib.rs has_reset_bonds_flag: this commitment carries a ResetBondsFlag field."""
+        return any(_variant(f) == "ResetBondsFlag" for f in self._fields(info, channel=False))
+
     def set_commitment(self, netuid: int, who: str, info: Any, block: int, epoch: int) -> list:
         """lib.rs set_commitment, after CanCommit (the caller checked registration)."""
         fields = self._fields(info, channel=False)

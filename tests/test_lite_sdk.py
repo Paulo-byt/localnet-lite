@@ -149,8 +149,11 @@ def test_mev_key_is_accepted_by_the_sdks_own_mlkem(chain) -> None:
 
     async def body():
         sub = lite(chain)
-        key = await sub.mev_next_key()
+        # SDK 11.3.17: (key, the block the key expires at), which the executor checks
+        # against the inner extrinsic's era before it signs
+        key, expires_at = await sub.mev_next_key()
         assert is_format_valid(key)
+        assert expires_at == await sub.block_number() + 2
         assert len(bittensor_core.encrypt_mlkem768(key, b"inner extrinsic")) > 0
         await sub.close()
 

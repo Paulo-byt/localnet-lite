@@ -138,3 +138,41 @@ def test_reset_bonds_flag_clears_bonds_to_the_hotkey_when_enabled(env) -> None:
     assert commit(ch, n, ["ResetBondsFlag"])["success"]
     assert sn.bonds[0] == [(0, 5)]
     assert ch.read("Commitments", "LastBondsReset", [n, HOT_B]) == ch.head
+
+
+def test_reset_bonds_covers_every_mechanism_and_removes_emptied_rows(env) -> None:
+    """v602 reset_bonds_for_subnet: every mechanism, and a row left empty is removed (it was
+    mechanism 0 only, keeping empty rows, at 24e1fc7b)."""
+    ch, n, _ = env
+    sn = ch.subnets[n]
+    uid = sn.uid_of(HOT_B)
+    sn.params.update({"BondsResetOn": True, "MechanismCountCurrent": 2})
+    sn.bonds = {0: [(uid, 100), (0, 5)], 1: [(uid, 7)]}
+    sn.mechanism(1).bonds = {0: [(uid, 9)], 1: [(0, 3), (uid, 4)]}
+    assert commit(ch, n, ["ResetBondsFlag"])["success"]
+    assert sn.bonds == {0: [(0, 5)]}
+    assert sn.mechs[1].bonds == {1: [(0, 3)]}
+    assert ch.read("SubtensorModule", "Bonds", [n, 1]) == []
+
+
+def test_reset_bonds_needs_the_flag_in_this_commitment(env) -> None:
+    """A later commitment without the flag doesn't reset again."""
+    ch, n, _ = env
+    sn = ch.subnets[n]
+    uid = sn.uid_of(HOT_B)
+    sn.params["BondsResetOn"] = True
+    assert commit(ch, n, ["ResetBondsFlag"])["success"]
+    sn.bonds = {0: [(uid, 100), (0, 5)]}
+    ch.op_advance(1)
+    assert commit(ch, n, [{"Raw2": "0x6869"}])["success"]
+    assert sn.bonds[0] == [(uid, 100), (0, 5)]
+
+
+def test_reset_bonds_skips_null_consensus(env) -> None:
+    ch, n, _ = env
+    sn = ch.subnets[n]
+    uid = sn.uid_of(HOT_B)
+    sn.params.update({"BondsResetOn": True, "SubnetEpochConsensus": "Null"})
+    sn.bonds = {0: [(uid, 100)]}
+    assert commit(ch, n, ["ResetBondsFlag"])["success"]
+    assert sn.bonds == {0: [(uid, 100)]}

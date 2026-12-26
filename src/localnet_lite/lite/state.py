@@ -911,6 +911,18 @@ class Chain:
         sn.neurons[victim.uid] = Neuron(victim.uid, hotkey, coldkey, self.head, self.head)
         return victim.uid
 
+    def _tx_SubtensorModule_register_limit(
+        self, coldkey: str, netuid: int, hotkey: str, limit_price: int
+    ) -> list:
+        """registration.rs do_register_limit (v602): burned registration, refused when the
+        burn price this block is above `limit_price` (rao). The SDK's BurnedRegister sends it,
+        MEV-shielded, with the price plus 5% unless the caller gives a limit."""
+        netuid = int(netuid)
+        _ensure(netuid != 0, "RegistrationNotPermittedOnRootSubnet")
+        sn = self._subnet(netuid)
+        _ensure(int(sn.params["Burn"]) <= int(limit_price), "RegistrationPriceLimitExceeded")
+        return self._tx_SubtensorModule_burned_register(coldkey, netuid, hotkey)
+
     def _tx_SubtensorModule_burned_register(self, coldkey: str, netuid: int, hotkey: str) -> list:
         """subnets/registration.rs check_registration_inner + execute_registration."""
         _ensure(int(netuid) != 0, "RegistrationNotPermittedOnRootSubnet")
@@ -1174,8 +1186,8 @@ class Chain:
     # -- the Commitments pallet (lite/commitments.py) -------------------------------------
     def _tx_Commitments_set_commitment(self, who: str, netuid: int, info: Any) -> list:
         """lib.rs set_commitment, signed by the hotkey: AllowCommitments (subnet exists, the
-        hotkey is registered on it), then the pallet's own checks. A ResetBondsFlag field
-        clears the bonds to this hotkey when the subnet has BondsResetOn."""
+        hotkey is registered on it), then the pallet's own checks. A ResetBondsFlag field in
+        this commitment clears the bonds to this hotkey (reset_bonds_for_subnet)."""
         netuid = int(netuid)
         sn = self.subnets.get(netuid)
         _ensure(sn is not None and sn.uid_of(who) is not None, "AccountNotAllowedCommit")
@@ -1183,10 +1195,9 @@ class Chain:
             out = self.commitments.set_commitment(netuid, who, info, self.head, sn.epoch_index)
         except CommitError as e:
             raise LiteError(e.name) from None
-        if (netuid, who) in self.commitments.bonds_reset and sn.params.get("BondsResetOn"):
-            uid = sn.uid_of(who)
-            for row_uid, row in list(sn.bonds.items()):  # run_epoch.rs do_reset_bonds
-                sn.bonds[row_uid] = [(j, v) for j, v in row if j != uid]
+        flagged = self.commitments.has_reset_bonds_flag(info)
+        if flagged:
+            _reset_bonds_for_subnet(sn, sn.uid_of(who))
         return [_event("Commitments", name, attrs) for name, attrs in out]
 
     def _tx_Commitments_set_commitment_to(
@@ -1828,6 +1839,24 @@ def _folded(outs: list[yuma.EpochOutput], weights: list[int]) -> yuma.EpochOutpu
         ),
         stake_weight=fold16("stake_weight"),
     )
+
+
+def _reset_bonds_for_subnet(sn: Subnet, uid: int) -> None:
+    """run_epoch.rs reset_bonds_for_subnet (v602): with BondsResetOn, on a Yuma subnet only,
+    take `uid` out of every bond row of every mechanism, and remove a row left empty.
+    (24e1fc7b's do_reset_bonds covered mechanism 0 only and kept empty rows: D28.)"""
+    if not sn.params.get("BondsResetOn") or sn.params.get("SubnetEpochConsensus") == "Null":
+        return
+    tables = [sn.bonds] + [sn.mechs[m].bonds for m in range(1, sn.mechanism_count) if m in sn.mechs]
+    for table in tables:
+        for row_uid, row in list(table.items()):
+            kept = [(j, v) for j, v in row if j != uid]
+            if len(kept) == len(row):
+                continue
+            if kept:
+                table[row_uid] = kept
+            else:
+                del table[row_uid]
 
 
 def is_valid_ip_address(ip_type: int, addr: int, allow_zero: bool) -> bool:

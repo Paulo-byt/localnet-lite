@@ -304,7 +304,17 @@ class LiteSubstrate:
         c = decode_call((await self.compose(call)).data)
         return self.balance(await self._call("fee", module=c["module"], function=c["function"]))
 
-    async def estimate_shielded_carrier_fee(self, call, keypair, *, period: int) -> bt.Balance:
+    async def estimate_shielded_carrier_fee(
+        self,
+        call,
+        keypair,
+        *,
+        period: int,
+        carrier_real: str | None = None,
+        carrier_proxy_type: str | None = None,
+    ) -> bt.Balance:
+        if carrier_real is not None:
+            self._unsupported("a proxied Shield carrier (Lite has no Proxy pallet)")
         return self.balance(
             await self._call("fee", module="MevShield", function="submit_encrypted")
         )
@@ -312,8 +322,22 @@ class LiteSubstrate:
     async def account_next_index(self, address: str) -> int:
         return int(await self._call("nonce", address=address))
 
-    async def mev_next_key(self) -> bytes | None:
-        return await self._call("mev_key")
+    async def reserve_nonce_pair(self, address: str) -> int:
+        """The carrier's and the inner extrinsic's nonces (N, N + 1) for a Shield submission.
+        Lite applies both in one block, in order, so nothing else can take them."""
+        return int(await self._call("nonce", address=address))
+
+    async def mev_next_key(self) -> tuple[bytes, int] | None:
+        """MevShield NextKey and NextKeyExpiresAt. A key is good for the next block only, as
+        on the official localnet; Lite includes a carrier in the very next block."""
+        key = await self._call("mev_key")
+        if key is None:
+            return None
+        return key, await self.block_number() + 2
+
+    async def chain_type(self) -> str:
+        """system_chainType: "Local", as the official localnet's chain spec says."""
+        return "Local"
 
     async def sign_extrinsic(
         self,
@@ -322,9 +346,21 @@ class LiteSubstrate:
         *,
         nonce: int,
         period: int,
+        era_start: int | None = None,
+        era_start_hash: str | None = None,
         hashed_generation_offset: int = 0,
+        expected_spec_version: int | None = None,
+        shield_nonce_reserved: bool = False,
         hashed_signing_snapshot=None,
     ) -> tuple[bytes, str]:
+        """A signed extrinsic, not submitted (the inner one of a Shield submission). Lite has
+        no eras or runtime upgrades, so the era and spec arguments only get checked."""
+        if expected_spec_version is not None and expected_spec_version != (
+            await self.spec_version()
+        ):
+            raise ValueError(
+                f"Lite runs spec {await self.spec_version()}, not {expected_spec_version}"
+            )
         composed = await self.compose(call)
         address = keypair.ss58_address
         payload = composed.data + address.encode() + int(nonce).to_bytes(8, "little")
@@ -341,10 +377,24 @@ class LiteSubstrate:
         *,
         nonce=None,
         period=None,
+        era_start: int | None = None,
+        era_start_hash: str | None = None,
         hashed_signing_snapshot=None,
+        shield_key_expires_at: int | None = None,
+        shield_key: bytes | None = None,
+        expected_spec_version: int | None = None,
+        shield_nonce_reserved: bool = False,
         wait_for_inclusion: bool = True,
         wait_for_finalization: bool = True,
     ) -> bt.ExtrinsicResult:
+        """Apply the call in its own new block. A Shield carrier lands in the very next block,
+        so its key (good until `shield_key_expires_at`) is always still valid on Lite."""
+        if expected_spec_version is not None and expected_spec_version != (
+            await self.spec_version()
+        ):
+            raise ValueError(
+                f"Lite runs spec {await self.spec_version()}, not {expected_spec_version}"
+            )
         c = decode_call((await self.compose(call)).data)
         signer = keypair.ss58_address
         if (c["module"], c["function"]) == ("MevShield", "submit_encrypted"):
@@ -409,7 +459,7 @@ class LiteSubstrate:
     async def decode_commitment_registration(self, *a, **k):
         self._unsupported("decode_commitment_registration")
 
-    async def estimate_weight(self, call, keypair=None) -> dict:
+    async def estimate_weight(self, call, keypair=None, *, period: int | None = None) -> dict:
         """The dispatch weight {ref_time, proof_size} the official localnet declares for this
         call (defaults/weights.json). Lite has no benchmarks, so other calls are refused."""
         c = decode_call((await self.compose(call)).data)

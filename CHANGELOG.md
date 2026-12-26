@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- **bittensor 11.3.17 and bittensor-core 0.1.24** (the `sdk` extra). Lite answers what the
+  new SDK sends: `register_limit` (what `BurnedRegister` now sends, refused above its price
+  limit), the nonce pair and shield-key expiry of a shielded submission, and the new signing
+  arguments. On Windows, the bittensor-core 0.1.24 wheel is built without the local PQ prover,
+  which only the SDK's seed-migration commands use ([D28, D29](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md)).
+- **Real mode registers with `register_limit`, unshielded,** through the SDK's private
+  substrate layer: SDK 11.3.17 refuses unshielded registration, and shielded registration
+  still fails over a delayed link (0 of 4 at 50 to 250 ms). A test fails loudly if the SDK
+  changes that layer ([D13](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md), [LIMITATIONS B20](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/LIMITATIONS.md)).
+- **Real's baseline is the official localnet v602 image, and Lite reports runtime spec 602.**
+  Lite now matches v602's whole-rao coinbase (each block's emission split, the validator budget
+  across validators, the dividend take) and its weight pre-check. All six parity scenarios
+  reach PARITY with 0 expected differences on v602 ([LIMITATIONS L29](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/LIMITATIONS.md)).
+- **A weight call that v602 refuses at submission is refused at submission on Lite too,** with
+  no block, fee or events (too little stake, set too fast, no validator permit, and v602's
+  other weight checks). Without a permit it reads `BadRequest`, as on v602; it used to be
+  included and fail with `NeuronNoValidatorPermit`.
+- **Bond reset follows v602:** a `ResetBondsFlag` commitment clears the bonds to that hotkey on
+  every mechanism, and removes a row left empty.
+- **Smaller footprint:** chain, miner and validator use about 160 MB together (sum of each
+  process's peak; about 170 MB on 0.3.x), and lnl-state about 28 MB
+  ([ram_0.4.0.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/ram_0.4.0.md)).
 - **Mainnet replay on runtime spec 602.** A new read-only capture on 25 Dec 2026 (143
   subnets) replays exactly: 143 of 143, 387,071 of 387,071 stored values. The 5 Dec 2026
   capture (spec 498) still replays 133 of 133. Both are replayed on every push

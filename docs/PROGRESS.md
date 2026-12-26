@@ -1290,3 +1290,33 @@ their words; only the text view introduces them differently). Every sentence tha
   (FORK.md, WARP.md, B14).
 - **Flakes, re-run once each:** Fresh user's Windows install got HTTP 503 from
   raw.githubusercontent.com on `b8e5c70` and on `fa563b8`; both passed on re-run.
+
+## 0.4.0, B2 to B4 and B7: SDK 11.3.17 and the v602 baseline (26 Dec)
+
+Worked on the throwaway branch `b4-v602-capture`; it lands on main when everything passes.
+
+- **B2, the pin** (D28): `bittensor==11.3.17`, `bittensor-core==0.1.24`. Lite answers
+  `register_limit`, `reserve_nonce_pair`, the shield key's expiry and the new signing
+  arguments; bond reset follows v602 on every mechanism. The 24 failing tests pass.
+- **B3, Real-mode registration** (D13 amended, LIMITATIONS B20): `register_limit`,
+  unshielded, through the SDK's private substrate layer, with tripwire tests.
+- **B4, Real's baseline is the official localnet v602**
+  ([capture run 51949666480](https://github.com/Paulo-byt/localnet-lite/actions/runs/51949666480),
+  digest `d927a972…4d82ae`); Lite reports spec 602. Parity runs, in order:
+
+  | Run | Commit | Result | Ported after it |
+  |---|---|---|---|
+  | [51950221317](https://github.com/Paulo-byt/localnet-lite/actions/runs/51950221317) | 8890910 | stake and pools 10 rao an epoch off; no-permit weights `BadRequest` on v602 | the per-block emission split (76adb42), v602's weight pre-check (a704407) |
+  | [51969775382](https://github.com/Paulo-byt/localnet-lite/actions/runs/51969775382) | 0b83a03 | emissions match; the owner's stake 8 to 11 rao short; staking one block late after a refusal | the dividend take split (bc0f14a); a refused call produces no block (b6c36be) |
+  | [51971800190](https://github.com/Paulo-byt/localnet-lite/actions/runs/51971800190) | b6c36be | PARITY in all but staking: the owner's stake 6 rao off, the validator's 4 | the validator budget across validators (29afec7) |
+  | [51974022609](https://github.com/Paulo-byt/localnet-lite/actions/runs/51974022609) | 29afec7 | **PARITY everywhere**, 0 expected differences: basic 45, commit_reveal 45, many_miners 86, multi_subnet 54, no_permit_validator 58, staking 63, remote link 45 | |
+
+  Not ported, listed in LIMITATIONS: the drand reveal-round check (B18) and the staking,
+  serving and delegate-take guards (B19).
+- **Memory, re-measured on 0.4.0** (laptop, two runs): 160.3 and 159.8 MB for chain, miner
+  and validator (sum of each process's peak), lnl-state 28.8 and 28.6 MB
+  ([ram_0.4.0.md](evidence/ram_0.4.0.md)). README says "about 160 MB".
+- **Install commands:** README, QUICKSTART and the site keep core 0.1.14 (r5) until 0.4.0 is
+  on PyPI; Fresh user and Install from the index use r10.
+- **B7 docs:** D13, D22, D23, D24 updated; D28 (the pin) and D29 (the Windows wheel) added;
+  CHANGELOG.

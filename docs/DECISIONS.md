@@ -899,6 +899,12 @@ stays unexplained. Every multi-mechanism, in-process and Action change left the 
 unchanged. In-process mode (D26) peaks at about 65 MB in one process for a whole scenario,
 against about 112 MB for a scenario's client and its lnl-state.
 
+**Update, 26 Dec 2026 (0.4.0).** The pin moved to `bittensor-core==0.1.24` with
+`bittensor==11.3.17` (D28); the Windows wheel is release r10, built without the prover (D29).
+Re-measured on 0.4.0: about 160 MB for chain, miner and validator (sum of each process's peak,
+two laptop runs at 160.3 and 159.8 MB; lnl-state 28.8 and 28.6 MB;
+[ram_0.4.0.md](evidence/ram_0.4.0.md)).
+
 ---
 
 ## D23. Python 3.11 to 3.13 on Linux and macOS; Windows stays 3.13 (2026-12-04; amends D6)
@@ -920,6 +926,9 @@ SDK jobs too (`sdk-extra`: the suite with the SDK, the scaffold, every scenario)
 `install` job and **Install from the index** install on 3.11 and 3.12 on Linux and macOS as
 well as 3.13 everywhere. Re-locking for the wider range changed no locked version; it only
 added the cp311 and cp312 wheels of the same versions.
+
+**Still true on 0.4.0 (26 Dec 2026).** bittensor 11.3.17's `keyfiles.py` still calls
+`os.fchmod` (line 172), so the Windows rule stands.
 ---
 
 ## D24. Mainnet runs the same epoch code; Lite's Yuma replays it (2026-12-05)
@@ -967,9 +976,15 @@ fold, which Lite selects by the capture's spec (D27). What Lite matches on v602:
   total less the take (bc0f14a). Parity run 51950221317 found the 10-rao-an-epoch gap;
 - the weights pre-check: a weight call that fails v602's CheckWeights or CheckRateLimits
   guard is refused before inclusion, with no block, fee or events, and an error with no
-  custom code of its own reads as `BadRequest` (a704407, b6c36be).
+  custom code of its own reads as `BadRequest` (a704407, b6c36be);
+- the validator budget across validators: v602 apportions it by largest remainder, weighted by
+  dividend, in account-id order (29afec7). Parity run 51971800190 found the last gap (staking:
+  the owner's stake 6 rao off, the validator's 4).
 
-What Lite doesn't model on v602 is in [LIMITATIONS.md](LIMITATIONS.md) (B18, B19).
+With these, parity run 51974022609 on v602 reports PARITY with 0 expected differences in all
+six scenarios (`basic` 45, `commit_reveal` 45, `many_miners` 86, `multi_subnet` 54,
+`no_permit_validator` 58, `staking` 63 matching) and through the remote link (45) (LIMITATIONS
+L29). What Lite doesn't model on v602 is in [LIMITATIONS.md](LIMITATIONS.md) (B18, B19).
 
 ## D25. Real mode commits weights just after a drand pulse (2026-12-09)
 
@@ -1055,3 +1070,78 @@ v498 still has `weighted_acc_alpha`; v499 to v602 don't. Null subnets already su
 **Why keep both.** The 5 Dec result is dated evidence that other pages cite. Replaying it
 with its own runtime's fold keeps it true, and the two captures together show the change at
 499 from both sides (`tests/test_mechanisms.py`, sn70 on each).
+
+---
+
+## D28. The SDK pin moves to bittensor 11.3.17 and bittensor-core 0.1.24 (2026-12-26; amends D2, D22)
+
+**Decision.** The `sdk` extra pins `bittensor==11.3.17` and `bittensor-core==0.1.24`, both
+uploaded to PyPI on 22 Dec 2026, the newest releases when 0.4.0 started; 11.3.17 requires
+`bittensor-core>=0.1.24,<0.2.0`. Real's baseline moves with it to the official localnet v602
+image (D24 update).
+
+**Why.** Staying on 11.3.7 would leave Lite testing subnets against an SDK and a runtime that
+new subnet code no longer uses: 11.3.17 changed how registration is sent, and the official
+localnet image it runs against is v602 (capture run 51949666480).
+
+**What changed in the SDK, and what Lite does about it.**
+- `BurnedRegister` now always sends a MEV-shielded `register_limit` with a `limit_price` (Burn
+  plus 5% unless given). Lite applies `register_limit` as v602's `do_register_limit`
+  (`RegistrationPriceLimitExceeded` above the limit). Real mode registers unshielded through
+  the SDK's private layer (D13, amended 26 Dec).
+- Shielded submission reserves the carrier's and the inner extrinsic's nonces together
+  (`reserve_nonce_pair`) and reads the shield key's expiry. Lite answers both, and includes a
+  carrier in the very next block, so its key is always still valid.
+- New signing arguments (era, spec) are accepted and only checked: Lite has no eras or runtime
+  upgrades.
+- `system_chainType` answers `"Local"`, as the official localnet's chain spec does.
+
+**Bond reset.** v602's `reset_bonds_for_subnet` takes the uid out of every bond row of every
+mechanism and removes a row left empty. The 497 port (24e1fc7b's `do_reset_bonds`) covered
+mechanism 0 only and kept empty rows; Lite now follows v602.
+
+**On Windows**, 0.1.24 has no wheel on PyPI and the full build doesn't compile with MSVC, so
+the Windows wheel is built without the prover (D29).
+
+**Evidence.** The 24 tests that failed on the new SDK pass: the full suite with the SDK passes
+on the laptop (Windows, 1,129 passed, 3 skipped at 29afec7). Parity on v602:
+run 51974022609 (D24 update).
+
+---
+
+## D29. The Windows bittensor-core 0.1.24 wheel is built without the local PQ prover (2026-12-26; amends D5)
+
+**Decision.** The Windows wheel (release `bittensor-core-0.1.24-win_amd64-r10`) is built from
+the official PyPI sdist with bittensor-core's default features minus `pq-prover`, plus one
+line added to `sdk/bittensor-core-py/Cargo.toml` that turns on `risc0-zkvm-platform`'s
+`export-syscalls` feature. No code is changed.
+
+**Why.**
+- The full build fails under MSVC: risc0-sys's bundled poolSTL breaks on `std::min`/`std::max`
+  (C2589), then risc0-circuit-keccak's build script writes unescaped Windows paths
+  ([run 51892055260](https://github.com/Paulo-byt/localnet-lite/actions/runs/51892055260)).
+- Without `pq-prover` it compiles but doesn't link: `risc0-zkvm-platform` declares
+  `sys_alloc_aligned` as an extern unless `export-syscalls` is on, and only the prover build
+  turns it on ([run 51903357848](https://github.com/Paulo-byt/localnet-lite/actions/runs/51903357848)).
+  The added line turns on the same host stub the prover build already gets.
+- The prover is used only by the SDK's PQ seed-migration commands. Localnet Lite never calls
+  them, and the SDK checks for the prover first: with this wheel they stop with "this
+  bittensor-core build has no local PQ prover" (`bittensor/seed_migration.py`). Nothing else
+  needs it.
+- Patching the two RISC Zero crates' build scripts (the alternative) would change upstream
+  code. The 0.3.5 fallback (stay on 11.3.7) would leave the pin behind.
+
+**How it's kept honest.**
+- The sdist's sha256 (`586db320…e623c3`) is checked against `uv.lock` and PyPI before the
+  change; the change is made by `spikes/windows_wheel/source_change.py`, which adds exactly
+  that line or refuses (`tests/test_source_change.py`), and ships as `source-changes.diff`.
+- Built by [run 51924077543](https://github.com/Paulo-byt/localnet-lite/actions/runs/51924077543)
+  at commit b332f31, attested, and published by the maintainer on 26 Dec 2026:
+  `bittensor_core-0.1.24-cp310-abi3-win_amd64.whl`, 7,133,704 bytes (6.8 MiB), sha256
+  `3bda415aaf96642b35415aa1352bb264d661965e56a2d17f0fe1605e1a67205b`. The release notes say
+  both changes. (PyPI's Linux and macOS arm64 0.1.24 wheels, with the prover, are 49 to 52
+  MiB; 0.1.14's were about 5 MiB.)
+- On the laptop, in a fresh venv with this wheel and the SDK, the full suite passes (1,129
+  passed, 3 skipped at 29afec7).
+- Drafted, not filed: `docs/UPSTREAM_ISSUE_RISC0_SYS_MINMAX.md`,
+  `UPSTREAM_ISSUE_RISC0_KECCAK_PATHS.md`, `UPSTREAM_ISSUE_CORE_NO_PROVER_LINK.md`.

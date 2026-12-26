@@ -28,12 +28,12 @@ installable after that is a real failure; don't bump the version for a stale ind
 
 ## 0. bittensor-core is pinned (D22)
 
-`bittensor==11.3.7` depends on `bittensor-core` without an exact version, and PyPI now has
-0.1.15. So the `sdk` extra pins `bittensor-core==0.1.14` too: the version CI tests on every
-OS, and the only one with this project's attested Windows wheel. On Windows the install
-still needs `--find-links` to that wheel's release, and `--only-binary bittensor-core` so
-that nothing is ever compiled. The weekly drift job warns when a newer bittensor-core is
-out, and says whether it has a Windows wheel.
+`bittensor` depends on `bittensor-core` without an exact version. So the `sdk` extra pins
+`bittensor-core` exactly too (the versions are in `pyproject.toml` only; D22, D28): the
+version CI tests on every OS, and the one with this project's attested Windows wheel. On
+Windows the install still needs `--find-links` to that wheel's release, and
+`--only-binary bittensor-core` so that nothing is ever compiled. The nightly Upstream watch
+says when a newer bittensor-core is out, and whether its Windows wheel builds.
 
 ## 1. Register the trusted publishers (once, in a browser)
 
@@ -92,7 +92,7 @@ On Windows (PowerShell), step 2 also takes this project's attested `bittensor-co
 uv venv --seed --python 3.13 $env:TEMP\lnl-test; & $env:TEMP\lnl-test\Scripts\Activate.ps1
 pip install --no-deps --index-url https://test.pypi.org/simple/ "localnet-lite==0.1.0"
 pip install "localnet-lite[sdk]==0.1.0" --only-binary bittensor-core `
-  --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
+  --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.24-win_amd64-r10
 lnl --version; lnl doctor
 ```
 

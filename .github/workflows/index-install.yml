@@ -45,7 +45,7 @@ jobs:
       INDEX: ${{ inputs.index }}
       VERSION: ${{ inputs.version }}
       PYV: ${{ matrix.python }}
-      FIND_LINKS: https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
+      FIND_LINKS: https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.24-win_amd64-r10
     steps:
       # no checkout: only what the index serves, as a user has
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0

@@ -103,6 +103,10 @@ jobs:
       - name: import bittensor + offline smoke test (wallet files on Windows)
         run: uv run python spikes/windows_wheel/offline_smoke.py | tee smoke.txt
 
+      - name: Built without the local PQ prover, as D29 records
+        run: |
+          uv run python -c "import bittensor_core as c; gone=[f for f in ('migrate_proof','prove_mnemonic_migration','prove_ledger_migration','prove_evm_migration') if hasattr(c, f)]; assert not gone, gone; print('no local PQ prover in this wheel')"
+
       - name: SDK-dependent tests (dev keys) on Windows
         run: uv run pytest -rs tests/test_dev_keys.py
 
@@ -137,10 +141,18 @@ jobs:
           built by this repository's workflow from the official PyPI sdist. Not published by the
           bittensor maintainers.
 
+          **Two changes from the published build, no code changed (DECISIONS.md D29):**
+          - Built without the default \`pq-prover\` feature (the local PQ seed-migration prover),
+            whose RISC Zero dependencies don't build with MSVC. The SDK's seed-migration commands
+            report "this bittensor-core build has no local PQ prover"; nothing else uses it.
+          - One line added to \`sdk/bittensor-core-py/Cargo.toml\` turns on risc0-zkvm-platform's
+            \`export-syscalls\` feature (the host stub the prover build already gets), so the
+            library links on Windows. The exact change is \`source-changes.diff\`.
+
           - Source sdist: ${SDIST_URL}
-          - Source sha256 (checked against uv.lock and PyPI before building): \`${SDIST_SHA}\`
+          - Source sha256 (checked against uv.lock and PyPI before the change and the build): \`${SDIST_SHA}\`
           - Built at commit ${GITHUB_SHA} by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
-          - Supply-chain record: \`git-deps.md\`, \`build-record.md\`, \`cargo-lock.diff\`
+          - Supply-chain record: \`git-deps.md\`, \`build-record.md\`, \`cargo-lock.diff\`, \`source-changes.diff\`
 
           ## Verify before installing
 
@@ -155,5 +167,5 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "bittensor-core ${CORE} for Windows (win_amd64), build ${GITHUB_RUN_NUMBER}" \
             --notes-file notes.md \
-            "$WHL" SHA256SUMS git-deps.md build-record.md cargo-lock.diff
+            "$WHL" SHA256SUMS git-deps.md build-record.md cargo-lock.diff source-changes.diff
           echo "Draft release: $(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url -q .url)" | tee -a "$GITHUB_STEP_SUMMARY"

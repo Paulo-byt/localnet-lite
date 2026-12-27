@@ -1343,3 +1343,36 @@ Worked on the throwaway branch `b4-v602-capture`; it lands on main when everythi
 
 - `version = "0.4.0"`; CHANGELOG headed 0.4.0. The public install commands stay on r5 until
   the owner publishes 0.4.0 to PyPI.
+
+## 0.4.0 on TestPyPI (26 to 27 Dec)
+
+- **Release commit `91494c6`:** CI ([run 51987145842](https://github.com/Paulo-byt/localnet-lite/actions/runs/51987145842)), Real mode and parity
+  ([run 51987145841](https://github.com/Paulo-byt/localnet-lite/actions/runs/51987145841)), Fresh user, Action, macOS, Soak and Landing page
+  passed on the first attempt. Fresh user's Windows `docs` job ran the package install as
+  published (PyPI's 0.3.4 with r5), as docs/CI.md says; Linux and macOS installed the
+  commit's 0.4.0 wheel.
+- **Nightly on `91494c6`:** CI ([run 52093226521](https://github.com/Paulo-byt/localnet-lite/actions/runs/52093226521)) passed on attempt 3
+  (`test (macos-latest, 3.11)` got no runner on attempts 1 and 2). Fresh user
+  ([run 52096269483](https://github.com/Paulo-byt/localnet-lite/actions/runs/52096269483)) passed on attempt 3: `install (ubuntu-latest, pip, 3.12)`
+  got HTTP 503 from raw.githubusercontent.com on attempt 1, and macOS jobs got no runner on
+  attempts 1 and 2. Upstream watch ([run 52101380049](https://github.com/Paulo-byt/localnet-lite/actions/runs/52101380049)) passed.
+- **Earlier, on `b0d9ad7`:** Action's macOS job got no runner on attempts 1 and 2 (the
+  commit was superseded by `91494c6`, whose Action passed, macOS included).
+- **Publish to PyPI** (TestPyPI, [run 51989897765](https://github.com/Paulo-byt/localnet-lite/actions/runs/51989897765)): attempt 1,
+  `sdk-mock-probe` got HTTP 503 fetching upstream's FakeSubstrate (its pinned sha256 still
+  matches) and 8 macOS jobs got no runner, so nothing was built. Attempt 2 (only the failed
+  jobs, 13:22 UTC 27 Dec): 2 macOS jobs got no runner. Attempt 3 (14:25 UTC): every job
+  passed, and the wheel (sha256 `6b381acc…`) and sdist were uploaded. The `tag` job was
+  skipped, as it is for TestPyPI.
+- **Install from the index** (TestPyPI, 0.4.0, [run 52123398922](https://github.com/Paulo-byt/localnet-lite/actions/runs/52123398922)): 5 of 7 on
+  attempt 1; the two macOS jobs (3.11, 3.12) got no runner and passed on attempt 2. All 7 got
+  localnet-lite 0.4.0, bittensor 11.3.17 and bittensor-core 0.1.24, and each ran `lnl fork
+  load --sample`, `lnl why`, `lnl warp` and `lnl why` from the installed package: 7 OK, none
+  skipped.
+- **The laptop, with the TestPyPI wheel** (its sha256 matches TestPyPI's): a new venv,
+  binary-only with r10: `lnl --version` 0.4.0, `lnl doctor` ("Lite uses up to 168 MB"), the
+  same fork, warp and why check (OK), `lnl up`, `status` (lnl-state 28.4 MB), `down`, and no
+  process left from the venv.
+- **The public docs switch** for the publish step is ready (PUBLISHING.md section 0), not
+  pushed.
+- Stopped before the real PyPI.

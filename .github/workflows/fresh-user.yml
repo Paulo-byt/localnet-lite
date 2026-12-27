@@ -77,14 +77,12 @@ jobs:
       # and wallet folder). A fresh runner has none; this fails if the docs leave one.
       - name: ~/.bittensor before the docs (must be absent)
         run: test ! -e "$HOME/.bittensor" || { echo "::error::~/.bittensor exists before the docs ran"; exit 1; }
-      # Until 0.4.0 is on PyPI, the docs' package install on Windows names release r5 (core
-      # 0.1.14, what the 0.3.4 on PyPI needs). This commit's wheel needs core 0.1.24 (r10), so
-      # on Windows those blocks run as published: PyPI's release with r5, what a user gets
-      # today. The install job tests this commit's wheel on Windows with r10. The publish step
-      # (PUBLISHING.md) moves the docs to r10 and sets this back to false.
+      # "true" only while the docs' Windows install names an older bittensor-core release than
+      # this commit pins, before a release is on PyPI (PUBLISHING.md section 0): then those
+      # blocks run as published. Set back to "false" in the publish step.
       - name: Which package the docs' install blocks get
         env:
-          DOCS_AS_PUBLISHED_ON_WINDOWS: "true"
+          DOCS_AS_PUBLISHED_ON_WINDOWS: "false"
         run: |
           if [ "$RUNNER_OS" = Windows ] && [ "$DOCS_AS_PUBLISHED_ON_WINDOWS" = true ]; then
             echo "DOC_WHEEL_ARGS=" >> "$GITHUB_ENV"

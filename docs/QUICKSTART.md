@@ -24,7 +24,7 @@ it); `--only-binary bittensor-core` makes sure nothing is ever compiled.
 ```powershell quickstart
 uv venv --python 3.13
 uv pip install "localnet-lite[sdk]" --only-binary bittensor-core `
-  --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
+  --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.24-win_amd64-r10
 .venv\Scripts\activate
 ```
 
@@ -32,17 +32,21 @@ If PowerShell says running scripts is disabled, run
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again.
 
 **Verify the Windows wheel (optional).** Upstream ships no Windows wheel for the SDK's native
-part, so this project builds one in CI from the official PyPI sdist, unmodified, and
-publishes it with checksums and a build-provenance attestation
-([release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5),
+part, so this project builds one in CI from the official PyPI sdist (SHA-256 checked) and
+publishes it with checksums and a build-provenance attestation. It has two recorded changes,
+no code changed: it is built without the optional local PQ seed-migration prover
+(`pq-prover`), whose RISC Zero dependencies don't build with MSVC, and one line in
+`sdk/bittensor-core-py/Cargo.toml` turns on `risc0-zkvm-platform`'s `export-syscalls`
+feature so it links on Windows (`source-changes.diff` in the release; DECISIONS.md D29)
+([release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.24-win_amd64-r10),
 [windows-wheel.yml](https://github.com/Paulo-byt/localnet-lite/blob/main/.github/workflows/windows-wheel.yml)).
 To check a downloaded copy (each line ending in a backtick continues on the next):
 
 ```powershell
-# bittensor_core-0.1.14-cp310-abi3-win_amd64.whl
-# SHA256 33af82f5ef739b00d0e7e8bfb81a459ea18802247722f3ad8bf4d4add68690d9
+# bittensor_core-0.1.24-cp310-abi3-win_amd64.whl
+# SHA256 3bda415aaf96642b35415aa1352bb264d661965e56a2d17f0fe1605e1a67205b
 gh attestation verify `
-  bittensor_core-0.1.14-cp310-abi3-win_amd64.whl `
+  bittensor_core-0.1.24-cp310-abi3-win_amd64.whl `
   --repo Paulo-byt/localnet-lite `
   --signer-workflow `
   Paulo-byt/localnet-lite/.github/workflows/windows-wheel.yml

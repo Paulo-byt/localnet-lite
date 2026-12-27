@@ -28,7 +28,7 @@ the `lnl` tool, without the bittensor SDK. The full install adds the `[sdk]` ext
 pip install "localnet-lite[sdk]" --only-binary bittensor-core
 ```
 
-On Windows, add `--find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5`
+On Windows, add `--find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.24-win_amd64-r10`
 (upstream has no Windows wheel for the SDK's native part; [below](#windows)). Python 3.11 to
 3.13 on Linux and macOS; 3.13 on Windows.
 
@@ -42,7 +42,7 @@ package, in a new folder:
 ```powershell readme
 uv venv --python 3.13
 uv pip install "localnet-lite[sdk]" --only-binary bittensor-core `
-  --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.14-win_amd64-r5
+  --find-links https://github.com/Paulo-byt/localnet-lite/releases/expanded_assets/bittensor-core-0.1.24-win_amd64-r10
 uv run lnl up
 ```
 
@@ -206,7 +206,7 @@ Each claim links to the run or file that shows it.
 | Chain + miner + validator together use about 160 MB of RAM: the sum of each process's peak resident memory while the reference subnet runs two rounds at 0.25 s blocks. The chain process alone (`lnl-state`, the memory `lnl status` shows) peaks at 28 to 29 MB | [measured on 0.4.0, 26 Dec](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/evidence/ram_0.4.0.md) on a Windows 11 laptop, two runs: 160.3 and 159.8 MB (lnl-state 28.8 and 28.6 MB); no process left behind. windows-latest CI: 167.7 MB, which `lnl doctor` uses as its floor. 0.3.x measured about 170 MB ([DECISIONS.md D9](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md#d9-measured-lite-ram-doctors-threshold-2026-11-29-supersedes-d4s-20-gb)) |
 | Every scenario, and a freshly scaffolded subnet's, runs end to end on Lite on Windows with the real SDK (7 of 7) | [CI: sdk-windows, 4 Dec](https://github.com/Paulo-byt/localnet-lite/actions/runs/47337527199/job/145056600790) |
 | The miner and validator run natively on Windows (for development) | [CI: sdk-windows](https://github.com/Paulo-byt/localnet-lite/actions/workflows/ci.yml) |
-| A Windows build of `bittensor-core`, built in CI from the official sdist, with checksums and a provenance attestation | [release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.14-win_amd64-r5), [windows-wheel.yml](https://github.com/Paulo-byt/localnet-lite/blob/main/.github/workflows/windows-wheel.yml) |
+| A Windows build of `bittensor-core`, built in CI from the official sdist, with checksums and a provenance attestation | [release](https://github.com/Paulo-byt/localnet-lite/releases/tag/bittensor-core-0.1.24-win_amd64-r10), [windows-wheel.yml](https://github.com/Paulo-byt/localnet-lite/blob/main/.github/workflows/windows-wheel.yml) |
 | Published on PyPI with full provenance: the wheel and sdist were built and uploaded by this repository's `publish-pypi.yml` through trusted publishing (no API token), each with a signed attestation, and the published version installs and runs on all three OSes | [PyPI](https://pypi.org/project/localnet-lite/), [publish run](https://github.com/Paulo-byt/localnet-lite/actions/runs/47423288981), [install check](https://github.com/Paulo-byt/localnet-lite/actions/runs/47425723913) |
 | Checked nightly against the newest bittensor SDK, bittensor-core and official localnet image: the full suite on Linux and Windows, parity, a mainnet replay sample and the SDK's chain-call trace; a failure opens one public issue | [Upstream watch runs](https://github.com/Paulo-byt/localnet-lite/actions/workflows/upstream-watch.yml), [CI.md](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/CI.md#upstream-watch-the-newest-sdk-and-localnet-image-nightly) |
 | The docs work as written | [fresh-user](https://github.com/Paulo-byt/localnet-lite/actions/workflows/fresh-user.yml) |

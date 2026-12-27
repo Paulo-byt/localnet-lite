@@ -1376,3 +1376,13 @@ Worked on the throwaway branch `b4-v602-capture`; it lands on main when everythi
 - **The public docs switch** for the publish step is ready (PUBLISHING.md section 0), not
   pushed.
 - Stopped before the real PyPI.
+- **`34f6a8e`** (the README's disclosure fix and this record): every workflow passed; Action's
+  macOS job got no runner on attempts 1 and 2 and passed on attempt 3
+  ([run 52145033180](https://github.com/Paulo-byt/localnet-lite/actions/runs/52145033180)).
+
+## 0.4.0 to PyPI: the docs switch
+
+- README, QUICKSTART and the landing page move to the r10 Windows wheel, and Fresh user's
+  interim rule is off (PUBLISHING.md section 0). README is the package's PyPI page, and the
+  `pypi` environment publishes only from `main`, so this commit goes to `main` first and 0.4.0
+  is published from it.

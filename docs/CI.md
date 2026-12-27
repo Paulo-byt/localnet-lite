@@ -30,13 +30,12 @@ calling CI and Fresh user with `set: macos`. The full matrix runs nightly (CI at
 Fresh user at 03:37 UTC), and inside the **Publish to PyPI** workflow, which must pass it
 before it builds anything.
 
-**Until 0.4.0 is on PyPI (from 26 Dec 2026).** Fresh user's `docs` job normally runs the
-docs' package install with the wheel built from the commit. On Windows those blocks name
-release r5 (bittensor-core 0.1.14, which the 0.3.4 on PyPI needs), and the commit's wheel needs
-0.1.24, so on Windows the `docs` job runs them as published, from PyPI with r5, and says so in
-its summary (`DOCS_AS_PUBLISHED_ON_WINDOWS`). The `install` job still tests the commit's wheel
-on Windows, with r10, and the clone steps use r10. The publish step moves the docs to r10 and
-turns this off (PUBLISHING.md).
+**From 26 Dec 2026 until 0.4.0 was on PyPI** (`DOCS_AS_PUBLISHED_ON_WINDOWS`, now off), Fresh
+user's `docs` job, which normally runs the
+docs' package install with the wheel built from the commit, ran it on Windows as published
+(PyPI's 0.3.4 with release r5), because the docs named r5 and the commit's wheel needs
+bittensor-core 0.1.24. The `install` job tested the commit's wheel on Windows with r10
+throughout.
 
 ## A job GitHub never ran is not a failure; a job that failed is
 

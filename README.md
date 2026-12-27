@@ -300,12 +300,12 @@ Our work is the port, its tests, the parity checks against the official localnet
 replay checks, and the tool around it: the CLI, Real mode, fork, warp and why, the pytest
 fixtures, the GitHub Action and the Windows wheel build.
 
-**Used, not written** (each unmodified, under its own licence):
+**Used, not written** (each under its own licence, and unmodified except where its row says):
 
 | What | Licence | How we use it |
 |---|---|---|
 | bittensor SDK | Apache-2.0 | A dependency; the version is pinned in one place, the `sdk` extra in [pyproject.toml](https://github.com/Paulo-byt/localnet-lite/blob/main/pyproject.toml) |
-| bittensor-core (the SDK's native part) | Apache-2.0 | Its PyPI sdist, compiled for Windows in our CI ([windows-wheel.yml](https://github.com/Paulo-byt/localnet-lite/blob/main/.github/workflows/windows-wheel.yml)) and published with checksums and an attestation |
+| bittensor-core (the SDK's native part) | Apache-2.0 | Its PyPI sdist, compiled for Windows in our CI ([windows-wheel.yml](https://github.com/Paulo-byt/localnet-lite/blob/main/.github/workflows/windows-wheel.yml)) and published with checksums and an attestation. 0.1.14 (release r5) is unmodified. 0.1.24 (release r10) is built without the optional `pq-prover` feature, with one line added to its Cargo manifest so it links under MSVC; no code changed ([D29](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md)) |
 | Official subtensor localnet image (`ghcr.io/raofoundation/subtensor-localnet`, pinned by digest) | Apache-2.0 | Real mode and CI's parity checks |
 | subtensor's `FakeSubstrate` test harness | Apache-2.0 | Fetched by CI at the same commit and checked by SHA-256, not copied in |
 | typer, rich, pydantic, PyYAML | MIT | Dependencies |

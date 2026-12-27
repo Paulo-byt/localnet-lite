@@ -39,9 +39,10 @@ says when a newer bittensor-core is out, and whether its Windows wheel builds.
 keep the old Windows release until the new version is on PyPI, because PyPI's current
 release still needs the old core. In one commit, right after the PyPI publish:
 
-1. README (install line, `readme` block, "Used, not written" release row), `site/index.html`
-   and QUICKSTART's `quickstart` block and wheel note: the r5 release → r10, the 0.1.14 wheel
-   and its SHA-256 → 0.1.24's, and QUICKSTART's note says the wheel's two recorded changes (D29).
+1. README (install line, `readme` block, the Windows build's release row in the evidence
+   table), `site/index.html`, and QUICKSTART's `quickstart` block and wheel note: the r5
+   release → r10, the 0.1.14 wheel and its SHA-256 → 0.1.24's, and QUICKSTART's note says the
+   wheel's two recorded changes (D29).
 2. `tests/test_docs.py`: `DOCS_FIND_LINKS` back to `FIND_LINKS`; `tests/test_site.py`: the
    release and SHA-256 it expects.
 3. `.github/workflows/fresh-user.yml`: `DOCS_AS_PUBLISHED_ON_WINDOWS` to `"false"`.

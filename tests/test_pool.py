@@ -70,6 +70,23 @@ def test_shares_follow_moving_prices() -> None:
     assert pool.tao_emission(TAO, pool.ONE) == TAO
 
 
+def test_shares_are_price_over_total_with_no_second_renormalization() -> None:
+    """The 1-rao multi_subnet case (Real mode run 52270100685, D31): on the block where it
+    diverged, moving prices 16, 11 and 3 (I96F32 bits), gate bar 1.0 and 1 TAO to share.
+    Spec 602 gives subnet 2 a share of 14797296376596570900 and so 802163043 rao. A second
+    renormalization of the shares, as Lite's earlier port did, gave 802163044."""
+    shares = pool.emission_shares({2: 16, 3: 11, 4: 3})
+    total = (16 + 11 + 3) << 32
+    assert shares == {n: (m << 32 << 64) // total for n, m in {2: 16, 3: 11, 4: 3}.items()}
+    gated = pool.gate(shares, pool.ONE)
+    assert gated[2] == 14_797_296_376_596_570_900
+    emitted = {n: pool.tao_emission(TAO, s) for n, s in gated.items()}
+    assert emitted == {2: 802_163_043, 3: 196_696_248, 4: 1_140_707}
+    weight = sum(shares.values())
+    twice = {n: (s << 64) // weight for n, s in shares.items()}  # the old port
+    assert pool.tao_emission(TAO, pool.gate(twice, pool.ONE)[2]) == 802_163_044
+
+
 def emitting_chain():
     ch = Chain(load_defaults())
     r = ch.op_submit("SubtensorModule", "register_network", {"hotkey": HOT_B}, C)

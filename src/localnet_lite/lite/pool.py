@@ -71,15 +71,16 @@ def next_moving_price(
 
 
 def emission_shares(moving_i96f32: dict[int, int]) -> dict[int, int]:
-    """subnet_emissions.rs get_shares for subnets with MinerBurned 0: each subnet's moving
-    price over their sum (0 when the sum is 0), renormalized by `scale_price_shares_by_miner_burn`.
-    The emission gate then changes nothing for one subnet (its share renormalizes back to 1);
-    for several, `gate` below applies it."""
+    """subnet_emissions.rs (spec 602) evaluate_emission_gate, its fast path (the localnet's
+    FlowPriceMaturityLambda 0 and FlowGateEnabled false): each subnet's moving price over their
+    sum (0 when the sum is 0), and nothing more. Lite's earlier port renormalized these shares
+    a second time (`scale_price_shares_by_miner_burn`), which spec 602 doesn't do; that put
+    a subnet's TAO emission 1 rao off on some blocks (D31). The emission gate then changes
+    nothing for one subnet (its share renormalizes back to 1); for several, `gate` below
+    applies it."""
     prices = {n: m << 32 for n, m in moving_i96f32.items()}
     total = sum(prices.values())
-    shares = {n: (p << 64) // total if total else 0 for n, p in prices.items()}
-    weight = sum(shares.values())
-    return {n: (s << 64) // weight for n, s in shares.items()} if weight else shares
+    return {n: (p << 64) // total if total else 0 for n, p in prices.items()}
 
 
 # -- substrate-fixed v0.6.0 transcendental ln / exp on I32F32 (the emission gate's power) ---

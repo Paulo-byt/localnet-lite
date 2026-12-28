@@ -1192,3 +1192,45 @@ the same jobs, Pythons and installers. No label used here is retired.
 
 **Revisit** when `macos-latest` gets runners reliably, or when GitHub announces a retirement
 date for macOS 15.
+
+## D31. A subnet's TAO share is its moving price over the total, with no second renormalization (2026-12-28; amends D24)
+
+**Decision.** `pool.emission_shares` returns each subnet's moving price over the sum of them,
+as spec 602's `evaluate_emission_gate` does on its fast path (the localnet has
+`FlowPriceMaturityLambda` 0 and `FlowGateEnabled` false), and nothing more. Lite's earlier port
+divided the shares by their sum a second time, the step it called
+`scale_price_shares_by_miner_burn`. Spec 602 has no such step.
+
+**Why.** Real mode on `d13a423`
+([run 52270100685](https://github.com/Paulo-byt/localnet-lite/actions/runs/52270100685)):
+`parity (multi_subnet)` gave 52 matching and 2 differing. Pool `alpha_in` was 947385847948 on Lite
+and 947385847949 on Real. Pool `tao_in` was 1055536138953 on Lite and 1055536138952 on Real. The
+rival and third pools matched. A diagnostic run on a throwaway branch
+([52278253078](https://github.com/Paulo-byt/localnet-lite/actions/runs/52278253078)) ran
+`multi_subnet` six times. It recorded each block's pool on Real (`tools/pool_history.py`) and on
+Lite replayed at Real's offsets (`tools/lite_pool_trace.py`). Four runs matched and two differed:
+- Rep 2 gave the same values as 52270100685.
+- Rep 5 differed in `tao_in` only: 1053411378987 on Lite, 1053411378986 on Real.
+
+In both, the scenario subnet's pool matched Real block by block, except that the registration
+burn landed one block later in Lite's trace (with the same amount). It matched up to one block
+where Lite's `SubnetExcessTao` was 802163044 and Real's was 802163043. After that block, every
+block changed both pools by the same amount. On that block:
+- The moving prices were 16, 11 and 3 (I96F32 bits), the gate bar was 1.0 and 1 TAO was shared.
+- Spec 602 gives subnet 2 a share of 14797296376596570900 (U64F64 bits), so 802163043 rao.
+- The second division raised that share by 1616061367 bits, so the floor gave 802163044 rao.
+
+Whether a block lands on such a floor depends on where the scenario's blocks fall, and that
+varies with Real's timing. That is why it showed in 2 of 6 runs.
+
+The Real side was checked too, for something Lite doesn't model. On every block, root's
+SubnetTAO was 0, the balancer reservoirs were 0 and SwapBalancer was 0.5. So neither a root
+proportion nor `adjust_protocol_liquidity` played a part. The gate bar is computed as spec 602
+computes it.
+
+**Evidence.**
+- Replaying all seven recorded runs on Lite with the fix gives 54 matching and 0 differing in
+  each. With the old code, 52270100685's replay gives its two differences exactly.
+- `tests/test_pool.py::test_shares_are_price_over_total_with_no_second_renormalization` uses the
+  diverging block's values above.
+- Parity on the fix: see docs/PROGRESS.md.

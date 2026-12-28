@@ -1386,3 +1386,33 @@ Worked on the throwaway branch `b4-v602-capture`; it lands on main when everythi
   interim rule is off (PUBLISHING.md section 0). README is the package's PyPI page, and the
   `pypi` environment publishes only from `main`, so this commit goes to `main` first and 0.4.0
   is published from it.
+
+## 0.4.0 to PyPI: macOS 15 and the 1-rao parity fix (28 Dec)
+
+- **The first PyPI publish** ([run 52169070444](https://github.com/Paulo-byt/localnet-lite/actions/runs/52169070444), on `04b5f95`)
+  never got runners for all its macOS jobs (attempts 1 to 4). It was cancelled with nothing
+  uploaded; PyPI still has 0.3.4. macOS jobs now request `macos-15` (`d13a423`, D30).
+- **On `d13a423`:** CI, Fresh user, Soak and Landing page passed.
+  - Action ([run 52270100705](https://github.com/Paulo-byt/localnet-lite/actions/runs/52270100705)):
+    `action (macos-15)` got no runner on attempts 1 and 2 and passed on attempt 3.
+  - Real mode and parity ([run 52270100685](https://github.com/Paulo-byt/localnet-lite/actions/runs/52270100685)) failed in
+    `parity (multi_subnet)`: 52 matching, 2 differing. Pool `alpha_in` was 947385847948 on Lite
+    and 947385847949 on Real; pool `tao_in` was 1055536138953 on Lite and 1055536138952 on Real.
+- **The diagnosis** (D31). A throwaway branch ran `multi_subnet` six times and recorded each
+  block's pool on both sides
+  ([run 52278253078](https://github.com/Paulo-byt/localnet-lite/actions/runs/52278253078)).
+  Reps 1, 3, 4 and 6 gave PARITY. Rep 2 gave the same two differences as 52270100685. Rep 5
+  differed in `tao_in` only: 1053411378987 on Lite, 1053411378986 on Real. The traces put the
+  cause on one block, where Lite gave the scenario subnet 802163044 rao of excess TAO and
+  v602 gave 802163043. Lite renormalized the subnets' TAO shares a second time, and v602
+  doesn't. Real's side was checked too: no root stake, empty balancer reservoirs and weights
+  of 0.5 on every block.
+- **The fix** removes the second renormalization. A test uses that block's exact values.
+  Replaying the seven recorded runs on Lite with the fix gives 54 matching and 0 differing in
+  each. With the old code, 52270100685's replay gives its two differences exactly.
+- **Parity on the fix:** `multi_subnet` six times
+  ([run 52283230173](https://github.com/Paulo-byt/localnet-lite/actions/runs/52283230173)):
+  6 of 6 PARITY, 54 matching and 0 differing each.
+- **TestPyPI's 0.4.0** (26 Dec, wheel sha256 `6b381acc…`) was built before D31 and differs
+  from the 0.4.0 that goes to PyPI. Install from the index against PyPI, after the publish,
+  is the check of the fixed build.

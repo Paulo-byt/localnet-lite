@@ -994,6 +994,8 @@ With these, parity run 51974022609 on v602 reports PARITY with 0 expected differ
 six scenarios (`basic` 45, `commit_reveal` 45, `many_miners` 86, `multi_subnet` 54,
 `no_permit_validator` 58, `staking` 63 matching) and through the remote link (45) (LIMITATIONS
 L29). What Lite doesn't model on v602 is in [LIMITATIONS.md](LIMITATIONS.md) (B18, B19).
+Later runs found `multi_subnet`'s pool 1 rao off in 2 of 6 runs. The cause was a second
+renormalization of the TAO shares, which v602 doesn't do; it is fixed in D31.
 
 ## D25. Real mode commits weights just after a drand pulse (2026-12-09)
 
@@ -1114,7 +1116,7 @@ the Windows wheel is built without the prover (D29).
 
 **Evidence.** The 24 tests that failed on the new SDK pass: the full suite with the SDK passes
 on the laptop (Windows, 1,129 passed, 3 skipped at 29afec7). Parity on v602:
-run 51974022609 (D24 update).
+run 51974022609 (D24 update); `multi_subnet`'s 1-rao case, fixed in D31.
 
 ---
 
@@ -1233,4 +1235,7 @@ computes it.
   each. With the old code, 52270100685's replay gives its two differences exactly.
 - `tests/test_pool.py::test_shares_are_price_over_total_with_no_second_renormalization` uses the
   diverging block's values above.
-- Parity on the fix: see docs/PROGRESS.md.
+- Parity on the fix: `multi_subnet` six times on the throwaway branch
+  ([run 52283230173](https://github.com/Paulo-byt/localnet-lite/actions/runs/52283230173)): 6 of 6
+  PARITY, 54 matching and 0 differing each. Then every scenario on main, in Real mode and
+  parity on this commit (docs/PROGRESS.md).

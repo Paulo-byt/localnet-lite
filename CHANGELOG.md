@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.4.0 (26 Dec 2026)
+## 0.4.0 (28 Dec 2026)
+
+TestPyPI's 0.4.0 (26 Dec) was built before the TAO-share fix below (D31), so it differs from
+PyPI's 0.4.0. PyPI's 0.4.0 is the one to install.
 
 - **bittensor 11.3.17 and bittensor-core 0.1.24** (the `sdk` extra). Lite answers what the
   new SDK sends: `register_limit` (what `BurnedRegister` now sends, refused above its price
@@ -14,7 +17,15 @@
 - **Real's baseline is the official localnet v602 image, and Lite reports runtime spec 602.**
   Lite now matches v602's whole-rao coinbase (each block's emission split, the validator budget
   across validators, the dividend take) and its weight pre-check. All six parity scenarios
-  reach PARITY with 0 expected differences on v602 ([LIMITATIONS L29](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/LIMITATIONS.md)).
+  reach PARITY with 0 expected differences on v602. For `multi_subnet`, that holds every time
+  only with the TAO-share fix below ([LIMITATIONS L29](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/LIMITATIONS.md)).
+- **Each subnet's TAO share is its moving price over the total, as on v602, with no second
+  renormalization.** The second renormalization made Lite give a subnet 1 rao more TAO on
+  some blocks when several subnets emit. It showed as a 1-rao difference in `multi_subnet`'s
+  pool in Real mode runs [52270100685](https://github.com/Paulo-byt/localnet-lite/actions/runs/52270100685)
+  and [52278253078](https://github.com/Paulo-byt/localnet-lite/actions/runs/52278253078) (2 of 6).
+  On the fix, `multi_subnet` reached PARITY 6 of 6
+  ([run 52283230173](https://github.com/Paulo-byt/localnet-lite/actions/runs/52283230173); [D31](https://github.com/Paulo-byt/localnet-lite/blob/main/docs/DECISIONS.md)).
 - **A weight call that v602 refuses at submission is refused at submission on Lite too,** with
   no block, fee or events (too little stake, set too fast, no validator permit, and v602's
   other weight checks). Without a permit it reads `BadRequest`, as on v602; it used to be

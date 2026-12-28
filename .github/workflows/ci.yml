@@ -58,7 +58,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     # a macOS job GitHub never runs (no runner) must not turn the run red; the gate job
     # below fails the run on any real failure, macOS included (scripts/ci_capacity.py)
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    continue-on-error: ${{ matrix.os == 'macos-15' }}
     env:
       UV_PYTHON: ${{ matrix.python }}
     steps:
@@ -115,7 +115,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.sdk-extra) }}
     name: sdk-extra (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    continue-on-error: ${{ matrix.os == 'macos-15' }}
     env:
       UV_PYTHON: ${{ matrix.python }}
     steps:

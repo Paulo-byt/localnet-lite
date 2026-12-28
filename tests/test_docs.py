@@ -211,7 +211,7 @@ def test_index_install_runs_the_publishing_commands() -> None:
     assert workflow.count("--no-cache-dir") == 2
     assert f"FIND_LINKS: {FIND_LINKS}" in workflow
     assert "actions/checkout" not in workflow
-    for os_ in ("ubuntu-latest", "windows-latest", "macos-latest"):
+    for os_ in ("ubuntu-latest", "windows-latest", "macos-15"):
         assert os_ in workflow
 
 
@@ -244,9 +244,9 @@ def test_every_push_still_covers_each_os_and_linux_each_python(key) -> None:
     """Every push runs macOS (on 3.13, in the macOS workflow) and every Python on Linux;
     only macOS's other Pythons wait for the nightly full set (docs/CI.md)."""
     pairs = _matrix_pythons(*key, which="push")
-    assert ("macos-latest", "3.13") in pairs
+    assert ("macos-15", "3.13") in pairs
     assert {("ubuntu-latest", py) for py in ("3.11", "3.12", "3.13")} <= pairs
-    assert {py for os_, py in pairs if os_ == "macos-latest"} == {"3.13"}
+    assert {py for os_, py in pairs if os_ == "macos-15"} == {"3.13"}
 
 
 @pytest.mark.parametrize(
@@ -261,7 +261,7 @@ def test_every_push_still_covers_each_os_and_linux_each_python(key) -> None:
 def test_ci_covers_every_python_the_package_allows(workflow, job) -> None:
     """D23: 3.11 to 3.13 on Linux and macOS, 3.13 only on Windows, each one run in CI."""
     pairs = _matrix_pythons(workflow, job)
-    for os_ in ("ubuntu-latest", "macos-latest"):
+    for os_ in ("ubuntu-latest", "macos-15"):
         for py in ("3.11", "3.12", "3.13"):
             assert (os_, py) in pairs, (workflow, job, os_, py)
     windows = {py for os_, py in pairs if os_ == "windows-latest"}

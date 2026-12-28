@@ -1154,3 +1154,41 @@ line added to `sdk/bittensor-core-py/Cargo.toml` that turns on `risc0-zkvm-platf
   passed, 3 skipped at 29afec7).
 - Drafted, not filed: `docs/UPSTREAM_ISSUE_RISC0_SYS_MINMAX.md`,
   `UPSTREAM_ISSUE_RISC0_KECCAK_PATHS.md`, `UPSTREAM_ISSUE_CORE_NO_PROVER_LINK.md`.
+
+---
+
+## D30. macOS jobs run on `macos-15`, not `macos-latest` (2026-12-28)
+
+**Decision.** Every workflow and `.github/ci_matrix.json` request `macos-15` where they
+requested `macos-latest`: CI, Fresh user, the macOS workflow (through them), Publish to PyPI's
+full matrix, Install from the index, Action test and Action release. Nothing else changed.
+
+**Why.** From 26 to 28 Dec 2026, `macos-latest` jobs often got no runner: queued, then
+cancelled with no steps (the record docs/CI.md describes). Some ran; but the 0.4.0 PyPI publish
+needs every job of its full matrix, and it never got there:
+
+| Run | Attempts | macOS jobs with no runner |
+|---|---|---|
+| Publish to PyPI, 0.4.0 to PyPI ([52169070444](https://github.com/Paulo-byt/localnet-lite/actions/runs/52169070444)) | 1 to 3 (20:46 UTC 27 Dec to 01:22 UTC 28 Dec) | 7, 5, 5 of 12; attempt 4 cancelled at 09:45 UTC with 3 still waiting. Nothing was built or uploaded. |
+| macOS, on `04b5f95` ([52168825011](https://github.com/Paulo-byt/localnet-lite/actions/runs/52168825011)) | 1 to 4 | 2, 2, 2, 1 of 4; attempt 5 cancelled with 1 still waiting |
+| Publish to PyPI, 0.4.0 to TestPyPI ([51989897765](https://github.com/Paulo-byt/localnet-lite/actions/runs/51989897765)) | 1 and 2 | 8, then 2; passed on attempt 3 |
+| Action, on `34f6a8e` ([52145033180](https://github.com/Paulo-byt/localnet-lite/actions/runs/52145033180)) | 1 and 2 | 1 each; passed on attempt 3 |
+| Install from the index, TestPyPI 0.4.0 ([52123398922](https://github.com/Paulo-byt/localnet-lite/actions/runs/52123398922)) | 1 | 2; passed on attempt 2 |
+
+Other users have reported the same since early November 2026: `macos-latest` jobs cancelled with
+zero steps after the runner couldn't be acquired
+([community discussion 211885](https://github.com/orgs/community/discussions/211885),
+[215089](https://github.com/orgs/community/discussions/215089)), with some reporting that
+`macos-15` got a runner when `macos-latest` didn't. That is anecdotal, which is why this is
+measured below rather than assumed.
+
+**macOS is still fully tested.** `macos-15` is a current, supported GitHub-hosted label (macOS
+15, arm64), named by GitHub as a recommended replacement when it retired macOS 14
+([changelog, 1 Oct 2026](https://blog.github.com/changelog/2026-10-01-github-actions-macos-14-runner-image-retirement/)).
+`macos-latest` moved from macOS 15 to macOS 26 in June 2026
+([changelog, 14 May 2026](https://github.blog/changelog/2026-05-14-github-actions-upcoming-image-migrations/)),
+so this pins the macOS version CI tested before that move. Every macOS job runs as before:
+the same jobs, Pythons and installers. No label used here is retired.
+
+**Revisit** when `macos-latest` gets runners reliably, or when GitHub announces a retirement
+date for macOS 15.

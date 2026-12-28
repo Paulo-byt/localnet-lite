@@ -21,7 +21,7 @@
     ],
     "macos": [
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "python": "3.13"
       }
     ],
@@ -43,15 +43,15 @@
         "python": "3.13"
       },
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "python": "3.11"
       },
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "python": "3.12"
       },
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "python": "3.13"
       }
     ]
@@ -73,7 +73,7 @@
     ],
     "macos": [
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "python": "3.13"
       }
     ],
@@ -91,15 +91,15 @@
         "python": "3.13"
       },
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "python": "3.11"
       },
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "python": "3.12"
       },
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "python": "3.13"
       }
     ]
@@ -149,7 +149,7 @@
     ],
     "macos": [
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "installer": "pip",
         "python": "3.13"
       }
@@ -196,27 +196,27 @@
         "python": "3.13"
       },
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "installer": "pip",
         "python": "3.13"
       },
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "installer": "uv",
         "python": "3.13"
       },
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "installer": "pip-git",
         "python": "3.13"
       },
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "installer": "pip",
         "python": "3.11"
       },
       {
-        "os": "macos-latest",
+        "os": "macos-15",
         "installer": "pip",
         "python": "3.12"
       }
@@ -233,7 +233,7 @@
     ],
     "macos": [
       {
-        "os": "macos-latest"
+        "os": "macos-15"
       }
     ],
     "full": [
@@ -244,7 +244,7 @@
         "os": "windows-latest"
       },
       {
-        "os": "macos-latest"
+        "os": "macos-15"
       }
     ]
   }

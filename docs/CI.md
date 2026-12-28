@@ -37,6 +37,9 @@ docs' package install with the wheel built from the commit, ran it on Windows as
 bittensor-core 0.1.24. The `install` job tested the commit's wheel on Windows with r10
 throughout.
 
+**macOS label (from 28 Dec 2026):** every macOS job requests `macos-15`, not `macos-latest`,
+which got no runner too often to publish 0.4.0 (DECISIONS.md D30). The jobs are unchanged.
+
 ## A job GitHub never ran is not a failure; a job that failed is
 
 A job cancelled for want of a runner has a clear record: no runner (`runner_id` 0, empty

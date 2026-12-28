@@ -26,15 +26,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-15]
         python: ["3.13"]
         # the other Pythons the package allows (D23: Linux and macOS 3.11 to 3.13). For a
         # version published before 0.1.1 (3.13 only), these jobs fail at the install, rightly.
         include:
           - { os: ubuntu-latest, python: "3.11" }
           - { os: ubuntu-latest, python: "3.12" }
-          - { os: macos-latest, python: "3.11" }
-          - { os: macos-latest, python: "3.12" }
+          - { os: macos-15, python: "3.11" }
+          - { os: macos-15, python: "3.12" }
     name: install (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50  # the index wait below can take up to ~25 minutes

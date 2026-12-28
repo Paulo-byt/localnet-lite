@@ -21,9 +21,9 @@ plan, cap = load("ci_plan"), load("ci_capacity")
 # GitHub's record of a real no-runner cancellation (job 147800563068, run 48157444697)
 NO_RUNNER = {"status": "completed", "conclusion": "cancelled", "runner_id": 0,
              "runner_name": "", "steps": [],
-             "name": "install (macos-latest, uv, 3.13)"}  # fmt: skip
+             "name": "install (macos-15, uv, 3.13)"}  # fmt: skip
 RAN_AND_FAILED = {"status": "completed", "conclusion": "failure", "runner_id": 7,
-                  "runner_name": "GitHub Actions 7", "name": "test (macos-latest, 3.13)",
+                  "runner_name": "GitHub Actions 7", "name": "test (macos-15, 3.13)",
                   "steps": [{"name": "Set up job", "conclusion": "success"},
                             {"name": "Run uv run pytest", "conclusion": "failure"}]}  # fmt: skip
 
@@ -33,11 +33,11 @@ def test_push_is_small_on_macos_and_full_is_whole() -> None:
 
     push = plan.plan(["test"], "push", "")
     assert push["set"] == "push"
-    assert all(i["os"] != "macos-latest" for i in json.loads(push["test"])["include"])
+    assert all(i["os"] != "macos-15" for i in json.loads(push["test"])["include"])
     # macOS runs on every push too, in its own workflow (set=macos)
     mac = plan.plan(["test", "fresh-user-docs"], "push", "", "macos")
-    assert json.loads(mac["test"])["include"] == [{"os": "macos-latest", "python": "3.13"}]
-    assert json.loads(mac["fresh-user-docs"])["include"] == [{"os": "macos-latest"}]
+    assert json.loads(mac["test"])["include"] == [{"os": "macos-15", "python": "3.13"}]
+    assert json.loads(mac["fresh-user-docs"])["include"] == [{"os": "macos-15"}]
     import pytest
 
     with pytest.raises(SystemExit, match="unknown matrix set"):
@@ -62,7 +62,7 @@ def test_gate_fails_on_real_failures_only() -> None:
     assert status == 0 and "no real failures" in lines[0]
     assert any("no runner" in line for line in lines)
     status, lines = cap.gate([ok, NO_RUNNER, RAN_AND_FAILED, gate_job], "gate")
-    assert status == 1 and "FAILED: test (macos-latest, 3.13)" in "\n".join(lines)
+    assert status == 1 and "FAILED: test (macos-15, 3.13)" in "\n".join(lines)
 
 
 def test_rerun_only_jobs_that_never_ran_and_never_a_real_failure() -> None:

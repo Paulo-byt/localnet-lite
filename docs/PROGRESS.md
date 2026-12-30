@@ -1416,3 +1416,54 @@ Worked on the throwaway branch `b4-v602-capture`; it lands on main when everythi
 - **TestPyPI's 0.4.0** (26 Dec, wheel sha256 `6b381acc…`) was built before D31 and differs
   from the 0.4.0 that goes to PyPI. Install from the index against PyPI, after the publish,
   is the check of the fixed build.
+
+## 0.4.0 on PyPI (28 to 30 Dec)
+
+- **`96a9521` on main** (the D31 fix and the docs): CI, Fresh user, Action, Soak, Landing
+  page and macOS passed. Real mode and parity
+  ([run 52284548292](https://github.com/Paulo-byt/localnet-lite/actions/runs/52284548292))
+  gave PARITY in every scenario with 0 differing: basic 45, commit_reveal 45, many_miners 86,
+  multi_subnet 54, no_permit_validator 58, staking 63 and the remote link 45. macOS
+  ([run 52284548410](https://github.com/Paulo-byt/localnet-lite/actions/runs/52284548410))
+  passed on attempt 6: its macOS jobs had no runner on attempts 1 to 5.
+- **Scheduled runs on `96a9521`:**
+  - **Superseded and not re-run:**
+    - CI on 28 Dec ([52284744615](https://github.com/Paulo-byt/localnet-lite/actions/runs/52284744615))
+      is left cancelled, with only `sdk-extra (macos-15, 3.13)` outstanding.
+    - Fresh user on 29 Dec ([52511565237](https://github.com/Paulo-byt/localnet-lite/actions/runs/52511565237))
+      failed only on macOS jobs that got no runner (0 steps).
+  - **Fully green, on the same commit:**
+    - CI on 30 Dec ([52732940961](https://github.com/Paulo-byt/localnet-lite/actions/runs/52732940961)).
+    - Fresh user on 30 Dec ([52737840094](https://github.com/Paulo-byt/localnet-lite/actions/runs/52737840094)).
+    - Every macOS job ran and passed in both. CI on 29 Dec
+      ([52505282509](https://github.com/Paulo-byt/localnet-lite/actions/runs/52505282509))
+      and Fresh user on 28 Dec ([52293466510](https://github.com/Paulo-byt/localnet-lite/actions/runs/52293466510))
+      passed too, after re-runs.
+- **A lesson from the re-runs.** Every scheduled CI run on main shares one concurrency
+  group (`ci--schedule-refs/heads/main`), and it cancels runs in progress. Re-running two of
+  them within a minute therefore cancels the first, and a job cancelled while queued shows
+  0 steps, just like a job that got no runner. The job's annotation tells them apart:
+  "Canceling since a higher priority waiting request … exists" against "The job was not
+  acquired by Runner". Re-run one run per concurrency group at a time.
+- **Corrected reports for 52284744615.** Tries 1 to 3 (attempts 2 to 4) really got no
+  runner. Tries 4 to 9 (attempts 5 to 10, 11:04 to 17:46 UTC on 29 Dec) were reported as no
+  runner, but each was cancelled because 52505282509 was re-run right after it. Try 10
+  (attempt 11, 18:49 UTC) got a runner: setup, `uv sync` and the bittensor import passed,
+  then pytest was cancelled 36 s in for the same reason. It was not a test failure. The
+  same clash cancelled 52505282509's attempt 1. No job on `96a9521` ran and failed.
+- **Publish to PyPI** ([run 52507304520](https://github.com/Paulo-byt/localnet-lite/actions/runs/52507304520), on `96a9521`):
+  - macOS jobs got no runner on attempts 1 to 4. On attempt 5 every job passed, and the run
+    waited for the `pypi` approval from about 16:47 UTC on 29 Dec.
+  - It was approved on 30 Dec.
+  - The `publish` job uploaded the wheel (sha256 `4f318a71…1a3da3`) and the sdist (sha256
+    `ce86558f…55a981`) to PyPI at 16:32 UTC on 30 Dec. `tag` tagged `v0.4.0` on `96a9521`.
+    PyPI's latest is 0.4.0.
+- **Install from the index** (PyPI, 0.4.0,
+  [run 52793149350](https://github.com/Paulo-byt/localnet-lite/actions/runs/52793149350)):
+  - On attempt 1, the ubuntu (3.11, 3.12, 3.13) and Windows (3.13) jobs passed, and the
+    three macOS jobs got no runner.
+  - On attempt 2 (17:36 UTC), macOS 3.12 and 3.13 passed, and 3.11 got no runner.
+  - On attempt 3 (18:37 UTC), 3.11 again got no runner. It passed on attempt 4 (19:38 UTC).
+  - All 7 jobs got localnet-lite 0.4.0, bittensor 11.3.17 and bittensor-core 0.1.24, and each
+    ran `lnl fork load --sample`, `lnl why`, `lnl warp` and `lnl why` from the installed
+    package: 7 OK, none skipped. This is the check of the fixed build (D31).
